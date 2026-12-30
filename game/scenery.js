@@ -10,7 +10,11 @@ const Scenery = {
   layer(w, h, paint) {
     const canvas = document.createElement('canvas');
     canvas.width = w; canvas.height = h;
-    paint(canvas.getContext('2d'));
+    // 그래픽 장치가 초기화되면 캔버스의 그림이 통째로 사라진다. 한 번만 그리는 배경은
+    // 일반 메모리에 두고(willReadFrequently), 그래도 사라지면 다시 그린다
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    paint(ctx);
+    canvas.addEventListener('contextrestored', () => paint(ctx));
     return canvas;
   },
   // 같은 씨앗이면 항상 같은 무작위 수열
@@ -57,6 +61,7 @@ const Scenery = {
     }
   },
   drawBackground(ctx, camX, camY, map) {
+    ctx.fillStyle = '#6b99a3'; ctx.fillRect(0, 0, this.w, this.h); // 배경 그림이 없어도 이전 화면은 반드시 지운다
     ctx.drawImage(this.sky, 0, 0);
     const drop = map.height - this.h - camY; // 카메라가 올라간 만큼 건물이 내려간다
     this.repeat(ctx, this.far, camX * 0.12, drop * 0.12);

@@ -53,10 +53,15 @@ const Feedback = {
   enemyDown(h) { Effects.ring(h.x, h.y, 150, '#ffe2a8'); },
 
   // 한 가지 색의 잔상. 팔다리가 겹친 곳이 진해지지 않게 따로 그려 두고 통째로 옅게 한다
+  // 캔버스를 매번 새로 만들면 그래픽 메모리가 쌓이므로 몇 장을 돌려 쓴다
+  sheets: [], nextSheet: 0,
   silhouette(player, color) {
-    const { x, y } = player.origin, image = document.createElement('canvas'), draw = player.afterimage(color);
-    image.width = 440; image.height = 300;
+    const { x, y } = player.origin, draw = player.afterimage(color), i = this.nextSheet++ % 10;
+    const image = this.sheets[i] ??= Object.assign(document.createElement('canvas'), { width: 440, height: 300 });
     const ctx = image.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, 440, 300);
     ctx.translate(220 - x, 240 - y);
     draw(ctx);
     return target => target.drawImage(image, x - 220, y - 240);
