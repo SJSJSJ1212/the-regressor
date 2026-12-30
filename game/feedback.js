@@ -33,6 +33,8 @@ const Feedback = {
     Effects.ring(p.x, p.y - 45, 60, p.color);
     if (p.slow) this.slow.start(p.slow);
   },
+  guard(p) { Effects.hit(p.x - p.dir * 26, p.y - 58, -p.dir, '#ffd27a', 0.8); },
+  grab(p) { Effects.dust(p.x + p.facing * 16, p.y - 84, 0, 3); },
   armor(h) { Effects.ring(h.x, h.y, 110, '#ffb27a'); },
   fracture(p) { Effects.ring(p.x, p.y - p.height * 0.55, 60, '#f0e6cd'); }, // 뼈가 부러졌다
   hurt(p) {
@@ -42,7 +44,6 @@ const Feedback = {
   resetStart(p) { Effects.ring(p.x, p.y - 58, 80, '#ffe2a8'); },
   resetStrike(p) { Effects.ring(p.x, p.y - 58, 240, '#ffe2a8'); }, // 시계의 빛이 퍼지며 암전된다
   swap(p) { Hud.say(p.weapon.name); },
-  step(p) { if (p.fast) Effects.dust(p.x, p.y, -p.facing, 3); },
   hit(h) { Effects.hit(h.x, h.y, h.dir, '#fff1c9', 1); Hud.addCombo(); },
   hitHeavy(h) { Effects.hit(h.x, h.y, h.dir, '#ffe2a8', 2.2); Hud.addCombo(); },
   death(h) {

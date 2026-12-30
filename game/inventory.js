@@ -1,15 +1,15 @@
-// 인벤토리: 기억한 공격을 확인한다. 피하는 방법은 알려주지 않고 본 것만 기록한다.
+// 인벤토리: 기억한 공격을 확인한다. 피하는 방법은 알려주지 않고 겪은 것만 기록한다.
 const Inventory = {
   kinds: { line: '직선 공격', overhead: '내려치는 공격', wide: '앞뒤를 휩쓰는 공격' },
 
-  render(list, types, memory, learning) {
+  render(list, types, learning) {
     list.replaceChildren();
     for (const type of Object.values(types)) for (const attack of type.attacks) {
-      list.append(this.card(type, attack, memory, learning));
+      list.append(this.card(type, attack, learning));
     }
   },
-  card(type, attack, memory, learning) {
-    const known = memory.learned.has(attack.id);
+  card(type, attack, learning) {
+    const key = AttackLearning.keyOf(type, attack), known = learning.level(key) > 0;
     const card = document.createElement('li');
     const canvas = document.createElement('canvas');
     canvas.width = 480; canvas.height = 320;
@@ -17,10 +17,9 @@ const Inventory = {
     const line = (tag, text) => { const el = document.createElement(tag); el.textContent = text; return el; };
     card.append(canvas, line('h2', known ? attack.name : '???'),
       line('p', known ? `${type.name} · ${this.kinds[attack.kind] || attack.kind}` : '아직 경험하지 못한 공격'));
-    if (known) card.append(line('p', memory.canForesee(attack.id) ? '예측 가능' : '다음 회귀부터 예측 가능'));
     if (known) {
-      const key = AttackLearning.keyOf(type, attack), names = learning.unlocked(key).map(s => s.name);
-      card.append(line('p', `학습도 ${learning.level(key)}${names.length ? ` · ${names.join(', ')}` : ''}`));
+      const names = learning.unlocked(key).map(s => s.name);
+      card.append(line('p', `경험 ${learning.level(key)}회${names.length ? ` · ${names.join(', ')}` : ''}`));
     }
     card.classList.toggle('unknown', !known);
     return card;

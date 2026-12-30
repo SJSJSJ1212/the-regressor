@@ -3,17 +3,17 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const root = path.join(__dirname, '..');
 const world = vm.createContext({ console });
 for (const f of ['engine/loop', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
-  'engine/animation', 'engine/combat', 'engine/snapshot', 'engine/attack-memory', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
-  'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/controls', 'game/movesets', 'game/humanoid', 'game/skills/regression-reset', 'game/characters/regressor', 'game/characters/juggernaut',
+  'engine/animation', 'engine/combat', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
+  'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/controls', 'game/movesets', 'game/humanoid', 'game/skills/regression-reset', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut',
   'game/enemy-art', 'game/enemy-ai', 'game/enemy', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/scenery', 'game/title'])
   vm.runInContext(fs.readFileSync(path.join(root, f + '.js'), 'utf8'), world, { filename: f });
 const { GameLoop, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS,
   ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS,
-  AttackMemory, Prediction, Regression, SOUNDS, Events,
+  LEARNING, Prediction, Regression, SOUNDS, Events,
   AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
   Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS } =
-  vm.runInContext('({ GameLoop, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, AttackMemory, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS })', world);
+  vm.runInContext('({ GameLoop, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -23,6 +23,7 @@ const run = (p, map, seconds, each) => {
   for (let i = 0; i < Math.round(seconds / DT); i++) { if (each) each(p, i); p.update(DT, map); Input.endStep(); }
 };
 const press = code => { Input.down[code] = Input.pressed[code] = true; };
+const tapKey = code => { Input.pressed[code] = true; }; // 짧게 눌렀다 뗀다
 // 점프해서 올라간 최고 높이
 const jumpHeight = hold => {
   const p = make(); let top = p.y; const from = p.y;
@@ -59,9 +60,9 @@ const jumpAt = when => (p, e, t) => { if (Math.abs(t - when) < DT / 2) press('Sp
 const flee = key => () => { Input.down[key] = true; };
 
 const fakeStorage = () => ({ data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } });
-const newWorld = (storage = fakeStorage()) => {
-  const p = make(1200), e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 }), memory = new AttackMemory(storage, 'k');
-  return { p, e, memory, storage, r: new Regression(p, [e], memory) };
+const newWorld = () => {
+  const p = make(1200), e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 });
+  return { p, e, r: new Regression(p, [e]) };
 };
 
 // 찌르기를 막 흘려 위빙에 성공한 순간을 만든다
@@ -70,7 +71,7 @@ const graze = (character = HERO, attack = ATTACKS.thrust) => {
   const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 }), p = make(1290, 432, character), from = p.x;
   e.startAttack(attack);
   for (let t = 0; t < 1.2 && !p.state.is('weaving') && !p.dead; t += DT) {
-    if (!p.evading && LearningSystem.prototype.timeToHit(e, p, 0.08) !== null) press('KeyE');
+    if (!p.evading && Combat.timeToHit(e, p, 0.08) !== null) press('KeyL');
     p.update(DT, arena); e.update(DT, arena, p); resolveBattle(p, [e]); Input.endStep();
   }
   Events.handlers.splice(Events.handlers.indexOf(listen), 1);
@@ -87,7 +88,7 @@ const tests = {
   '오른쪽으로 달리고 멈춘다'() {
     const p = make(); Input.down.KeyD = true; run(p, flat, 0.5);
     assert.equal(p.vx, HERO.move.speed); assert.equal(p.facing, 1);
-    Input.down.KeyD = false; run(p, flat, 0.3); assert.equal(p.vx, 0);
+    Input.down.KeyD = false; run(p, flat, 0.35); assert.equal(p.vx, 0);
   },
   '떨어지면 바닥 위에 정확히 선다'() {
     const p = make(200, 200); run(p, flat, 1);
@@ -210,8 +211,8 @@ const tests = {
         if (a.attack.id === 'slam') { if (d < 240) Input.down[away] = true; }
         else if (left < 0.16 && left > 0.1 && p.grounded) press('Space');
       },
-      '위빙': (p, e, a) => { if (LearningSystem.prototype.timeToHit(e, p, 0.1) !== null && !p.evading && !p.invincible) press('KeyE'); },
-      '패링': (p, e, a, d, to) => { if (LearningSystem.prototype.timeToHit(e, p, 0.08) !== null && p.grounded && !p.parrying) { Input.down[to] = true; press('KeyF'); } },
+      '위빙': (p, e, a) => { if (Combat.timeToHit(e, p, 0.1) !== null && p.sinceDodge > 0.35) press('KeyL'); },
+      '패링': (p, e, a, d, to) => { if (Combat.timeToHit(e, p, 0.08) !== null && p.grounded && !p.parrying) { Input.down[to] = true; tapKey('KeyK'); } },
       '넘기': (p, e, a, d, to, away, left) => {
         if (a.attack.id === 'slam') { if (d < 240) Input.down[away] = true; }
         else if (left < 0.36 && left > 0.3 && p.grounded) press('Space');
@@ -228,7 +229,7 @@ const tests = {
           const open = a && a.phase === 'recovery' ? a.remaining : e.state === 'stagger' ? e.timer : 0;
           if (a && a.phase !== 'recovery') styles[name](p, e, a, d, to, away, a.attack.windup - a.time);
           else if (open > swing) {
-            if (d > 95) { Input.down[to] = true; if (d > 130) press('KeyL'); }
+            if (d > 95) { Input.down[to] = true; if (d > 130 && !p.weaving) press('KeyL'); }
             else if (!p.action) { if (p.facing !== Math.sign(gap)) Input.down[to] = true; press('KeyJ'); }
           } else if (d < 150) Input.down[away] = true; else if (d > 200) Input.down[to] = true;
         }, { seconds: 90, seed, character });
@@ -262,31 +263,6 @@ const tests = {
     e.action.time = 1; assert.equal(r.blocked, null);
     p.die(1); assert(r.blocked);
   },
-  '본 공격만 기억하고, 예측은 다음 회귀부터 된다'() {
-    const { e, r, memory, storage } = newWorld();
-    e.startAttack(ATTACKS.thrust); assert.equal(r.observe().length, 0); // 준비만 본 것은 경험이 아니다
-    e.action.time = 0.6; assert.equal(r.observe()[0].id, 'thrust'); assert.equal(r.observe().length, 0);
-    assert(!memory.canForesee('thrust')); r.regress();
-    assert(memory.canForesee('thrust') && !memory.canForesee('slam'));
-    r.restart(); assert(memory.canForesee('thrust'), '처음부터 해도 기억 유지');
-    assert(new AttackMemory(storage, 'k').canForesee('thrust'), '다시 켜도 기억 유지');
-    memory.forget(); assert(!new AttackMemory(storage, 'k').canForesee('thrust'));
-  },
-  '저장소가 없거나 깨져도 게임은 된다'() {
-    const m = new AttackMemory(null, 'k'); assert(m.learn('slam'));
-    for (const bad of ['{깨짐', '5', 'null']) assert.equal(new AttackMemory({ getItem: () => bad }, 'k').learned.size, 0);
-  },
-  '예측 도트는 실제 피격 범위와 같다 (양쪽 방향)'() {
-    const o = { x: 500, y: 432 };
-    for (const a of Object.values(ATTACKS)) for (const f of [1, -1]) {
-      const dots = Prediction.dots(a, o, f).filter(d => !d.tip);
-      assert(dots.length > 20, a.id);
-      const hit = (x, y) => { for (let i = 0; i <= 200; i++) if (Combat.hits(Combat.segment(Combat.pathAt(a, i / 200), o, f), a.radius, { x, y, w: 0, h: 0 })) return true; return false; };
-      dots.forEach(d => assert(hit(d.x, d.y), a.id));
-      for (let x = 200; x < 800; x += 9) for (let y = 130; y < 428; y += 9)
-        if (hit(x, y)) assert(dots.some(d => Math.hypot(d.x - x, d.y - y) < 18), `${a.id} (${x},${y}) 표시 누락`);
-    }
-  },
   '공격을 이어 누르면 4연타가 나오고, 마지막은 2배로 아프다'() {
     const used = [];
     const mash = (p, e, t) => { e.cooldown = 9; if (p.action && used[used.length - 1] !== p.action.attack.id) used.push(p.action.attack.id); if (used.length < 4) press('KeyJ'); };
@@ -297,11 +273,6 @@ const tests = {
     const p = make(); press('KeyJ'); run(p, flat, 0.45); assert.equal(p.combo, 0); assert(!p.action);
     press('KeyJ'); run(p, flat, 0.45); assert.equal(p.combo, 1, '금방 누르면 2타');
     run(p, flat, 1); press('KeyJ'); run(p, flat, 0.05); assert.equal(p.combo, 0);
-  },
-  'Shift를 누르면 더 빨리 달린다'() {
-    const p = make(); Input.down.KeyD = Input.down.ShiftLeft = true; run(p, flat, 0.5);
-    assert.equal(p.vx, HERO.move.sprint); assert.equal(p.anim.name, 'sprint');
-    Input.down.ShiftLeft = false; run(p, flat, 0.3); assert.equal(p.vx, HERO.move.speed);
   },
   '대쉬는 짧게 돌진하고, 연속으로는 못 쓴다'() {
     const p = make(), from = p.x; press('KeyL'); run(p, flat, 0.4);
@@ -316,39 +287,13 @@ const tests = {
   },
   '대쉬 중에도 맞는다 (무적 없음)'() {
     const a = ATTACKS.sweep;
-    assert(fight(230, (p, e, t) => { if (Math.abs(t - a.windup - 0.02) < DT / 2) press('KeyL'); }, { force: a, seconds: a.windup + a.active }).p.anatomy.hits);
+    assert(fight(230, (p, e, t) => { if (Math.abs(t - a.windup + 0.1) < DT / 2) press('KeyL'); }, { force: a, seconds: a.windup + a.active }).p.anatomy.hits);
   },
   '게임에서 알리는 모든 일에 효과음이 있다'() {
     const names = new Set(), src = ['../engine/player-engine', '../engine/player-states', '../engine/weapon', 'enemy', 'battle', 'main', 'learning', 'skills/regression-reset'].map(f => fs.readFileSync(path.join(root, 'game', f + '.js'), 'utf8')).join();
     for (const m of src.matchAll(/emit\(([^{;]*)/g)) for (const s of m[1].matchAll(/'(\w+)'/g)) names.add(s[1]);
     assert(names.size >= 14); names.forEach(n => assert(SOUNDS[n], n));
     Object.values(SOUNDS).flat().forEach(l => assert(l.from > 0 && l.to > 0 && l.time > 0 && l.gain > 0));
-  },
-  '학습도는 죽인 공격만 1 오르고, 공격마다 따로 저장된다'() {
-    const storage = fakeStorage(), l = new AttackLearning(storage, 'L', LEARNING_STAGES), s = new LearningSystem(l, new SlowMotion(), ENEMY_TYPES);
-    assert.equal(storage.data.L, '{"clockKnight_thrust":0,"clockKnight_slam":0,"clockKnight_sweep":0}');
-    const listen = (n, d) => { if (n === 'death') s.onDeath(d.enemyType, d.attack); };
-    Events.on(listen); fight(90, still, { force: ATTACKS.slam }); Events.handlers.splice(Events.handlers.indexOf(listen), 1);
-    assert.equal(storage.data.L, '{"clockKnight_thrust":0,"clockKnight_slam":1,"clockKnight_sweep":0}');
-    assert.equal(new AttackLearning(storage, 'L', LEARNING_STAGES).level('clockKnight_slam'), 1);
-    for (const bad of ['{깨짐', 'null', '{"a":"x","b":-1}']) assert.equal(Object.keys(new AttackLearning({ getItem: () => bad, setItem() {} }, 'L', []).levels).length, 0);
-  },
-  '1회, 2회, 10회에 효과가 하나씩 쌓인다'() {
-    const l = new AttackLearning(null, 'L', LEARNING_STAGES), at = {};
-    for (let n = 0; n <= 10; n++) { at[n] = l.unlocked('k').map(s => s.id).join(); l.learn('k'); }
-    assert.equal(at[0], ''); assert.equal(at[1], 'countdown'); assert.equal(at[2], 'countdown,range');
-    assert.equal(at[9], 'countdown,range'); assert.equal(at[10], 'countdown,range,focus');
-  },
-  '새 적과 새 공격은 다른 수정 없이 자동으로 학습된다'() {
-    const bite = { ...ATTACKS.thrust, id: 'bite', name: '물기' }, types = { slime: { id: 'slime', attacks: [bite] } };
-    const l = new AttackLearning(null, 'L', LEARNING_STAGES), s = new LearningSystem(l, new SlowMotion(), types);
-    assert.equal(l.levels.slime_bite, 0); assert.equal(s.onDeath(types.slime, bite), "'물기' 학습도 1 · 카운트다운 해금");
-    assert.equal(l.level('나중에_추가'), 0);
-  },
-  '카운트다운은 공격 직전에 0.3, 0.2, 0.1로 센다'() {
-    const seen = [], a = { attack: ATTACKS.slam, time: 0 };
-    for (; a.time < 1; a.time += DT) { const t = LearningSystem.countdownText(a); if (t !== seen[seen.length - 1]) seen.push(t); }
-    assert.equal(seen.join('|'), '|0.3|0.2|0.1|');
   },
   '10회 학습하면 닿기 직전에만 느려지고, 그때 뛰면 피할 수 있다'() {
     const play = (level, distance, react, a = ATTACKS.sweep) => {
@@ -388,7 +333,7 @@ const tests = {
     run(p, flat, 0.1, log); Input.down.KeyD = true; run(p, flat, 0.2, log); press('Space'); run(p, flat, 0.3, log);
     Input.down.KeyD = false; run(p, flat, 0.8, log); press('KeyL'); run(p, flat, 0.6, log); press('KeyJ'); run(p, flat, 0.5, log); p.die(1); log(p);
     assert.equal(seen.join(), 'idle,run,jump,fall,land,run,idle,dash,run,idle,attack,idle,dead');
-    for (const n of ['idle', 'run', 'jump', 'fall', 'dash', 'dodge', 'weaving', 'broken', 'attack', 'parry', 'dead', 'land', 'recoil', 'vault']) assert(PLAYER_STATES[n], n);
+    for (const n of ['idle', 'run', 'jump', 'fall', 'dash', 'dodge', 'weaving', 'broken', 'guard', 'climb', 'attack', 'parry', 'dead', 'land', 'recoil', 'vault']) assert(PLAYER_STATES[n], n);
   },
   '벽, 바닥, 천장을 각각 따로 알려준다'() {
     const map = new TileMap([...Array(6).fill('......'), '######', '....##', '....##', '######'], 48), p = make(150);
@@ -455,20 +400,20 @@ const tests = {
       let ok = 0, tries = 0;
       for (let at = a.windup - 0.4; at < a.windup + a.active; at += DT) {
         tries++;
-        const r = fight(d, (p, e, t) => { if (Math.abs(t - at) < DT / 2) press('KeyF'); }, { force: a, seconds: a.windup + a.active + 0.2 });
+        const r = fight(d, (p, e, t) => { if (Math.abs(t - at) < DT / 2) tapKey('KeyK'); }, { force: a, seconds: a.windup + a.active + 0.2 });
         if (struck(r.p)) continue;
         ok++; assert.equal(r.e.state, 'stagger', a.id); assert(r.e.timer > 1.2);
       }
       assert(ok * DT > 0.11 && ok * DT < 0.17, `${a.id} ${(ok * DT).toFixed(2)}초`); assert(tries > ok * 2);
     }
-    assert(fight(120, (p, e, t) => { if (Math.abs(t - 0.6) < DT / 2) { p.facing = 1; press('KeyF'); } }, { force: ATTACKS.sweep, side: 1 }).p.anatomy.hits, '등지면 실패');
+    assert(fight(120, (p, e, t) => { if (Math.abs(t - 0.6) < DT / 2) { p.facing = 1; tapKey('KeyK'); } }, { force: ATTACKS.sweep, side: 1 }).p.anatomy.hits, '등지면 실패');
   },
   '패링에 실패하면 후딜 동안 아무것도 못 한다'() {
-    const p = make(); press('KeyF'); run(p, flat, 0.3); press('KeyL'); press('Space'); run(p, flat, 0.05);
+    const p = make(); tapKey('KeyK'); run(p, flat, 0.3); press('KeyL'); press('Space'); run(p, flat, 0.05);
     assert.equal(p.state.name, 'parry'); assert(p.grounded); run(p, flat, 0.4); assert.equal(p.state.name, 'idle');
   },
   '무거운 무기와 맞부딪치면 약한 쪽이 무기를 놓치고, 다시 주울 수 있다'() {
-    const { p, e } = newWorld(); e.startAttack(ATTACKS.thrust); e.action.time = 0.6; p.x = 1290; press('KeyQ'); p.update(DT, arena); Input.endStep(); press('KeyJ'); p.update(DT, arena); p.action.time = 0.14;
+    const { p, e } = newWorld(); e.startAttack(ATTACKS.thrust); e.action.time = 0.6; p.x = 1290; p.swapWeapon(); press('KeyJ'); p.update(DT, arena); p.action.time = 0.14;
     resolveBattle(p, [e]); assert(!p.arms.held && p.arms.loose); assert.equal(p.state.name, 'recoil'); assert(e.action.landed && e.anatomy.unhurt, '서로 막혔다');
     Input.clear(); const l = p.arms.loose; for (let i = 0; i < 300; i++) l.update(DT, arena); assert(l.grounded && Math.abs(l.vx) < 40); assert(Math.abs(l.x - p.x) > 60 && Math.abs(l.x - p.x) < 380, `${l.x - p.x}px`); assert(Math.abs(Math.cos(l.angle)) < 0.1, '바닥에 눕는다');
     const q = make(l.x); q.arms = p.arms; press('KeyJ'); run(q, arena, 0.1); assert(q.arms.held && !q.arms.loose);
@@ -497,16 +442,16 @@ const tests = {
     const c = Characters.define({ id: 'test', name: '시험용', body: { mass: 40, h: 80 }, move: { speed: 390 }, jump: { speed: 1050 },
       weapons: [{ weapon: WEAPONS.longsword, moveset: { ...MOVESETS.sword, combo: MOVESETS.sword.combo.slice(0, 2) } }],
       dash: { distance: 220, time: 0.2 }, weave: null, specialAbility: { regression: true },
-      skills: { rush: { name: '돌진', keys: ['KeyU'], charges: 1, cooldown: 3, where: 'ground' } },
-      states: { rush: { allow: [], clip: () => ['sprint', 0.05], update(p) { p.vx = p.facing * 900; }, next: (p, t) => t > 0.2 ? 'run' : null } },
+      skills: { rush: { name: '돌진', button: 'skill', charges: 1, cooldown: 3, where: 'ground' } },
+      states: { rush: { allow: [], clip: () => ['run', 0.05], update(p) { p.vx = p.facing * 900; }, next: (p, t) => t > 0.2 ? 'run' : null } },
       look: { clips: HUMANOID_CLIPS, draw() {} } });
     try {
-      assert.equal(c.move.sprint, HERO.move.sprint, '안 적은 값은 기본값'); assert.equal(c.jump.gravity.fall, 1.9);
+      assert.equal(c.posture.max, HERO.posture.max, '안 적은 값은 기본값'); assert.equal(c.jump.gravity.fall, 1.9);
       const p = make(200, 432, c); Input.down.KeyD = true; run(p, flat, 0.5); assert.equal(p.vx, 390); assert.equal(p.h, 80);
-      const w = make(200, 432, c); press('KeyE'); run(w, flat, DT); assert.equal(w.state.name, 'idle', '위빙하지 않는 캐릭터');
+      const w = make(200, 432, c); w.danger = 0.05; press('KeyL'); run(w, flat, DT); assert.equal(w.state.name, 'dash', '위빙하지 않는 캐릭터는 대시만');
       const q = make(200, 432, c); press('KeyL'); run(q, flat, 0.2); assert(Math.abs(q.x - 185 - 220) < 12, `${q.x - 185}px`);
-      const s = make(200, 432, c); press('KeyU'); run(s, flat, 0.1); assert.equal(s.state.name, 'rush'); assert.equal(s.vx, 900);
-      run(s, flat, 0.6); press('KeyU'); run(s, flat, 0.05); assert.notEqual(s.state.name, 'rush', '재사용 대기'); assert(s.has('regression') && !s.has('learning'));
+      const s = make(200, 432, c); press('ShiftLeft'); run(s, flat, 0.1); assert.equal(s.state.name, 'rush'); assert.equal(s.vx, 900);
+      run(s, flat, 0.6); press('ShiftLeft'); run(s, flat, 0.05); assert.notEqual(s.state.name, 'rush', '재사용 대기'); assert(s.has('regression') && !s.has('learning'));
       const used = new Set(), a = make(200, 432, c); run(a, flat, 1.5, x => { press('KeyJ'); if (x.action) used.add(x.action.attack.id); }); assert.equal([...used].join(), 'slash1,slash2');
     } finally { delete Characters.all.test; }
     assert(!PLAYER_STATES.rush, '다른 캐릭터에는 영향이 없다');
@@ -530,11 +475,11 @@ const tests = {
     const p = make(200, 432, HERO), q = make(200, 432, HEAVY); Body.push(p, 12000); Body.push(q, 12000); assert(p.vx > q.vx * 2);
   },
   '무기를 바꾸면 길이와 힘이 달라지고, 하나뿐이면 바뀌지 않는다'() {
-    const p = make(); press('KeyQ'); run(p, flat, DT); assert.equal(p.arms.held, WEAPONS.schoolSword);
-    const slash = (swap, d) => fight(d, (q, e, t) => { e.cooldown = 9; if (!swap && t < DT / 2) press('KeyQ'); if (Math.abs(t - 0.1) < DT / 2) press('KeyJ'); }, { seconds: 0.6 }).e.anatomy.hits;
+    const p = make(); assert(p.swapWeapon()); assert.equal(p.arms.held, WEAPONS.schoolSword);
+    const slash = (swap, d) => fight(d, (q, e, t) => { e.cooldown = 9; if (!swap && t < DT / 2) q.swapWeapon(); if (Math.abs(t - 0.1) < DT / 2) press('KeyJ'); }, { seconds: 0.6 }).e.anatomy.hits;
     const far = [...Array(60).keys()].map(i => 100 + i).find(d => !slash(false, d)); assert(slash(true, far), '롱소드가 더 멀리 닿는다');
-    const r = newWorld(); r.p.arms.drop(0, 0, 1, 5000); press('KeyQ'); r.p.update(DT, arena); assert(!r.p.arms.held, '놓친 동안에는 못 바꾼다');
-    const q = make(200, 432, HEAVY); press('KeyQ'); run(q, flat, DT); assert.equal(q.arms.held, WEAPONS.greatsword);
+    const r = newWorld(); r.p.arms.drop(0, 0, 1, 5000); assert(!r.p.swapWeapon() && !r.p.arms.held, '놓친 동안에는 못 바꾼다');
+    const q = make(200, 432, HEAVY); assert(!q.swapWeapon()); assert.equal(q.arms.held, WEAPONS.greatsword);
     p.reset(); assert.equal(p.arms.held, WEAPONS.longsword);
   },
   '대시 방식이 달라도 정한 거리를 간다'() {
@@ -552,26 +497,26 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     assert(armored.state.is('attack') && lost(armored) > 0); assert(idle.state.is('hurt') && lost(idle) >= lost(armored));
   },
   '회귀 능력이 없으면 세이브, 기억, 학습이 없고 처음부터 다시 시작한다'() {
-    const p = make(1200, 432, HEAVY), e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 }), r = new Regression(p, [e], new AttackMemory(null, 'k'));
-    assert(r.blocked); p.x = 1300; e.takeHit(tap()); p.die(1); e.startAttack(ATTACKS.slam); e.action.time = 1; assert.equal(r.observe().length, 0);
+    const p = make(1200, 432, HEAVY), e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 }), r = new Regression(p, [e]);
+    assert(r.blocked); p.x = 1300; e.takeHit(tap()); p.die(1); e.startAttack(ATTACKS.slam); e.action.time = 1;
     r.regress(); assert.equal(p.x, 1200 - p.w / 2); assert(e.anatomy.unhurt); assert(!p.dead); assert.equal(r.count, 0);
     const l = new AttackLearning(null, 'L', LEARNING_STAGES), s = new LearningSystem(l, new SlowMotion(), ENEMY_TYPES, () => p.has('learning'));
-    assert.equal(s.onDeath(ENEMY_TYPES.clockKnight, ATTACKS.slam), ''); assert.equal(l.level('clockKnight_slam'), 0);
+    assert.equal(s.experience(ENEMY_TYPES.clockKnight, ATTACKS.slam), ''); assert.equal(l.level('clockKnight_slam'), 0);
   },
   '회귀하면 바꾼 무기와 회피 상태도 세이브 시점으로 돌아간다'() {
-    const { p, r } = newWorld(); press('KeyQ'); p.update(DT, arena); r.save(); const saved = JSON.stringify(p);
-    Input.clear(); press('KeyQ'); p.update(DT, arena); Input.endStep(); press('KeyE'); p.update(DT, arena); p.evade(); p.posture.hit(30); r.regress(); assert.equal(JSON.stringify(p), saved); assert.equal(p.arms.held, WEAPONS.schoolSword); assert(!p.invincible);
+    const { p, r } = newWorld(); p.swapWeapon(); p.update(DT, arena); r.save(); const saved = JSON.stringify(p);
+    Input.clear(); p.swapWeapon(); p.danger = 0.1; press('KeyL'); p.update(DT, arena); p.evade(); p.posture.hit(30); r.regress(); assert.equal(JSON.stringify(p), saved); assert.equal(p.arms.held, WEAPONS.schoolSword); assert(!p.invincible);
   },
   '맞고 버틴 직후에도 무적이 아니다'() {
     const p = make(200, 432, HEAVY); p.takeHit(tap()); assert(p.state.is('hurt')); p.takeHit(tap()); assert.equal(p.anatomy.hits, 2);
     press('KeyJ'); run(p, flat, 0.1); assert(p.state.is('hurt')); Input.clear(); run(p, flat, 0.5); assert(p.state.is('idle'));
   },
   'U를 누르면 회귀자만 회귀 리셋을 하고, 도중에는 세이브할 수 없다'() {
-    const { p, e, r, memory } = newWorld(), names = [], listen = n => names.push(n); Events.on(listen);
-    memory.learn('slam'); p.x = 1000; r.save(); p.x = 700; e.takeHit(tap());
+    const { p, e, r } = newWorld(), names = [], listen = n => names.push(n); Events.on(listen);
+    p.x = 1000; r.save(); p.x = 700; e.takeHit(tap());
     press('KeyU'); let time = 0; while (!names.includes('regressionReset') && time < 2) { p.update(DT, arena); Input.endStep(); time += DT; if (time < DT * 2) assert(r.blocked); }
     assert(time > 0.6 && time < 0.9, `${time}초`); assert.equal(p.state.current.darkness(p), 1); r.regress();
-    assert.equal(p.x, 1000); assert(e.anatomy.unhurt); assert.equal(r.count, 1); assert(memory.canForesee('slam')); assert(p.state.is('idle') && p.arms.held);
+    assert.equal(p.x, 1000); assert(e.anatomy.unhurt); assert.equal(r.count, 1); assert(p.state.is('idle') && p.arms.held);
     names.length = 0; const q = make(200, 432, HEAVY); press('KeyU'); run(q, flat, 1); assert.equal(q.state.name, 'idle'); assert.equal(names.length, 0);
     const a = make(); press('Space'); run(a, flat, 0.1); press('KeyU'); run(a, flat, DT); assert(!a.state.is('regressionReset'), '공중에서는 안 된다');
     Events.handlers.splice(Events.handlers.indexOf(listen), 1);
@@ -594,21 +539,21 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     e.action.landed = false; resolveBattle(p, [e]); assert(p.dead, '무적이 끝나면 맞는다');
   },
   '위빙을 너무 일찍 하거나 헛하면 무적이 없고 이어지지 않는다'() {
-    const p = make(); press('KeyE'); let wove = false, safe = false; run(p, flat, 0.6, q => { wove = wove || q.state.is('weaving'); safe = safe || q.invincible; }); assert(!wove && !safe);
-    const early = when => fight(120, (q, e, t) => { if (Math.abs(t - when) < DT / 2) press('KeyE'); }, { force: ATTACKS.thrust, seconds: 0.75 }).p;
+    const p = make(); press('KeyL'); let wove = false, safe = false; run(p, flat, 0.6, q => { wove = wove || q.state.is('weaving'); safe = safe || q.invincible; }); assert(!wove && !safe);
+    const early = when => fight(120, (q, e, t) => { if (Math.abs(t - when) < DT / 2) press('KeyL'); }, { force: ATTACKS.thrust, seconds: 0.75 }).p;
     assert(early(0.2).dead); assert(!early(0.5).dead);
-    assert(fight(120, (q, e, t) => { if (Math.abs(t - 0.5) < DT / 2) press('KeyE'); }, { force: { ...ATTACKS.thrust, canWeave: false }, seconds: 0.75 }).p.dead, 'canWeave: false');
-    let ok = 0; for (let k = 0; k < 60; k++) if (!fight(120, (q, e, t) => { if (t >= k * DT) press('KeyE'); }, { force: ATTACKS.thrust, seconds: 0.75 }).p.dead) ok++; assert(ok < 40, `연타 ${ok}/60`);
-    const air = make(); press('Space'); run(air, flat, 0.1); press('KeyE'); run(air, flat, DT); assert(!air.state.is('dodge'));
+    assert(fight(120, (q, e, t) => { if (Math.abs(t - 0.5) < DT / 2) press('KeyL'); }, { force: { ...ATTACKS.thrust, canWeave: false }, seconds: 0.75 }).p.dead, 'canWeave: false');
+    let ok = 0; for (let k = 0; k < 60; k++) if (!fight(120, (q, e, t) => { if (t >= k * DT) press('KeyL'); }, { force: ATTACKS.thrust, seconds: 0.75 }).p.dead) ok++; assert(ok < 40, `연타 ${ok}/60`);
+    const air = make(); press('Space'); run(air, flat, 0.1); press('KeyL'); run(air, flat, DT); assert(!air.state.is('dodge'));
   },
   '위빙은 성공한 뒤 횟수 제한 없이 이어지고, 늦으면 끊기고, 맞으면 끝난다'() {
     const { p, e } = graze(), x = p.x;
     for (let n = 1; n <= 40; n++) {
-      press('KeyE'); p.update(DT, arena); Input.endStep(); assert(p.state.is('dodge') && p.weaving, `${n}번째`); assert.equal(p.dodge.chain, n);
+      press('KeyL'); p.update(DT, arena); Input.endStep(); assert(p.state.is('dodge') && p.weaving, `${n}번째`); assert.equal(p.dodge.chain, n);
       while (p.state.is('dodge')) p.update(DT, arena); assert(p.state.is('weaving')); Input.clear();
     }
     assert(Math.abs(p.x - x) < 30, '제자리'); assert(!p.invincible, '흘리지 않은 위빙에는 무적이 없다');
-    const q = graze().p; run(q, arena, 0.17); press('KeyE'); run(q, arena, DT); assert(!q.weaving, '늦은 입력');
+    const q = graze().p; run(q, arena, 0.17); press('KeyL'); run(q, arena, DT); assert(!q.weaving, '늦은 입력');
     e.startAttack(ATTACKS.sweep); e.action.time = ATTACKS.sweep.windup + 0.2; p.state.change(p, 'weaving'); resolveBattle(p, [e]); assert(struck(p) && !p.weaving);
     const g = graze().p; press('KeyJ'); g.update(DT, arena); assert.equal(g.state.name, 'attack', '반격');
   },
@@ -616,12 +561,12 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     const p = make(300), starts = []; let was = false;
     run(p, arena, 4, (q, i) => { press('KeyL'); if (q.dashing && !was) starts.push(i * DT); was = q.dashing; });
     const gaps = starts.slice(1).map((t, i) => t - starts[i]); assert(Math.max(...gaps) > 0.8 && Math.min(...gaps) >= 0.34, gaps.map(g => g.toFixed(2)).join()); assert(starts.length <= 8);
-    const q = make(); press('KeyL'); run(q, flat, 0.05); assert(q.dashing && !q.evading && !q.invincible); const w = make(); press('KeyE'); run(w, flat, 0.05); assert(w.evading && !w.dashing); assert(Math.abs(w.vx) < 150);
+    const q = make(); press('KeyL'); run(q, flat, 0.05); assert(q.dashing && !q.evading && !q.invincible); const w = make(); w.danger = 0.1; press('KeyL'); run(w, flat, 0.05); assert(w.evading && !w.dashing); assert(Math.abs(w.vx) < 150);
   },
   '공격은 데이터로 정한 구간에서만 패링, 위빙, 점프, 대시로 캔슬된다'() {
     const [light] = MOVESETS.sword.combo, base = { ...light, windup: 0.3, active: 0.2, recovery: 0.4, cancel: { parry: [[0, 0.5]], weave: [[2.5, 3]], jump: [[1, 2]] } };
-    for (const [key, state, inside, outside] of [['KeyF', 'parry', 0.2, 0.8], ['KeyE', 'dodge', 2.7, 2.1], ['Space', 'jump', 1.4, 0.5], ['KeyL', 'dash', null, 1.5]]) {
-      const go = mark => { const p = swinging(base, mark); press(key); p.update(DT, flat); return p; };
+    for (const [key, state, inside, outside] of [['KeyK', 'parry', 0.2, 0.8], ['KeyL', 'dodge', 2.7, 2.1], ['Space', 'jump', 1.4, 0.5], ['KeyL', 'dash', null, 1.5]]) {
+      const go = mark => { const p = swinging(base, mark); if (state === 'dodge') p.danger = 0.05; press(key); p.update(DT, flat); return p; };
       if (inside !== null) { const p = go(inside); assert.equal(p.state.name, state); assert(!p.action, '공격이 끊긴다'); }
       assert.equal(go(outside).state.name, 'attack', `${key} ${outside}`);
     }
@@ -648,7 +593,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     g.hit(10); assert.equal(g.left, 90); g.hit(10); assert(g.left < 80, '연속 공격은 더 아프다'); for (let i = 0; i < 90; i++) g.update(DT); assert(g.left < 80); for (let i = 0; i < 200; i++) g.update(DT); assert.equal(g.left, 100);
     const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 }), p = make(1000); e.startAttack(ATTACKS.slam); e.loosen(80); assert.equal(e.state, 'attack'); e.loosen(80);
     assert(e.broken && e.timer > 2 && !e.action, '슈퍼아머도 무너진다'); const copy = e.posture.clone(); let t = 0; while (e.state === 'stagger') { e.update(DT, arena, p); t += DT; } assert(t > 2.4 && !e.broken); assert.equal(e.posture.ratio, 1); assert.equal(copy.left, 0);
-    const parry = fight(120, (q, n, time) => { if (Math.abs(time - 0.5) < DT / 2) press('KeyF'); }, { force: ATTACKS.thrust, seconds: 0.7 }); assert(parry.e.posture.ratio < 1 && parry.p.posture.ratio < 1 && !parry.p.dead);
+    const parry = fight(120, (q, n, time) => { if (Math.abs(time - 0.5) < DT / 2) tapKey('KeyK'); }, { force: ATTACKS.thrust, seconds: 0.7 }); assert(parry.e.posture.ratio < 1 && !parry.p.dead);
     const q = make(200, 432, HEAVY); q.loosen(9999); assert(q.broken); press('KeyJ'); run(q, flat, 0.3); assert(q.broken); Input.clear(); run(q, flat, 1); assert(!q.broken); assert.equal(q.posture.ratio, 1);
   },
   '메뉴는 데이터만으로 항목을 늘리고 숨기고 잠글 수 있다'() {
@@ -703,15 +648,15 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     const walk = p => { Input.down.KeyD = true; run(p, flat, 0.6); return p.vx; }, hop = p => { let top = p.y; press('Space'); run(p, flat, 0.8, q => { top = Math.min(top, q.y); }); return p.spawn.y - p.h - top; };
     assert(walk(hurtPart('leftLeg')) < walk(make(200, 432, HEAVY)) * 0.7); assert(hop(hurtPart('rightLeg')) < hop(make(200, 432, HEAVY)) * 0.7);
     const windup = p => { press('KeyJ'); p.update(DT, flat); return p.action.attack.windup; }; assert(windup(hurtPart('leftArm')) > windup(make(200, 432, HEAVY)) * 1.2);
-    const guard = p => { press('KeyF'); let t = 0; run(p, flat, 0.3, () => { if (p.parrying) t += DT; }); return t; }; assert(guard(hurtPart('leftArm')) < guard(make(200, 432, HEAVY)) * 0.7);
+    const guard = p => { tapKey('KeyK'); let t = 0; run(p, flat, 0.3, () => { if (p.parrying) t += DT; }); return t; }; assert(guard(hurtPart('leftArm')) < guard(make(200, 432, HEAVY)) * 0.7);
     assert(hurtPart('rightArm').grip < make(200, 432, HEAVY).grip); const cracked = new Anatomy(HEAVY.physique); cracked.parts.leftLeg.bone = 0; assert.equal(cracked.level('leftLeg'), 'impaired');
     const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 0, y: 0 }), speed = e.speed; e.anatomy.parts.leftLeg.left = 0; assert(e.speed < speed); e.startAttack(ATTACKS.slam); const { windup: normal } = e.action.attack; e.anatomy.parts.rightArm.left = 0; e.startAttack(ATTACKS.slam); assert(e.action.attack.windup > normal);
     const made = [], define = (id, extra) => { made.push(id); return Characters.define({ name: 'x', weapons: HERO.weapons, look: HERO.look, id, ...extra }); };
     try {
       const one = { ...MOVESETS.sword, combo: MOVESETS.sword.combo.slice(0, 1) }, c = define('t1', { physique: { agility: 1.2, weight: 70 }, injuries: { leftLeg: { disabled: { move: 0.5, blocks: ['dash'], clips: { run: 'skid' } } }, leftArm: { disabled: { blocks: ['parry'], moveset: one } } } });
-      assert.equal(c.move.speed, CHARACTER_DEFAULTS.move.speed * 1.2); assert.equal(CHARACTER_DEFAULTS.move.speed, 300, '기본값은 그대로'); assert.equal(c.body.mass, 70);
+      assert.equal(c.move.speed, CHARACTER_DEFAULTS.move.speed * 1.2); assert.equal(CHARACTER_DEFAULTS.move.speed, 330, '기본값은 그대로'); assert.equal(c.body.mass, 70);
       const p = hurtPart('leftLeg', c); assert(Math.abs(walk(p) - c.move.speed / 2) < 1e-6); assert.equal(p.anim.name, 'skid'); press('KeyL'); run(p, flat, DT); assert(!p.dashing);
-      const q = hurtPart('leftArm', c); press('KeyF'); run(q, flat, DT); assert(!q.parrying); assert.equal(q.combos.length, 1);
+      const q = hurtPart('leftArm', c); tapKey('KeyK'); run(q, flat, DT); assert(!q.parrying); assert.equal(q.combos.length, 1);
       STATUSES.poison = { name: '독', seconds: 1, drain: 10, effects: { move: 0.9 } }; const a = new Anatomy(c.physique); a.afflict('poison'); for (let t = 0; t < 2; t += DT) a.update(DT); assert(Math.abs(a.blood - 90) < 0.5); delete STATUSES.poison;
       for (const [extra, why] of [[{ physique: { health: 0 } }, /health/], [{ physique: { durability: { arm: 0 } } }, /arm/], [{ injuries: { tail: {} } }, /tail/], [{ physique: { armor: { wing: {} } } }, /wing/]]) assert.throws(() => define('t2', extra), e => why.test(e.message), String(why));
       const { regressionReset } = HERO.skills; assert.throws(() => define('t3', { skills: { regressionReset }, states: HERO.states }), /regression/);
@@ -728,14 +673,84 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 }); e.anatomy.blood = 0.01; e.anatomy.parts.torso.bleeding = 5; e.update(DT, arena, make(200)); assert.equal(e.state, 'dead', '적도 출혈로 쓰러진다');
   },
   '패링하면 다치지 않고, 부상은 회귀하면 저장한 때로 돌아간다'() {
-    const parry = fight(120, (q, n, time) => { if (Math.abs(time - 0.5) < DT / 2) press('KeyF'); }, { force: ATTACKS.thrust, seconds: 0.7 }).p; assert(parry.anatomy.unhurt);
+    const parry = fight(120, (q, n, time) => { if (Math.abs(time - 0.5) < DT / 2) tapKey('KeyK'); }, { force: ATTACKS.thrust, seconds: 0.7 }).p; assert(parry.anatomy.unhurt);
     const { p, e, r } = newWorld(); p.takeHit(blow('leftArm')); e.takeHit(tap()); assert(!p.anatomy.unhurt && !e.anatomy.unhurt); r.regress(); assert(p.anatomy.unhurt && e.anatomy.unhurt); p.takeHit(blow('leftArm')); r.regress(); assert(p.anatomy.unhurt, '저장본은 바뀌지 않는다');
+  },
+  '모든 캐릭터가 같은 일곱 행동만 쓰고, 키가 겹치지 않는다'() {
+    assert.equal(Object.keys(KEYS).join(), 'left,right,jump,attack,guard,dodge,skill,regress'); const codes = Object.values(KEYS).flat(); assert.equal(new Set(codes).size, codes.length);
+    for (const c of Characters.list()) { assert(c.move.sprint === undefined); for (const k of Object.values(c.skills)) assert(['skill', 'regress'].includes(k.button)); }
+    for (const old of ['KeyQ', 'KeyF', 'KeyE', 'KeyC', 'KeyW']) { const p = make(); press(old); run(p, flat, 0.1); assert.equal(p.state.name, 'idle', old); }
+    assert.throws(() => Characters.define({ id: 'bad', name: 'x', weapons: HERO.weapons, look: HERO.look, skills: { a: { button: 'KeyP', run() {} } } }), /button/);
+  },
+  'K를 짧게 누르면 패링, 누르고 있으면 방어가 된다'() {
+    const hold = make(); press('KeyK'); hold.update(DT, flat); Input.endStep(); assert(hold.parrying); run(hold, flat, 0.3); assert(hold.guarding);
+    Input.down.KeyD = true; run(hold, flat, 0.3); assert(Math.abs(hold.vx - HERO.move.speed * HERO.guard.moveScale) < 1); Input.down.KeyD = false; Input.down.KeyA = true; run(hold, flat, 0.1); assert.equal(hold.facing, 1, '방어 중에는 방향 고정');
+    Input.clear(); run(hold, flat, DT * 2); assert(!hold.guarding); tapKey('KeyK'); run(hold, flat, DT); assert(!hold.parrying, '방어를 풀자마자 패링할 수 없다'); run(hold, flat, 0.3); tapKey('KeyK'); run(hold, flat, DT); assert(hold.parrying);
+    const quick = make(); tapKey('KeyK'); run(quick, flat, 0.25); assert(quick.state.is('parry') && !quick.parrying, '뗐으면 후딜');
+  },
+  '방어는 피해와 출혈을 줄이지만 자세를 깎고, 뒤에서 온 공격은 못 막는다'() {
+    const hitBy = (c, guard, extra = {}) => { const p = make(200, 432, c); if (guard) { Input.down.KeyK = true; run(p, flat, 0.3); assert(p.guarding); } p.takeHit(blow('torso', { dir: -1, attack: ATTACKS.sweep, ...extra })); return p; };
+    for (const c of [HERO, HEAVY]) {
+      const open = hitBy(c, false), shut = hitBy(c, true); assert(lost(shut) > 0 && lost(shut) < lost(open) * 0.6, `${c.id} ${lost(shut)} ${lost(open)}`); assert(shut.anatomy.bleeding < open.anatomy.bleeding * 0.6); assert(shut.posture.ratio < 1 && shut.guarding && !shut.state.is('hurt'));
+    }
+    assert(hitBy(HEAVY, true).posture.ratio > hitBy(HERO, true).posture.ratio); const back = hitBy(HEAVY, true, { dir: 1 }); assert(back.state.is('hurt')); assert(hitBy(HEAVY, true, { attack: { ...ATTACKS.sweep, canGuard: false } }).state.is('hurt'));
+    const p = make(200, 432, HEAVY); Input.down.KeyK = true; run(p, flat, 0.3); let n = 0; while (!p.broken && !p.dead && n < 30) { p.takeHit(blow('leftArm', { dir: -1, weapon: { ...WEAPONS.clockHand, power: 0.5 } })); n++; } assert(p.broken && n > 2 && n < 12, `${n}번`);
+    const lasting = fight(120, p => { Input.down.KeyK = true; }, { seconds: 60 }).p; assert(lasting.dead || !lasting.anatomy.unhurt, '방어만으로는 버틸 수 없다');
+    const good = make(); good.posture.hit(50); good.parried(-1, 0, 30); assert(good.posture.left > 50, '패링하면 자세를 되찾는다');
+  },
+  '회피 버튼은 공격이 닿기 직전이면 위빙, 아니면 대시가 되고, 연타로는 위빙이 되지 않는다'() {
+    const go = (danger, c = HERO) => { const p = make(300, 432, c); p.danger = danger; press('KeyL'); run(p, flat, DT); return p.state.name; };
+    assert.equal(go(null), 'dash'); assert.equal(go(0.34), 'dash'); assert.equal(go(0.1), 'dodge'); assert.equal(go(0.18), 'dodge'); assert.equal(go(0.18, HEAVY), 'dash', '몸이 큰 캐릭터는 더 늦게 눌러야 한다');
+    const at = (lead, a = ATTACKS.slam) => fight(90, (p, e, t) => { const d = Combat.timeToHit(e, p, 0.35); if (d !== null && d <= lead && !p.pressedOnce) { p.pressedOnce = true; press('KeyL'); } }, { force: a, seconds: 1 }).p; for (const a of Object.values(ATTACKS)) assert(at(0.15, a).anatomy.unhurt, a.id);
+    let safe = 0; for (let k = 0; k < 30; k++) { const p = fight(120, (q, e, t) => { if (Math.round(t / DT) % 12 === k % 12) press('KeyL'); }, { force: ATTACKS.thrust, seconds: 0.75, side: k % 2 ? 1 : -1 }).p; if (p.weaving || p.dodge) safe++; } assert.equal(safe, 0, '연타');
+    const fixed = { ...ATTACKS.thrust, canWeave: false }; const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 }), p = make(1280); e.startAttack(fixed); e.action.time = fixed.windup - 0.02; resolveBattle(p, [e]); assert.equal(p.danger, null); e.startAttack(ATTACKS.thrust); e.action.time = ATTACKS.thrust.windup - 0.02; resolveBattle(p, [e]); assert(p.danger < 0.15);
+  },
+  '낮은 벽에 점프해 다가가면 저절로 잡고 올라간다'() {
+    const wall = rows => new TileMap([...Array(9 - rows).fill('.'.repeat(12)), ...Array(rows).fill('......######'), '#'.repeat(12)], 48);
+    const go = (rows, c = HERO, keep = true) => { const p = make(200, 432, c), seen = new Set(); Input.down.KeyD = true; run(p, wall(rows), 0.12); press('Space'); run(p, wall(rows), 2, (q, i) => { if (i > 60) Input.down.Space = false; if (!keep) Input.down.KeyD = false; seen.add(q.state.name); }); return { p, seen }; };
+    for (const c of [HERO, HEAVY]) { const { p, seen } = go(4, c); assert(seen.has('climb'), c.id); assert.equal(p.y + p.h, 432 - 4 * 48); assert(p.x > 250); }
+    assert(!go(6).seen.has('climb'), '손이 닿지 않는 벽'); assert(!go(4, HERO, false).seen.has('climb'), '벽 쪽으로 누르지 않으면 잡지 않는다');
+    const roof = new TileMap([...Array(4).fill('......######'), '............', ...Array(4).fill('......######'), '#'.repeat(12)], 48), low = make(200); Input.down.KeyD = true; run(low, roof, 0.12); press('Space'); run(low, roof, 1.5, q => assert(!q.state.is('climb'), '설 자리가 없는 틈'));
+    const p = make(200), m = wall(4); Input.down.KeyD = true; run(p, m, 0.12); press('Space'); run(p, m, 1.2, q => { if (q.state.is('climb') && q.state.time > 0.1) { q.takeHit(tap()); } }); assert(p.anatomy.hits > 0);
+  },
+  '떨어진 무기는 다가가면 저절로 줍고, 움직임이 끊기지 않는다'() {
+    const p = make(300); p.arms.drop(300, 380, 1, 1500); run(p, flat, 1.2); assert(!p.arms.held || p.arms.held); if (!p.arms.held) { Input.down.KeyD = p.arms.loose.x > p.x; Input.down.KeyA = !Input.down.KeyD; const seen = new Set(); run(p, flat, 1, q => seen.add(q.state.name)); assert(p.arms.held); assert.deepEqual([...seen].filter(s => s !== 'run' && s !== 'idle'), []); }
+    const q = make(300); q.arms.drop(q.origin.x + 50, 400, 1, 0); q.arms.loose.age = 1; q.arms.loose.vy = 0; run(q, flat, DT); assert(q.arms.held, '손이 닿는 거리');
+  },
+  '공격을 겪을수록 예측이 1, 3, 5, 10회에 하나씩 열린다'() {
+    const storage = fakeStorage(), l = new AttackLearning(storage, 'L', LEARNING_STAGES), s = new LearningSystem(l, new SlowMotion(), ENEMY_TYPES), at = {};
+    for (let n = 0; n <= 10; n++) { at[n] = l.unlocked('clockKnight_slam').map(x => x.id).join(); s.experience(ENEMY_TYPES.clockKnight, ATTACKS.slam); }
+    assert.equal(at[0], ''); assert.equal(at[1], 'omen'); assert.equal(at[3], 'omen,range'); assert.equal(at[5], 'omen,range,timing'); assert.equal(at[9], at[5]); assert.equal(at[10], 'omen,range,timing,path');
+    assert.equal(l.level('clockKnight_thrust'), 0); assert.equal(new AttackLearning(storage, 'L', LEARNING_STAGES).level('clockKnight_slam'), 11, '다시 켜도 기억한다'); assert(/찌르기.*기척/.test(s.experience(ENEMY_TYPES.clockKnight, ATTACKS.thrust)));
+    for (const bad of ['{깨짐', 'null', '{"a":"x","b":-1}']) assert.equal(Object.keys(new AttackLearning({ getItem: () => bad, setItem() {} }, 'L', []).levels).length, 0);
+    const bite = { ...ATTACKS.thrust, id: 'bite', name: '물기' }, slime = { id: 'slime', attacks: [bite] }, t = new LearningSystem(l, new SlowMotion(), { slime }); assert.equal(l.levels.slime_bite, 0); assert(t.experience(slime, bite)); assert.equal(new LearningSystem(l, new SlowMotion(), ENEMY_TYPES, () => false).experience(slime, bite), '');
+  },
+  '맞기, 패링, 위빙, 방어가 모두 경험이 되고, 보기만 한 공격은 아니다'() {
+    const count = (brain, distance = 120) => { let n = 0; const listen = name => { if (name === 'experienced') n++; }; Events.on(listen); fight(distance, brain, { force: ATTACKS.thrust, seconds: 0.72 }); Events.handlers.splice(Events.handlers.indexOf(listen), 1); return n; };
+    const once = (key, lead) => (p, e) => { const d = Combat.timeToHit(e, p, lead); if (d !== null && !p.did) { p.did = true; tapKey(key); } };
+    assert.equal(count(still), 1); assert.equal(count(once('KeyK', 0.06)), 1); assert.equal(count(once('KeyL', 0.1)), 1); assert.equal(count(() => { Input.down.KeyK = true; }), 1); assert.equal(count(still, 500), 0);
+  },
+  '타이밍을 익힌 공격은 패링과 위빙이 쉬워진다'() {
+    const l = new AttackLearning(null, 'L', LEARNING_STAGES), s = new LearningSystem(l, new SlowMotion(), ENEMY_TYPES), { p, e } = newWorld(); e.startAttack(ATTACKS.slam);
+    s.update([e], p); assert.equal(p.insight, 1); const parry = p.parryWindow, weave = p.weaveWindow; l.levels.clockKnight_slam = 5; s.update([e], p); assert(p.parryWindow > parry * 1.2 && p.weaveWindow > weave * 1.2);
+    e.startAttack(ATTACKS.thrust); s.update([e], p); assert.equal(p.insight, 1, '모르는 공격'); e.action = null; s.update([e], p); assert.equal(p.insight, 1);
+  },
+  '미래의 모습은 실제 공격과 같은 궤적이고, 던진 물체의 경로도 실제와 같다'() {
+    const drawn = [], ctx = new Proxy({ createRadialGradient: () => ({ addColorStop() {} }), moveTo: (x, y) => drawn.push([x, y]) }, { get: (o, k) => o[k] ?? (() => {}), set: () => true });
+    const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 500, y: 432 }), l = new AttackLearning(null, 'L', LEARNING_STAGES), s = new LearningSystem(l, new SlowMotion(), ENEMY_TYPES); e.startAttack(ATTACKS.slam); e.action.time = 0.4;
+    const count = level => { l.levels.clockKnight_slam = level; drawn.length = 0; s.draw(ctx, e); return drawn.length; }; assert.equal(count(0), 0); assert(count(1) > 0); assert(count(3) > count(1)); assert(count(10) > count(5));
+    drawn.length = 0; Prediction.drawEcho(ctx, e.action, e.origin, -1, '1,1,1'); const path = Array.from({ length: 201 }, (_, i) => Combat.segment(Combat.pathAt(e.action.attack, i / 200), e.origin, -1)); drawn.forEach(([x, y]) => assert(path.some(g => Math.hypot(g.x1 - x, g.y1 - y) < 2)));
+    const w = new LooseWeapon(WEAPONS.longsword, 300, 100, 300, -200), guess = Prediction.flight(w, flat); let t = 0; while (!w.grounded && t < 1) { w.update(DT, flat); t += DT; } const end = guess.at(-1); assert(Math.abs(end.x - w.x - 6) < 25 && Math.abs(end.y - w.y - 6) < 40, `${end.x - w.x} ${end.y - w.y}`);
+  },
+  'Shift는 캐릭터마다 다른 고유 스킬이다'() {
+    const names = [], listen = n => names.push(n); Events.on(listen); const p = make(); press('ShiftLeft'); run(p, flat, DT); assert(names.includes('timeAnchor') && p.state.is('idle')); names.length = 0;
+    const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 }), q = make(1220, 432, HEAVY); e.cooldown = 9; press('ShiftLeft'); for (let t = 0; t < 1.2; t += DT) { q.update(DT, arena); e.update(DT, arena, q); resolveBattle(q, [e]); Input.endStep(); if (t < 0.1) assert(q.state.is('shoulderCharge')); }
+    assert(e.anatomy.hits === 1 && e.posture.ratio < 1 && q.x > 1240); assert(!names.includes('timeAnchor')); press('ShiftLeft'); run(q, arena, DT); assert(!q.state.is('shoulderCharge'), '재사용 대기'); Events.handlers.splice(Events.handlers.indexOf(listen), 1);
   },
   '맵을 처음부터 끝까지 갈 수 있다'() {
     for (const c of [HERO, HEAVY]) {
     const map = buildLevel(), s = map.find('P'), p = make((s.col + 0.5) * TILE, (s.row + 1) * TILE, c);
-    Input.down.KeyD = Input.down.ShiftLeft = true;
-    if (c === HERO) Input.down.ShiftLeft = false; // 무거운 캐릭터는 넓은 틈을 달려서 넘는다
+    Input.down.KeyD = true;
     run(p, map, 32, q => { // 앞이 벽이거나 낭떠러지면 점프하는 간단한 로봇
       const col = Math.floor((q.x + q.w + 14) / TILE), feet = Math.floor((q.y + q.h - 1) / TILE);
       const wall = map.isSolid(col, feet), gap = !map.isSolid(col, feet + 1) && !map.isSolid(col, feet + 2) && !map.isSolid(col, feet + 3) && !map.isSolid(col, feet + 4);

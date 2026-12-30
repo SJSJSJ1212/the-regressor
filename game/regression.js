@@ -1,8 +1,8 @@
 // 회귀 능력이 없는 캐릭터는 세이브할 수 없고, 죽으면 처음부터 다시 시작한다.
-// 회귀: 월드는 세이브 시점으로 돌아가고, 공격의 기억만 남는다
+// 회귀: 월드는 세이브 시점으로 돌아가고, 공격의 경험(LearningSystem)만 남는다
 class Regression {
-  constructor(player, enemies, memory) {
-    this.player = player; this.enemies = enemies; this.memory = memory;
+  constructor(player, enemies) {
+    this.player = player; this.enemies = enemies;
     this.count = 0;
     this.save();
   }
@@ -25,19 +25,11 @@ class Regression {
   regress() {
     if (!this.player.has('regression')) { this.restart(); return; }
     Snapshot.restore(this.objects, this.saved);
-    this.memory.awaken();
     this.count++;
   }
-  restart() { // 처음부터: 세이브 포인트도 시작 위치로. 기억은 유지
+  restart() { // 처음부터: 세이브 포인트도 시작 위치로. 경험은 유지
     this.objects.forEach(o => o.reset());
-    this.memory.awaken();
     this.count = 0;
     this.save();
-  }
-  // 휘두르는 것을 본 순간 기억한다 (피했어도 경험이다). 새로 배운 공격을 돌려준다
-  observe() {
-    if (!this.player.has('foresight')) return [];
-    return this.enemies.filter(e => e.action && e.action.phase !== 'windup')
-      .map(e => e.action.attack).filter(a => this.memory.learn(a.id));
   }
 }

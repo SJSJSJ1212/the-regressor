@@ -34,6 +34,7 @@ class Posture {
     this.left = Math.max(0, this.left - amount * (1 + Math.min(0.6, this.chain * Posture.chainBonus)));
     return this.broken;
   }
+  gain(amount) { if (!this.broken) this.left = Math.min(this.options.max, this.left + amount); }
   update(dt) { // 무너진 자세는 경직이 끝날 때 refill로 돌아온다
     this.quiet += dt;
     if (!this.broken && this.quiet > this.options.delay) this.left = Math.min(this.options.max, this.left + this.options.recover * dt);

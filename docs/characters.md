@@ -14,14 +14,16 @@
 |---|---|
 | 이름 | `name` |
 | 체형, 근력 | `body` (`w`, `h`, `strength`, `grip`), 그림은 `look` (`scale`, `bulk`, `colors`) |
-| 이동속도, 무게감 | `move` (`speed`, `sprint`, `force`), `landing` |
+| 이동속도, 무게감 | `move` (`speed`, `force`), `landing` |
 | 점프력 | `jump` (`speed`, `gravity`) |
-| 기본 무기, 콤보 | `weapons: [{ weapon, moveset }]`. 첫 번째가 기본, 여러 개면 Q로 바꿉니다 |
+| 기본 무기, 콤보 | `weapons: [{ weapon, moveset }]`. 첫 번째가 기본, 여러 개면 메뉴에서 바꿉니다 |
 | 공격 모션 | `game/movesets.js`의 `clips` 이름과 `look.clips`의 동작 |
 | 대시 | `dash` (`distance`, `time`, `curve`, `charges`, `cooldown`, `recharge`) |
 | 위빙 | `weave` (`window`, `invincible`, `hold`, `cooldown`, `clips`, `ghost`, `slow`). `null`이면 못 합니다 |
 | 자세 | `posture` (`max`, `delay`, `recover`, `breakTime`) |
-| 패링 성능 | `parry` (`window`, `recovery`, `brace`, `stun`) |
+| 패링 성능 | `parry` (`window`, `recovery`, `brace`, `stun`, `reward`) |
+| 방어 | `guard` (`cut`, `pierce`, `blunt`, `posture`, `moveScale`) |
+| 파쿠르 | `climb` (`reach`, `low`, `rise`, `hang`, `pull`). `null`이면 하지 않습니다 |
 | 신체 특성 | `physique`, `injuries` (아래 표) |
 | 고유 능력 | `specialAbility`, `combat.armorGrip`, `combat.armorForce`, `vault` |
 | 스킬 | `skills`와 같은 이름의 `states` |
@@ -41,7 +43,7 @@
 | `recoverySpeed` | 경직과 자세가 회복되고 피가 멎는 속도 |
 | `armor` | 부위별 방어구. `armor: { torso: ARMOR.clockPlate }` |
 
-특수 능력은 `specialAbility: { regression, learning, foresight }`에서 켭니다.
+특수 능력은 `specialAbility: { regression, learning }`에서 켭니다.
 
 다친 부위의 기능 저하는 `INJURIES`에 있고, 캐릭터만의 변화는 `injuries`에 적습니다.
 ```js
@@ -51,8 +53,11 @@ injuries: {
 }
 ```
 
-## 회귀 리셋 넣기
-회귀 능력이 있는 캐릭터에 `skills: { regressionReset: REGRESSION_RESET.skill }`과 `states: { regressionReset: REGRESSION_RESET.state }`를 적습니다.
+## 고유 스킬
+모든 캐릭터는 같은 키를 씁니다. 캐릭터마다 다른 것은 Shift에 넣습니다.
+- 공격 스킬: `states: { smash: attackSkill(공격 데이터) }`와 `skills: { smash: { name, button: 'skill', charges: 1, cooldown: 4, where: 'ground' } }` (예: `game/skills/shoulder-charge.js`)
+- 움직임이 없는 스킬: 상태 대신 `run(p)`를 적습니다 (예: `game/skills/time-anchor.js`)
+- 회귀 능력이 있으면 `regressionReset: REGRESSION_RESET.skill`(U)과 `timeAnchor: TIME_ANCHOR`(Shift)를 넣습니다.
 
 ## 예시
 ```js
@@ -62,8 +67,8 @@ Characters.define({
   move: { speed: 320 },
   weapons: [{ weapon: WEAPONS.spear, moveset: MOVESETS.spear }], // 두 데이터는 새로 추가
   dash: { distance: 170, time: 0.2 },
-  skills: { rush: { name: '돌진', keys: ['KeyU'], charges: 1, cooldown: 3, where: 'ground' } },
-  states: { rush: { allow: [], clip: () => ['sprint', 0.05],
+  skills: { rush: { name: '돌진', button: 'skill', charges: 1, cooldown: 3, where: 'ground' } },
+  states: { rush: { allow: [], clip: () => ['run', 0.05],
     update(p) { p.vx = p.facing * 900; },
     next: (p, time) => time > 0.2 ? 'run' : null } },
   look: { clips: HUMANOID_CLIPS, draw: drawHumanoid }

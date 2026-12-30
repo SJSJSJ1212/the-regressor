@@ -1,14 +1,16 @@
 // 모든 플레이어 캐릭터가 함께 쓰는 상태. 수치는 전부 p.character(Character Data)에서 읽는다.
 // 모든 캐릭터가 쓸 새 동작(벽타기, 사다리 등)은 여기에, 한 캐릭터만의 동작은 그 캐릭터의 states에 추가한다.
-//   allow      이 상태에서 할 수 있는 행동 (move, jump, dash, weave, attack, parry, skill, swap)
+//   allow      이 상태에서 할 수 있는 행동 (move, jump, dash, weave, attack, parry, skill, climb)
 //   clip       보여줄 동작 [이름, 전환 시간]
 //   moveScale  이동 속도 비율 (생략하면 1)
 //   gravity    공중에서의 중력 배율을 직접 정할 때
 //   prop       손에 든 무기 대신 그릴 물건
 //   noSave     true면 이 상태에서 세이브할 수 없다
 //   darkness   화면이 어두워지는 정도 0~1
+//   lockFacing true면 움직여도 바라보는 방향이 바뀌지 않는다
 //   turn       그림의 방향을 직접 정할 때 (몸을 비트는 동작)
-const FREE = ['move', 'jump', 'dash', 'weave', 'attack', 'parry', 'skill', 'swap'];
+const FREE = ['move', 'jump', 'dash', 'weave', 'attack', 'parry', 'skill'];
+const AIR = [...FREE, 'climb'];
 
 // 특별한 동작이 없을 때의 상태: 땅이면 idle/run, 공중이면 jump/fall
 const locomotion = p => p.grounded ? (Math.abs(p.vx) > 25 ? 'run' : 'idle') : p.vy < 0 ? 'jump' : 'fall';
@@ -19,12 +21,11 @@ const PLAYER_STATES = {
   idle: { allow: FREE, next: locomotion, clip: () => ['idle', 0.16] },
   run: { allow: FREE, next: locomotion,
     clip: p => {
-      const speed = Math.abs(p.vx);
-      if (speed > 60 && (!p.inputDir || p.inputDir * p.vx < 0)) return ['skid', 0.07]; // 미끄러지며 멈춘다
-      return speed > p.character.move.speed + 20 ? ['sprint', 0.14] : ['run', 0.12];
+      if (Math.abs(p.vx) > 60 && (!p.inputDir || p.inputDir * p.vx < 0)) return ['skid', 0.07]; // 미끄러지며 멈춘다
+      return ['run', 0.12];
     } },
-  jump: { allow: FREE, next: airborne, clip: () => ['jump', 0.08] },
-  fall: { allow: FREE, next: airborne, clip: () => ['fall', 0.16] },
+  jump: { allow: AIR, next: airborne, clip: () => ['jump', 0.08] },
+  fall: { allow: AIR, next: airborne, clip: () => ['fall', 0.16] },
   // 착지: 충격이 클수록 오래 몸을 웅크린다
   land: { allow: ['move'], moveScale: 0.35, clip: p => [p.landImpact > 0.6 ? 'landHeavy' : 'land', 0.04],
     next: (p, time) => time >= p.landLag || !p.grounded ? locomotion(p) : null },
@@ -66,7 +67,7 @@ const PLAYER_STATES = {
     update: settleFeet,
     next: (p, time) => time >= p.character.weave.hold || !p.grounded ? locomotion(p) : null },
 
-  attack: { allow: FREE.filter(a => a !== 'skill' && a !== 'swap'), // 캔슬할 수 있는지는 공격 데이터의 cancel이 정한다
+  attack: { allow: FREE.filter(a => a !== 'skill'), // 캔슬할 수 있는지는 공격 데이터의 cancel이 정한다
     update(p, dt) {
       const before = p.action.phase;
       p.action.update(dt);
@@ -81,11 +82,28 @@ const PLAYER_STATES = {
     exit(p) { p.action = null; },
     next: p => p.action.phase === 'done' ? locomotion(p) : null },
 
-  // 패링: 처음 window초만 막는다. 그 뒤는 무방비인 후딜
+  // 패링: 처음 window초만 막는다. 그때까지 버튼을 누르고 있으면 방어로 이어지고, 뗐으면 무방비인 후딜
   parry: { allow: [], clip: p => [p.parrying ? 'parry' : 'parryMiss', p.parrying ? 0.03 : 0.12],
     enter(p) { p.emit('parryStart'); },
     update: settleFeet,
-    next: (p, time) => time >= p.character.parry.window + p.character.parry.recovery ? locomotion(p) : null },
+    next: (p, time) => time <= p.parryWindow ? null : p.holdingGuard && time - p.parryWindow < 0.05 ? 'guard'
+      : time >= p.character.parry.window + p.character.parry.recovery ? locomotion(p) : null },
+  // 방어: 누르고 있는 동안 앞에서 온 공격을 받아낸다. 자세가 다 깎이면 무너진다
+  guard: { allow: ['move', 'jump', 'dash', 'weave', 'attack'], lockFacing: true, clip: () => ['guard', 0.08],
+    exit(p) { p.parryRest = p.character.parry.rest; },
+    next: p => p.holdingGuard && p.grounded && p.arms.held ? null : locomotion(p) },
+  // 자동 파쿠르: 벽 끝을 잡고(hang) → 몸을 끌어올려(pull) 위에 선다
+  climb: { allow: [], gravity: () => 0, clip: p => p.state.time < p.character.climb.hang ? ['hang', 0.05] : ['climb', 0.1],
+    enter(p) { p.facing = p.ledge.dir; p.emit('grab'); },
+    update(p) {
+      const { hang, pull } = p.character.climb, { from, to } = p.ledge, t = clamp((p.state.time - hang) / pull, 0, 1);
+      p.vx = p.vy = 0;
+      const grip = Math.max(from.y, to.y + p.h - 10), settle = Math.min(1, p.state.time / hang); // 손이 벽 끝에 닿는 높이로 매달렸다가
+      p.y = lerp(lerp(from.y, grip, settle), to.y, Math.min(1, t / 0.7));                        // 먼저 위로, 발이 턱을 넘은 뒤에 앞으로
+      p.x = lerp(from.x, to.x, clamp((t - 0.7) / 0.3, 0, 1));
+    },
+    exit(p) { p.ledge = null; },
+    next: (p, time) => time >= p.character.climb.hang + p.character.climb.pull ? 'idle' : null },
 
   // 무기가 튕겨 나가 자세가 무너졌다
   recoil: { allow: [], clip: () => ['recoil', 0.04],

@@ -100,7 +100,7 @@ class Armament {
     const l = this.loose;
     if (!l) return false;
     l.update(dt, world);
-    const near = { x: owner.x - 14, y: owner.y - 14, w: owner.w + 28, h: owner.h + 28 };
+    const r = owner.pickRange ?? 14, near = { x: owner.x - r, y: owner.y - r, w: owner.w + r * 2, h: owner.h + r * 2 };
     if (!canPick) return false;
     // 낭떠러지에 떨어졌거나 오래 못 주운 무기는 되찾을 길이 없을 수 있으므로 손으로 돌아온다
     const lost = l.y > (world.bottom ?? Infinity) || l.age > 12;

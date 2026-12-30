@@ -1,7 +1,6 @@
-// 미래 예측: 공격이 지나갈 자리를 도트로 보여준다. 정보일 뿐 판정에는 관여하지 않는다.
+// 미래 예측: 공격이 지나갈 자리를 미리 보여준다. 정보일 뿐 판정에는 관여하지 않는다.
 const Prediction = {
   spacing: 12,
-  cache: new WeakMap(), // 공격 한 번마다 도트를 한 번만 계산 (공격자 기준 위치)
 
   // 실제 판정(Combat)으로 계산하므로 도트의 범위가 진짜 피격 범위와 같다.
   // order: 공격이 그 자리에 닿는 순서 0~1
@@ -39,18 +38,39 @@ const Prediction = {
     ctx.restore();
   },
 
-  // 준비 동작 동안에만 그린다. 공격이 시작되면 실제 궤적만 보인다.
-  draw(ctx, action, origin, facing, color) {
-    if (!action || action.phase !== 'windup') return;
-    if (!this.cache.has(action)) this.cache.set(action, this.dots(action.attack, { x: 0, y: 0 }, facing));
-    // 밝은 물결이 진행 방향으로 흐른다. 일정한 빠르기로 반복해 정확한 타이밍은 알려주지 않는다.
-    const wave = action.time / 0.45 % 1, appear = Math.min(1, action.time / 0.12);
-    ctx.fillStyle = color;
-    for (const d of this.cache.get(action)) {
-      const near = Math.max(0, 1 - Math.abs(d.order - wave) * 5);
-      ctx.globalAlpha = appear * ((d.tip ? 0.5 : 0.2) + near * 0.35);
-      ctx.beginPath(); ctx.arc(origin.x + d.x, origin.y + d.y, d.tip ? 2.6 : 1.7, 0, 7); ctx.fill();
+  // 공격의 미래: 무기의 푸른 잔상이 실제와 같은 궤적을 미리 휘두른다. 준비 동작 동안 되풀이된다
+  drawEcho(ctx, action, origin, facing, rgb) {
+    const { attack, time } = action, wave = time / 0.42 % 1.25, appear = Math.min(1, time / 0.12);
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 7; i >= 0; i--) {
+      const p = wave - i * 0.035;
+      if (p < 0 || p > 1) continue;
+      const s = Combat.segment(Combat.pathAt(attack, p), origin, facing);
+      ctx.strokeStyle = `rgba(${rgb},${appear * (0.5 - i * 0.06)})`; ctx.lineWidth = attack.radius * (1.3 - i * 0.1);
+      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
     }
-    ctx.globalAlpha = 1;
+    ctx.restore();
+  },
+
+  // 던져진 물체가 지나갈 자리. 땅이나 벽에 닿으면 끝난다. body = { x, y, w, h, vx, vy, gravityScale }
+  flight(body, world, seconds = 1.2, step = 1 / 40) {
+    const points = [];
+    let { x, y, vx, vy, w, h } = body;
+    for (let t = 0; t < seconds; t += step) {
+      vy = Math.min(vy + Physics.gravity * (body.gravityScale ?? 1) * step, Physics.maxFallSpeed);
+      x += vx * step; y += vy * step;
+      const area = { x, y, w, h };
+      points.push({ x: x + w / 2, y: y + h / 2 });
+      if (world.colliders(area).some(b => b.surface === 'solid' && Collision.overlaps(area, b))) break;
+    }
+    return points;
+  },
+  drawFlight(ctx, body, world, rgb) {
+    const points = this.flight(body, world);
+    points.forEach((p, i) => {
+      ctx.fillStyle = `rgba(${rgb},${0.6 * (1 - i / points.length)})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 2.6, 0, 7); ctx.fill();
+    });
   }
 };

@@ -6,6 +6,7 @@ const canvas = $('screen'), ctx = canvas.getContext('2d');
 const level = buildLevel();
 const markPoint = mark => { const t = level.find(mark); return { x: (t.col + 0.5) * TILE, y: (t.row + 1) * TILE }; };
 const deathTime = () => player.has('regression') ? 1.1 : 2.6; // 쓰러진 뒤 다시 시작할 때까지(초)
+let anchoring = false; // 이번 계산이 끝나면 세이브한다
 let resetting = false; // 회귀 리셋이 끝나 이번 계산이 끝나면 회귀한다
 const world = new CollisionWorld([level], level.height + 120); // 이동 발판 같은 지형은 world.add()로 추가한다
 const STARTER = 'regressor';
@@ -17,13 +18,24 @@ const camera = new Camera(VIEW_W, VIEW_H);
 const sound = new SoundPlayer(SOUNDS, storage);
 const slow = new SlowMotion(), hitStop = new HitStop();
 Feedback.init(sound, slow, hitStop);
-let memory, regression, learning, learningSystem; // 캐릭터마다 따로 기억한다. startGame이 만든다
+let regression, learning, learningSystem; // 캐릭터마다 따로 기억한다. startGame이 만든다
 Events.on((name, data) => {
   if (name !== 'death') return;
-  const learned = data.attack ? learningSystem.onDeath(data.enemyType, data.attack) : '';
-  Hud.say([data.bled && '피를 너무 많이 흘렸습니다', learned].filter(Boolean).join(' · '));
+  if (!data.bled) return;
+  Hud.say('피를 너무 많이 흘렸습니다');
+  if (data.attack) Events.emit('experienced', data);
 });
-Events.on(name => { if (name === 'regressionReset') resetting = true; });
+Events.on((name, data) => {
+  if (name !== 'experienced') return;
+  const text = learningSystem.experience(data.enemyType, data.attack);
+  if (!text) return;
+  Hud.say(text);
+  Events.emit('learn');
+});
+Events.on(name => {
+  if (name === 'regressionReset') resetting = true;
+  if (name === 'timeAnchor') anchoring = true;
+});
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)'); // 화면 흔들림을 원하지 않는 사용자
 const PANELS = ['menu', 'inventory'];
 const title = new Menu(TITLE_SCREENS, { character: player.character, start: startGame, exit: () => window.close() }, what => {
@@ -42,10 +54,9 @@ function firstCharacter() {
 // 고른 캐릭터 데이터를 Player Engine에 넘기고 게임을 시작한다
 function startGame(character) {
   player.become(character);
-  memory = new AttackMemory(storage, `${character.id}.attacks`);
   learning = new AttackLearning(character.specialAbility.learning ? storage : null, `${character.id}.learning`, LEARNING_STAGES);
   learningSystem = new LearningSystem(learning, slow, ENEMY_TYPES, () => player.has('learning'));
-  regression = new Regression(player, enemies, memory);
+  regression = new Regression(player, enemies);
   title.ctx.character = character;
   try { storage.setItem('last-character', character.id); } catch { /* 이번 실행 동안만 */ }
   Hud.reset();
@@ -81,11 +92,11 @@ function trySave() {
   const reason = regression.blocked;
   if (!reason) regression.save();
   Events.emit(reason ? 'deny' : 'save');
-  Hud.say(reason || '세이브 포인트를 지정했습니다');
+  Hud.say(reason || '이 순간으로 회귀합니다');
 }
 // 창을 하나만 연다. null이면 모두 닫고 게임으로 돌아간다
 function openPanel(name) {
-  if (name === 'inventory') Inventory.render($('memories'), ENEMY_TYPES, memory, learning);
+  if (name === 'inventory') Inventory.render($('memories'), ENEMY_TYPES, learning);
   PANELS.forEach(id => { $(id).hidden = id !== name; });
   Input.clear();
   if (name) $(name).querySelector('button').focus(); else document.activeElement.blur();
@@ -98,22 +109,17 @@ function toggleMute() {
 
 function update(dt) {
   if (title.isOpen) { // 타이틀에서는 메뉴만 움직인다
-    if (Input.wasPressed('KeyM')) toggleMute();
     TitleView.control(title);
     Input.endStep();
     return;
   }
   const realTime = isPaused() ? 0 : slow.tick(dt);
   if (hitStop.active && !isPaused()) { hitStop.tick(realTime); return; } // 히트스톱 (누른 키는 지우지 않고 보관)
-  if (Input.wasPressed('KeyM')) toggleMute();
   if (Input.wasPressed('Escape')) openPanel(isPaused() ? null : 'menu');
-  else if (Input.wasPressed('KeyI') && $('menu').hidden) openPanel(isPaused() ? null : 'inventory');
   else if (!isPaused()) {
-    if (Input.wasPressed('KeyH')) showHitbox = !showHitbox;
     player.update(dt, world);
     enemies.forEach(e => e.update(dt, world, player));
-    if (Input.wasPressed(...KEYS.save)) trySave();
-    regression.observe().forEach(a => { Hud.say(`'${a.name}' 공격을 기억했습니다 (I: 인벤토리)`); Events.emit('learn'); });
+    if (anchoring) { anchoring = false; trySave(); }
     learningSystem.update(enemies, player);
     resolveBattle(player, enemies);
     Feedback.update(player, dt);
@@ -144,18 +150,17 @@ function render(alpha) {
   ctx.translate(-camX, -camY);
   Scenery.drawTiles(ctx, level, camX, camY);
   if (player.has('regression')) Hud.drawSavePoint(ctx, regression.point);
-  enemies.forEach(e => { // 기억한 공격만 예측 궤적을 보여준다
-    if (player.has('foresight') && e.action && memory.canForesee(e.action.attack.id)) Prediction.draw(ctx, e.action, e.origin, e.facing, '#d9fff2');
-  });
-  enemies.forEach(e => learningSystem.drawRange(ctx, e));
+  enemies.forEach(e => learningSystem.draw(ctx, e)); // 회귀자의 눈에 보이는 미래
+  learningSystem.drawFlights(ctx, enemies.map(e => e.arms.loose), world);
   enemies.forEach(e => e.draw(ctx, alpha));
+  learningSystem.drawAwakening(ctx, enemies, player);
   player.draw(ctx, alpha);
   enemies.forEach(e => Effects.drawTrail(ctx, e.action, e.origin, e.facing, '#ff7a4d'));
   Effects.drawTrail(ctx, player.action, player.origin, player.facing, '#e8fbff');
   [player, ...enemies].forEach(b => drawLooseWeapon(ctx, b.arms.loose));
   Effects.draw(ctx);
   Hud.drawRewind(ctx, player.origin);
-  enemies.forEach(e => { Hud.drawEnemyBody(ctx, e); learningSystem.drawCountdown(ctx, e); });
+  enemies.forEach(e => Hud.drawEnemyBody(ctx, e));
   if (showHitbox) {
     ctx.strokeStyle = '#ff5c5c'; ctx.lineWidth = 2;
     [player, ...enemies].forEach(b => {
@@ -196,7 +201,9 @@ $('bag').onclick = () => openPanel('inventory');
 $('mute').onclick = toggleMute;
 $('restart').onclick = () => { restart(); openPanel(null); };
 $('to-title').onclick = toTitle;
-$('forget').onclick = () => { memory.forget(); learning.forget(); openPanel(null); Hud.say('공격의 기억과 학습도를 지웠습니다'); };
+$('swap').onclick = () => { openPanel(null); if (!player.swapWeapon()) Hud.say(player.character.weapons.length < 2 ? '바꿀 무기가 없습니다' : '지금은 무기를 바꿀 수 없습니다'); };
+$('hitbox').onclick = () => { showHitbox = !showHitbox; openPanel(null); };
+$('forget').onclick = () => { learning.forget(); openPanel(null); Hud.say('공격의 경험을 지웠습니다'); };
 addEventListener('resize', resize);
 ['keydown', 'pointerdown'].forEach(type => addEventListener(type, () => sound.unlock()));
 

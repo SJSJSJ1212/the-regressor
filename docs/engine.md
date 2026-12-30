@@ -57,6 +57,14 @@
 - 벽점프: 벽타기 상태의 `allow`에 `jump`를 넣고 `side`의 반대쪽으로 `vx`를 줍니다.
 - 사다리, 로프, 줄 매달리기: `gravityScale`을 0으로 두는 상태를 만듭니다.
 
+## 회피 버튼
+전투 규칙(`game/battle.js`의 `senseDanger`)이 공격이 닿기까지 남은 시간을 `player.danger`에 넣습니다.
+남은 시간이 위빙의 `window` 안이면 위빙, 아니면 대시가 됩니다. `canWeave: false`인 공격에는 대시만 나갑니다.
+방어할 수 없는 공격은 `canGuard: false`로 정합니다.
+
+## 던지는 무기와 화살
+`x, y, w, h, vx, vy`를 가진 물체를 `learningSystem.drawFlights`에 넘기면 예상 경로가 보입니다.
+
 ## 능력 (`engine/abilities.js`)
 캐릭터의 `skills`에 횟수, 재사용 시간, 땅/공중 조건, 충전 조건을 적습니다.
 

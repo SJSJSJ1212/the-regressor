@@ -1,55 +1,49 @@
-// 학습 단계의 효과. 모든 적과 공격에 똑같이 적용되므로 새 적이나 공격을 추가해도 고칠 필요가 없다.
+// 회귀자의 능력: 겪은 공격을 기억하고 미래를 본다. 모든 적과 공격에 똑같이 적용되므로 새로 추가해도 고칠 필요가 없다.
+// 경험 = 그 공격을 몸으로 겪은 횟수 (맞기, 막기, 패링, 위빙, 밟기). 피를 흘려 죽으면 그 상처를 낸 공격을 한 번 더 겪은 것으로 센다
 const LEARNING_STAGES = [
-  { at: 1, id: 'countdown', name: '카운트다운' },
-  { at: 2, id: 'range', name: '공격 범위 표시' },
-  { at: 10, id: 'focus', name: '슬로우모션' }
+  { at: 1, id: 'omen', name: '희미한 예감', text: '의 기척이 희미하게 느껴진다' },
+  { at: 3, id: 'range', name: '강한 공격의 범위', text: '이 덮칠 자리가 어렴풋이 보인다' },
+  { at: 5, id: 'timing', name: '타이밍', text: '이 닿는 순간을 알 것 같다' },
+  { at: 10, id: 'path', name: '미래의 궤적', text: '의 미래가 보인다' }
 ];
 const LEARNING = {
-  countdown: 0.3,  // 공격 시작 몇 초 전부터 셀지
-  range: 0.5,      // 공격 시작 몇 초 전부터 범위를 보여줄지
+  color: '127,208,255',
+  omen: 0.4,       // 공격 시작 몇 초 전부터 무기가 빛나는지
+  range: 0.5,      // 몇 초 전부터 범위가 보이는지
+  timing: 0.45,    // 몇 초 전부터 고리가 모여드는지
+  ease: 1.3,       // 타이밍을 익힌 공격에 대한 패링과 위빙 판정 시간의 배율
   // 닿기 lead초(게임 시간) 전부터 scale배로 느려진다. 실제로는 lead / scale = 0.3초
   focus: { lead: 0.12, scale: 0.4 }
 };
 
 class LearningSystem {
-  // enabled: 지금 캐릭터가 공격을 학습하는지 알려주는 함수
+  // enabled: 지금 캐릭터에게 이 능력이 있는지 알려주는 함수
   constructor(learning, slow, enemyTypes, enabled = () => true) {
     this.learning = learning; this.slow = slow; this.enabled = enabled;
     for (const type of Object.values(enemyTypes))
       for (const attack of type.attacks) learning.register(AttackLearning.keyOf(type, attack));
   }
+  level(enemy) { return this.learning.level(AttackLearning.keyOf(enemy.type, enemy.action.attack)); }
   knows(enemy, stageId) {
-    return this.enabled() && this.learning.has(AttackLearning.keyOf(enemy.type, enemy.action.attack), stageId);
+    return this.enabled() && !!enemy.action && this.learning.has(AttackLearning.keyOf(enemy.type, enemy.action.attack), stageId);
   }
-  // 이 공격에 죽었다: 학습도를 올리고 안내 문구를 돌려준다
-  onDeath(enemyType, attack) {
+  // 공격을 한 번 겪었다. 새로 열린 단계가 있으면 알릴 말을 돌려준다
+  experience(enemyType, attack) {
     if (!this.enabled()) return '';
-    const key = AttackLearning.keyOf(enemyType, attack), stage = this.learning.learn(key);
-    return `'${attack.name}' 학습도 ${this.learning.level(key)}` + (stage ? ` · ${stage.name} 해금` : '');
+    const stage = this.learning.learn(AttackLearning.keyOf(enemyType, attack));
+    return stage ? `'${attack.name}'${stage.text}` : '';
   }
 
-  // 지금 움직임대로라면 몇 초 뒤에 맞는지. limit 안에 맞지 않으면 null
-  timeToHit(enemy, player, limit) {
-    const { action } = enemy, { windup, active, radius } = action.attack, step = 1 / 120;
-    for (let t = 0; t <= limit; t += step) {
-      const p = (action.time + t - windup) / active;
-      if (p < 0) continue;
-      if (p >= 1) return null;
-      const fall = player.grounded ? 0 : player.vy * t + Physics.gravity * player.gravityScale * t * t / 2;
-      const box = { x: player.x + player.vx * t, w: player.w, h: player.h,
-        y: Math.min(player.y + fall, Math.max(player.y, enemy.origin.y - player.h)) }; // 바닥 아래로는 떨어지지 않는다
-      if (Combat.hits(Combat.segment(Combat.pathAt(action.attack, p), enemy.origin, enemy.facing), radius, box)) return t;
-    }
-    return null;
-  }
-  // 충분히 학습한 공격이 닿기 직전이면 시간을 늦춘다. 공격 한 번에 한 번만
+  // 외운 공격이 오는 동안 패링과 위빙이 쉬워지고, 완전히 외운 공격은 닿기 직전에 시간이 느려진다 (공격 한 번에 한 번만)
   update(enemies, player) {
+    const coming = enemies.filter(e => e.action && (e.action.phase === 'windup' || e.action.phase === 'active'));
+    player.insight = coming.some(e => this.knows(e, 'timing')) ? LEARNING.ease : 1;
     if (player.dead) return;
     const { lead, scale } = LEARNING.focus;
-    for (const e of enemies) {
+    for (const e of coming) {
       const a = e.action;
-      if (!a || a.focused || (a.phase !== 'windup' && a.phase !== 'active') || !this.knows(e, 'focus')) continue;
-      const time = this.timeToHit(e, player, lead);
+      if (a.focused || !this.knows(e, 'path')) continue;
+      const time = Combat.timeToHit(e, player, lead);
       if (time === null) continue;
       a.focused = true;
       this.slow.start({ scale, seconds: Math.max(time, 0.08) / scale });
@@ -57,26 +51,42 @@ class LearningSystem {
     }
   }
 
-  static countdownText(action) {
-    const left = action.attack.windup - action.time;
-    if (left <= 0 || left > LEARNING.countdown + 1e-9) return '';
-    return (Math.ceil(left * 10 - 1e-6) / 10).toFixed(1);
+  // 0~1: 공격이 시작되기 span초 전부터 차오른다
+  static rising(action, span) {
+    return action.phase === 'windup' ? clamp(1 - (action.attack.windup - action.time) / span, 0, 1) : 0;
   }
-  drawRange(ctx, enemy) {
-    const a = enemy.action;
-    if (!a || a.phase !== 'windup' || a.attack.windup - a.time > LEARNING.range || !this.knows(enemy, 'range')) return;
-    Prediction.drawRange(ctx, a.attack, enemy.origin, enemy.facing, 'rgba(255,60,60,.32)');
-  }
-  drawCountdown(ctx, enemy) {
-    if (!enemy.action || !this.knows(enemy, 'countdown')) return;
-    const text = LearningSystem.countdownText(enemy.action);
-    if (!text) return;
+  // 적 뒤에 그리는 미래의 모습. 화면 표시가 아니라 회귀자의 눈에 보이는 푸른 환영이다
+  draw(ctx, enemy) {
+    if (!this.knows(enemy, 'omen')) return;
+    const { action: a, origin, facing } = enemy, { rising } = LearningSystem, blue = alpha => `rgba(${LEARNING.color},${alpha})`;
+    if (a.phase !== 'windup') return;
+    const all = this.knows(enemy, 'path');
+    if (all || (this.knows(enemy, 'range') && attackValue(a.attack, 'stun') === 'heavy'))
+      Prediction.drawRange(ctx, a.attack, origin, facing, blue(0.16 * rising(a, LEARNING.range)));
+    if (all) Prediction.drawEcho(ctx, a, origin, facing, LEARNING.color);
+    // 무기가 푸르게 떨린다. 겪을수록 또렷하다
+    const glow = rising(a, LEARNING.omen) * Math.min(0.6, 0.2 + this.level(enemy) * 0.05), s = Combat.segment(enemy.weapon, origin, facing);
     ctx.save();
-    ctx.font = '800 38px "Malgun Gothic", sans-serif'; ctx.textAlign = 'center';
-    ctx.lineJoin = 'round'; ctx.lineWidth = 7;
-    ctx.strokeStyle = '#12202c'; ctx.fillStyle = '#ffd27a';
-    ctx.strokeText(text, enemy.origin.x, enemy.y - 64);
-    ctx.fillText(text, enemy.origin.x, enemy.y - 64);
+    ctx.strokeStyle = blue(glow); ctx.lineCap = 'round'; ctx.lineWidth = 20;
+    ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+    if (this.knows(enemy, 'timing')) { // 고리가 무기 끝으로 모여들다 닫히는 순간 공격이 시작된다
+      const t = rising(a, LEARNING.timing);
+      ctx.strokeStyle = blue(0.8 * t); ctx.lineWidth = 1.5 + 2.5 * t;
+      ctx.beginPath(); ctx.arc(s.x2, s.y2, 8 + 52 * (1 - t), 0, 7); ctx.stroke();
+    }
     ctx.restore();
+  }
+  // 아는 공격이 다가오면 회귀자에게서 푸른 빛이 번진다
+  drawAwakening(ctx, enemies, player) {
+    const strength = Math.max(0, ...enemies.map(e => this.knows(e, 'omen') ? LearningSystem.rising(e.action, LEARNING.omen) * Math.min(1, this.level(e) / 10 + 0.2) : 0));
+    if (player.dead || strength <= 0) return;
+    const { x, y } = player.origin, g = ctx.createRadialGradient(x, y - player.h * 0.8, 2, x, y - player.h * 0.6, 62);
+    g.addColorStop(0, `rgba(${LEARNING.color},${0.55 * strength})`); g.addColorStop(1, `rgba(${LEARNING.color},0)`);
+    ctx.fillStyle = g; ctx.fillRect(x - 64, y - player.h - 40, 128, player.h + 50);
+  }
+  // 날아오는 것(던진 무기, 화살)의 예상 경로
+  drawFlights(ctx, bodies, world) {
+    if (!this.enabled()) return;
+    for (const b of bodies) if (b && !b.stuck && !b.grounded) Prediction.drawFlight(ctx, b, world, LEARNING.color);
   }
 }

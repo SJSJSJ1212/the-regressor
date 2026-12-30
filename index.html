@@ -14,18 +14,20 @@
       <h1>잠시 멈춤</h1>
       <button id="resume">계속하기</button>
       <button id="bag">인벤토리</button>
+      <button id="swap">무기 바꾸기</button>
       <button id="mute">효과음</button>
-      <button id="restart">처음부터 (기억 유지)</button>
+      <button id="hitbox">판정 보기 켜기/끄기</button>
+      <button id="restart">처음부터 (경험 유지)</button>
       <button id="to-title">타이틀로</button>
-      <button id="forget">공격 기억·학습도 지우기</button>
+      <button id="forget">공격 경험 지우기</button>
     </div>
     <div id="inventory" class="panel" hidden>
-      <h1>기억한 공격</h1>
+      <h1>겪은 공격</h1>
       <ul id="memories"></ul>
       <button id="close">닫기</button>
     </div>
   </main>
-  <p class="help">A D 이동 · Shift 달리기 · Space 점프 · L 대시 · E 위빙(닿는 순간 흘리기, 성공하면 연속) · J 공격 · Q 무기 바꾸기 · F 패링 · K 세이브 · U 회귀 리셋 · I 인벤토리 · ESC 메뉴</p>
+  <p class="help">← → 이동 · Space 점프 · J 공격 · K 짧게 패링, 길게 방어 · L 회피(대시, 공격이 닿기 직전이면 위빙) · Shift 고유 스킬 · U 회귀(회귀자) · ESC 메뉴</p>
 
   <!-- 순서 중요: 앞 파일의 것을 뒤 파일이 사용 -->
   <script src="engine/loop.js"></script>
@@ -52,7 +54,6 @@
   <script src="engine/player-engine.js"></script>
   <script src="engine/effects.js"></script>
   <script src="engine/snapshot.js"></script>
-  <script src="engine/attack-memory.js"></script>
   <script src="engine/prediction.js"></script>
   <script src="engine/attack-learning.js"></script>
   <script src="engine/slow-motion.js"></script>
@@ -64,6 +65,8 @@
   <script src="game/movesets.js"></script>
   <script src="game/humanoid.js"></script>
   <script src="game/skills/regression-reset.js"></script>
+  <script src="game/skills/time-anchor.js"></script>
+  <script src="game/skills/shoulder-charge.js"></script>
   <!-- 캐릭터: 새 캐릭터 파일은 여기에 한 줄 추가 -->
   <script src="game/characters/regressor.js"></script>
   <script src="game/characters/juggernaut.js"></script>

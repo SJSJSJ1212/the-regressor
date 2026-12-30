@@ -1,14 +1,14 @@
-// 행동마다 쓰는 키. 모든 캐릭터가 같은 조작을 쓴다
+// 조작 체계. 모든 캐릭터가 이 일곱 행동만 쓴다. 새 캐릭터도 키를 늘리지 않고 skill에 자기 능력을 넣는다.
+//   dodge  상황에 따라 대시나 위빙       guard  짧게 누르면 패링, 누르고 있으면 방어
+//   skill  캐릭터 고유 스킬             regress  회귀 능력이 있는 캐릭터만
+// A, D는 왼손으로 움직이고 싶을 때 쓰는 화살표와 같은 키다
 const KEYS = {
-  left: ['KeyA', 'ArrowLeft'],
-  right: ['KeyD', 'ArrowRight'],
-  jump: ['Space', 'KeyW', 'ArrowUp'],
-  sprint: ['ShiftLeft', 'ShiftRight'],
-  dash: ['KeyL', 'KeyZ'],
-  weave: ['KeyE', 'Semicolon'],
-  attack: ['KeyJ', 'KeyX'],
-  parry: ['KeyF', 'KeyV'],
-  swap: ['KeyQ'],
-  reset: ['KeyU'], // 회귀 리셋 (회귀자만)
-  save: ['KeyK', 'KeyC']
+  left: ['ArrowLeft', 'KeyA'],
+  right: ['ArrowRight', 'KeyD'],
+  jump: ['Space'],
+  attack: ['KeyJ'],
+  guard: ['KeyK'],
+  dodge: ['KeyL'],
+  skill: ['ShiftLeft', 'ShiftRight'],
+  regress: ['KeyU']
 };

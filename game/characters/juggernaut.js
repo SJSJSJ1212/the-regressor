@@ -16,11 +16,11 @@ const JUGGERNAUT_CLIPS = {
 Characters.define({
   id: 'juggernaut', name: '신체 강화형',
   summary: '맞아도 멈추지 않고 대검을 밀어붙이는 거구',
-  features: ['대검', '강한 슈퍼아머', '단단한 신체', '회귀 불가'],
+  features: ['대검', '어깨 돌진', '단단한 신체', '회귀 불가'],
   body: { w: 36, h: 94, strength: 10, grip: 14000 },
   // 뼈와 근육이 사람의 한계를 넘었다. 같은 공격을 받아도 훨씬 잘 버티고, 피도 빨리 멎는다
   physique: { health: 140, durability: { head: 40, torso: 62, arm: 44, leg: 48 }, boneStrength: 2.2, cutResistance: 1.6,
-    bleedingResistance: 2.2, impactResistance: 1.6, weight: 125, agility: 0.77, recoverySpeed: 1.2 },
+    bleedingResistance: 2.2, impactResistance: 1.6, weight: 125, agility: 0.82, recoverySpeed: 1.2 },
   move: { attack: 0.2, force: { drive: 100000, brake: 95000, turn: 120000, air: 52000, glide: 14000 } },
   jump: { speed: 965, gravity: { fall: 2.2 } },
   landing: { soft: 600, hard: 1500, lag: 0.05, heavyLag: 0.38 },
@@ -30,6 +30,9 @@ Characters.define({
   weave: { window: 0.12, time: 0.38, distance: 8, cooldown: 0.7 }, // 몸이 커서 흘리기 어렵다
   posture: { max: 170, breakTime: 1 },
   parry: { window: 0.11, recovery: 0.55, brace: 40000, stun: 1.4, posture: 55, strain: 0.2 }, // 받아내기 어렵지만 상대가 더 오래 휘청인다
+  guard: { cut: 0.25, pierce: 0.35, blunt: 0.35, posture: 0.8 }, // 버티는 힘이 다르다
+  skills: { shoulderCharge: SHOULDER_CHARGE.skill }, // Shift
+  states: { shoulderCharge: SHOULDER_CHARGE.state },
   look: { clips: JUGGERNAUT_CLIPS, draw: drawHumanoid, scale: 1.05, bulk: 1.3,
     colors: { jacket: '#4a2c2c', sleeveF: '#5f3936', sleeveB: '#331f21', collar: '#8a5a48', tie: '#c9a14f', legF: '#3b3a42', legB: '#2c2b33', hair: '#6b6460' } }
 });

@@ -13,12 +13,12 @@ Characters.define({
     { weapon: WEAPONS.schoolSword, moveset: MOVESETS.sword }  // 짧고 약하지만 더 빠르다
   ],
   weave: { window: 0.2, cooldown: 0.5 }, // 회피 성능이 높다
-  skills: { regressionReset: REGRESSION_RESET.skill }, // U: 스스로 회귀한다
+  skills: { timeAnchor: TIME_ANCHOR,                    // Shift: 지금을 회귀할 지점으로 정한다
+    regressionReset: REGRESSION_RESET.skill },           // U: 스스로 회귀한다
   states: { regressionReset: REGRESSION_RESET.state },
   specialAbility: {
     regression: true, // 쓰러지면 세이브 포인트로 회귀한다
-    learning: true,   // 죽은 공격을 학습한다 (카운트다운, 범위, 슬로우모션)
-    foresight: true   // 기억한 공격의 궤적을 미리 본다
+    learning: true    // 겪은 공격을 기억해 미래를 본다 (game/learning.js)
   },
   look: { clips: HUMANOID_CLIPS, draw: drawHumanoid }
 });

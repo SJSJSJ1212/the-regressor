@@ -36,14 +36,17 @@ const HUMANOID_CLIPS = {
   land: { duration: 0.16, loop: false, keys: [
     pose({ lean: 0.35, head: 0.1, hipF: 0.35, kneeF: 1.2, hipB: 0.95, kneeB: 1.4, armB: 0.6, sword: -1.2 }),
     pose({})] },
-  sprint: { duration: 0.42, loop: true, keys: RUN_KEYS.map(k => ({ ...k, // 달리기: 더 숙이고 크게 뻗는다
-    lean: 0.42, head: -0.26, bob: k.bob * 1.6, hipF: k.hipF * 1.22, hipB: k.hipB * 1.22,
-    armF: k.armF - 0.35, armB: k.armB * 1.2, sword: -1.65 })) },
   landHeavy: { duration: 0.34, loop: false, keys: [ // 큰 착지: 깊게 웅크렸다가 일어난다
     pose({ lean: 0.65, head: 0.25, hipF: 0.75, kneeF: 1.9, hipB: 1.25, kneeB: 2.0, armF: -0.5, armB: 0.9, elbowB: 0.2, sword: -1.4 }),
     pose({ lean: 0.55, head: 0.2, hipF: 0.65, kneeF: 1.7, hipB: 1.15, kneeB: 1.8, armF: -0.4, armB: 0.7, sword: -1.3 }), pose({ lean: 0.12 })] },
   parry: { duration: 1, loop: false, keys: [ // 검을 세워 받아낸다
     pose({ lean: 0.1, hipF: -0.45, kneeF: 0.15, hipB: 0.6, kneeB: 0.7, armF: 1.35, elbowF: 0.5, armB: 1.2, elbowB: 0.6, sword: 2.9 })] },
+  guard: { duration: 1, loop: false, keys: [ // 검을 비스듬히 세우고 몸을 낮춰 버틴다
+    pose({ lean: 0.18, head: 0.12, hipF: 0.45, kneeF: 0.7, hipB: -0.35, kneeB: 0.6, armF: 1.1, elbowF: 0.9, armB: 1.0, elbowB: 1.1, sword: 2.6 })] },
+  hang: { duration: 1, loop: false, keys: [ // 벽 끝을 두 손으로 잡고 매달린다
+    pose({ lean: 0.05, head: -0.25, hipF: 0.35, kneeF: 0.9, hipB: 0.05, kneeB: 0.5, armF: 2.75, elbowF: 0.15, armB: 2.95, elbowB: 0.1, sword: -0.5 })] },
+  climb: { duration: 1, loop: false, keys: [ // 팔로 밀며 무릎을 끌어올린다
+    pose({ lean: 0.7, head: -0.35, hipF: 1.45, kneeF: 1.8, hipB: 0.1, kneeB: 0.7, armF: 0.9, elbowF: 0.6, armB: 0.7, elbowB: 0.7, sword: -1.2 })] },
   parryMiss: { duration: 1, loop: false, keys: [
     pose({ lean: 0.4, head: 0.1, hipF: -0.4, kneeF: 0.3, hipB: 0.7, kneeB: 0.9, armF: 0.9, elbowF: 0.1, armB: -0.5, sword: 0.9 })] },
   recoil: { duration: 1, loop: false, keys: [

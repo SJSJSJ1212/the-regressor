@@ -1,4 +1,4 @@
-// 공격별 학습도. 공격 하나마다 그 공격에 죽은 횟수를 따로 저장한다. 예: { clockKnight_slam: 4 }
+// 공격별 학습도. 공격 하나마다 그 공격을 겪은 횟수를 따로 저장한다. 예: { clockKnight_slam: 4 }
 // 어떤 적과 공격이 있는지는 모른다. 처음 보는 공격은 스스로 0으로 등록한다.
 class AttackLearning {
   constructor(storage, key, stages) {

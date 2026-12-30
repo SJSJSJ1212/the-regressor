@@ -3,6 +3,7 @@ const hitPoint = (target, dir) => ({ x: target.origin.x, y: target.origin.y - ta
 const segmentOf = who => Combat.segment(Combat.pathAt(who.action.attack, who.action.progress), who.origin, who.facing);
 const CLASH_POSTURE = 0.5; // 무기가 부딪쳤을 때 서로 받는 자세 피해의 비율
 // 때린 쪽의 무기, 속도, 힘과 맞은 높이를 모아 타격을 만든다 (engine/damage.js)
+const learnFrom = enemy => Events.emit('experienced', { enemyType: enemy.type, attack: enemy.action.attack }); // 이 공격을 몸으로 겪었다
 function blowFrom(who, target, contact, dir, momentum, source = null) {
   const { attack } = who.action;
   return { weapon: who.arms.held, attack, speed: WeaponPhysics.speed(attack), power: who.anatomy.scale('power') * who.action.force,
@@ -49,6 +50,7 @@ function parryAttack(player, enemy) {
   if (!player.parrying || !a || a.attack.canParry === false || !a.hits(enemy.origin, enemy.facing, player)) return;
   const dir = Math.sign(enemy.origin.x - player.origin.x) || player.facing;
   if (dir !== player.facing) return;
+  learnFrom(enemy);
   const blow = blowFrom(enemy, player, player.origin, -dir, enemy.swingMomentum, enemy.type);
   a.landed = true;
   const momentum = enemy.swingMomentum, { parry } = player.character;
@@ -60,6 +62,7 @@ function parryAttack(player, enemy) {
 function stepOnEnemyAttack(player, enemy) {
   if (!player.character.vault || !AttackStep.lands(player, AttackStep.surface(enemy.action, enemy.origin, enemy.facing))) return;
   enemy.action.landed = true;
+  learnFrom(enemy);
   player.stepOnAttack(enemy);
 }
 function hitPlayer(player, enemy) {
@@ -67,6 +70,7 @@ function hitPlayer(player, enemy) {
   if (!contact) return;
   enemy.action.landed = true;
   player.contacts.attack = enemy.action.attack;
+  learnFrom(enemy);
   const dir = Math.sign(player.origin.x - enemy.origin.x) || 1;
   // 쓰러지는지는 캐릭터의 신체와 맞은 부위가 정한다. 회귀자의 몸은 보통 사람이라 급소에 맞으면 한 번에 쓰러진다
   if (!player.takeHit(blowFrom(enemy, player, contact, dir, enemy.swingMomentum, enemy.type))) return;
@@ -77,7 +81,15 @@ function weaveAttack(player, enemy) {
   const a = enemy.action;
   if (!player.evading || !a || a.attack.canWeave === false || !a.hits(enemy.origin, enemy.facing, player)) return;
   a.landed = true;
+  learnFrom(enemy);
   player.evade();
+}
+
+// 위빙할 수 있는 공격이 몇 초 뒤에 닿는지. 회피 버튼이 대시와 위빙을 고르는 데 쓴다
+const SENSE = 0.35; // 이보다 먼 공격은 살피지 않는다
+function senseDanger(player, enemies) {
+  const times = enemies.filter(e => e.action && e.action.attack.canWeave !== false).map(e => Combat.timeToHit(e, player, SENSE)).filter(t => t !== null);
+  player.danger = times.length ? Math.min(...times) : null;
 }
 
 function resolveBattle(player, enemies) {
@@ -92,4 +104,5 @@ function resolveBattle(player, enemies) {
     stepOnEnemyAttack(player, enemy); // 맞는 판정보다 먼저: 위에서 밟았다면 맞은 것이 아니다
     hitPlayer(player, enemy);
   }
+  senseDanger(player, enemies);
 }
