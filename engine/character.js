@@ -2,8 +2,11 @@
 // 새 캐릭터 = Characters.define({ ... }) 하나. 적지 않은 값은 아래 기본값을 쓴다.
 const CHARACTER_DEFAULTS = {
   summary: '', features: [], // 캐릭터 선택 화면에 보여줄 한 줄 설명과 특징
-  // 체형. w, h는 충돌 상자(px). strength는 편하게 휘두르는 무기 질량, grip은 무기를 쥐는 힘
-  body: { w: 30, h: 90, mass: 60, strength: 3, grip: 3000 },
+  // 체형. w, h는 충돌 상자(px). strength는 근력(편하게 휘두르는 무기 질량), grip은 무기를 쥐는 힘
+  body: { w: 30, h: 90, strength: 3, grip: 3000 },
+  // 신체 특성: 부위 내구도, 골격, 저항, 몸무게, 민첩, 회복, 방어구 (engine/anatomy.js의 PHYSIQUE_DEFAULTS)
+  physique: PHYSIQUE_DEFAULTS,
+  injuries: {}, // 이 캐릭터만의 기능 저하 { 부위: { impaired, disabled } } (engine/anatomy.js의 INJURIES)
   // 이동. 가속도 = 힘 / 질량 (engine/body.js)
   move: { speed: 300, sprint: 440, attack: 0.3, // attack: 땅에서 공격하는 동안의 이동 속도 비율
     force: { drive: 80000, brake: 68000, turn: 105000, air: 38000, glide: 12000 } },
@@ -13,8 +16,8 @@ const CHARACTER_DEFAULTS = {
   landing: { soft: 700, hard: 1700, lag: 0.03, heavyLag: 0.3 }, // 착지 속도(px/s)와 웅크리는 시간(초)
   // 무기와 콤보는 weapons: [{ weapon, moveset }] 로 정한다. 첫 번째가 기본 무기다
   combat: { buffer: 0.2, chainAt: 0.35, comboTime: 0.3, recoilTime: 0.4,
-    stunScale: 1,    // 맞았을 때 경직 시간의 배율
-    armorGrip: 1 },  // 슈퍼아머로 버티는 동안 쥐는 힘의 배율. 클수록 무기 충돌에서 밀리지 않는다,
+    armorGrip: 1,    // 슈퍼아머로 버티는 동안 쥐는 힘의 배율. 클수록 무기 충돌에서 밀리지 않는다
+    armorForce: 0.6 }, // 슈퍼아머로 맞고 버틴 공격에 남는 힘의 비율
   // 자세 게이지 (engine/impact.js의 Posture). 0이 되면 breakTime 동안 무방비
   posture: { max: 100, delay: 1.2, recover: 25, breakTime: 1.2 },
   // 대시: 이동 기술. 무적은 없다. 다 쓰면 recharge초를 쉬어야 다시 차서 끝없이 이어 갈 수 없다
@@ -29,8 +32,8 @@ const CHARACTER_DEFAULTS = {
     ghost: { color: '#a9dcff', life: 0.2, every: 0.04 },  // 잔상
     slow: { scale: 0.35, seconds: 0.12 } },               // 성공한 순간의 슬로우모션. null이면 없음
   // 패링. window 성공 시간, recovery 실패 후딜, brace 버티는 힘, stun 상대가 휘청이는 시간의 배율, posture 상대의 자세 피해,
-  // hitStop 성공한 순간 멈추는 시간, strain 막은 공격의 자세 피해 중 내가 받는 비율
-  parry: { window: 0.14, recovery: 0.42, buffer: 0.05, brace: 14000, stun: 1, posture: 40, hitStop: 0.08, strain: 0.3 },
+  // hitStop 성공한 순간 멈추는 시간, strain 막은 공격의 자세 피해 중 내가 받는 비율, leak 막은 충격이 팔로 새는 비율
+  parry: { window: 0.14, recovery: 0.42, buffer: 0.05, brace: 14000, stun: 1, posture: 40, hitStop: 0.08, strain: 0.3, leak: 0 },
   // 공격 밟고 넘어가기. null이면 밟지 못하는 캐릭터
   vault: {
     press: 0.1,      // 무기를 누르는 시간(초)
@@ -41,10 +44,8 @@ const CHARACTER_DEFAULTS = {
     shove: 330       // 짚으면서 상대를 미는 속도
   },
   // 고유 능력. 게임 쪽 시스템이 player.has('이름')으로 확인한다
-  // regression은 survival.system이 'regression'이면 저절로 켜진다
-  traits: { learning: false, foresight: false },
-  // 생존 방식 (engine/survival.js): regression, health, bodyParts, oneHit 중 하나
-  survival: { system: 'oneHit' },
+  //   regression 쓰러지면 세이브 포인트로 회귀, learning 공격 학습, foresight 기억한 공격의 궤적 예측
+  specialAbility: { regression: false, learning: false, foresight: false },
   // 스킬 { 상태이름: { name, keys, charges, cooldown, where, needs 필요한 고유 능력, clips 쓰는 동작 } }. 동작은 states에 같은 이름의 상태로 적는다
   skills: {},
   // 이 캐릭터만의 상태. 공통 상태와 이름이 같으면 바꿔 쓴다 (형식은 engine/state-machine.js)
@@ -64,8 +65,11 @@ const Characters = {
 
   define(data) {
     const c = this.merge(CHARACTER_DEFAULTS, data);
-    c.traits = { ...SURVIVAL_SYSTEMS[c.survival.system]?.grants, ...c.traits };
     this.check(c);
+    const { weight, agility, recoverySpeed } = c.physique; // 신체 특성을 움직임에 반영한다 (기본값을 고치지 않도록 새로 만든다)
+    c.body = { ...c.body, mass: weight };
+    c.move = { ...c.move, speed: c.move.speed * agility, sprint: c.move.sprint * agility };
+    c.posture = { ...c.posture, recover: c.posture.recover * recoverySpeed };
     c.abilities = {
       dash: { charges: c.dash.charges, cooldown: c.dash.cooldown, recharge: c.dash.recharge, where: 'ground', refillOn: ['ground'] }, // 공중 대시 금지
       weave: { charges: 1, cooldown: c.weave?.cooldown, where: 'ground', refillOn: ['ground'] },
@@ -92,15 +96,14 @@ const Characters = {
     need(c.look?.clips && c.look.draw, 'look.clips와 look.draw가 필요합니다');
     need(c.weapons?.length, 'weapons가 하나 이상 필요합니다');
     need(DASH_CURVES[c.dash.curve], `없는 대시 방식 '${c.dash.curve}'`);
-    const system = SURVIVAL_SYSTEMS[c.survival.system];
-    need(system, `없는 생존 방식 '${c.survival.system}'`);
     need(c.posture.max > 0, '자세 게이지(posture.max)가 필요합니다');
-    const problem = system.type.problem(c.survival);
+    const problem = Anatomy.problem(c.physique, c.injuries);
     need(!problem, problem);
     const used = [...this.clips, ...Object.values(c.weave?.clips ?? {}).flat()];
-    for (const e of Object.values(c.survival.effects ?? {})) used.push(...Object.values(e.clips ?? {}));
+    const effects = Object.values(c.injuries).flatMap(levels => Object.values(levels));
+    for (const e of effects) used.push(...Object.values(e.clips ?? {}));
     Object.values(c.skills).forEach(s => used.push(...(s.clips ?? [])));
-    const injured = Object.values(c.survival.effects ?? {}).filter(e => e.moveset).map(e => ({ weapon: c.weapons[0].weapon, moveset: e.moveset }));
+    const injured = effects.filter(e => e.moveset).map(e => ({ weapon: c.weapons[0].weapon, moveset: e.moveset }));
     for (const { weapon, moveset } of [...c.weapons, ...injured]) {
       need(weapon && moveset?.rest && moveset.combo?.length, 'weapons에는 weapon과 moveset이 필요합니다');
       for (const a of moveset.combo) {
@@ -111,7 +114,7 @@ const Characters = {
     used.forEach(name => need(c.look.clips[name], `동작 '${name}'이 없습니다`));
     for (const [id, skill] of Object.entries(c.skills)) {
       need(c.states[id], `스킬 '${id}'의 상태가 states에 없습니다`);
-      need(!skill.needs || c.traits[skill.needs], `스킬 '${id}'에는 고유 능력 '${skill.needs}'이 필요합니다`);
+      need(!skill.needs || c.specialAbility[skill.needs], `스킬 '${id}'에는 고유 능력 '${skill.needs}'이 필요합니다`);
     }
   }
 };

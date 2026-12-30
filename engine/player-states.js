@@ -38,7 +38,7 @@ const PLAYER_STATES = {
     },
     update(p) {
       const { distance, time, curve } = p.character.dash;
-      p.vx = p.facing * distance / time * DASH_CURVES[curve](Math.min(1, p.state.time / time));
+      p.vx = p.facing * distance * p.anatomy.scale('dash') / time * DASH_CURVES[curve](Math.min(1, p.state.time / time));
       p.vy = 0;
     },
     next(p, time) {
@@ -92,7 +92,7 @@ const PLAYER_STATES = {
     update: settleFeet,
     next: (p, time) => time >= p.character.combat.recoilTime ? locomotion(p) : null },
 
-  // 맞았지만 쓰러지지 않았다 (체력이나 부위 파괴를 쓰는 캐릭터). 이 동안에도 무적은 아니다
+  // 맞았지만 쓰러지지 않았다 (부위 손상은 anatomy에 남는다). 이 동안에도 무적은 아니다
   hurt: { allow: [], clip: () => ['hurt', 0.04],
     enter(p) { p.action = null; p.comboLeft = 0; },
     update: settleFeet,

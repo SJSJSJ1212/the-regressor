@@ -7,7 +7,7 @@ const EnemyAI = {
     if (!e.arms.held) { // 무기를 놓쳤으면 플레이어가 멀어도 주우러 간다
       const gap = e.arms.loose.x + e.arms.loose.w / 2 - e.origin.x;
       e.state = 'chase';
-      if (Math.abs(gap) > 10) { e.facing = Math.sign(gap); e.want = e.facing * e.type.speed; }
+      if (Math.abs(gap) > 10) { e.facing = Math.sign(gap); e.want = e.facing * e.speed; }
       return;
     }
     if (player.dead || distance > sight || heightGap > 260) { e.state = 'idle'; return; }
@@ -26,7 +26,7 @@ const EnemyAI = {
     }
     e.turning = 0;
     const next = e.origin.x + side * 10;
-    if (distance > e.type.closeRange && Math.abs(next - e.home) < e.type.territory) e.want = side * e.type.speed;
+    if (distance > e.type.closeRange && Math.abs(next - e.home) < e.type.territory) e.want = side * e.speed;
   },
 
   choose(e, distance, behind) {

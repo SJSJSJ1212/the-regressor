@@ -14,6 +14,7 @@ class Regression {
     if (!this.player.has('regression')) return '이 캐릭터는 회귀할 수 없습니다';
     if (this.player.dead) return '쓰러진 상태입니다';
     if (!this.player.grounded) return '공중에서는 세이브할 수 없습니다';
+    if (this.player.anatomy.bleeding > 0) return '피가 멎기 전에는 세이브할 수 없습니다'; // 피를 흘리며 죽는 순간이 되풀이된다
     if (this.enemies.some(e => e.action && e.action.phase !== 'recovery')) return '적이 공격하는 동안에는 세이브할 수 없습니다';
     return null;
   }

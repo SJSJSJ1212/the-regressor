@@ -1,4 +1,4 @@
-// 무기의 물리. 무기 = { name, mass 질량, hardness 강도, reach 길이 배율(기본 1), length, look }
+// 무기의 물리. 무기 = { name, mass 질량, hardness 강도, reach 길이 배율(기본 1), length, look } + 피해 데이터(engine/damage.js)
 // 대검, 창, 망치도 이 값만 정하면 휘두르는 속도, 밀어내는 힘, 충돌 결과가 정해진다.
 const WeaponPhysics = {
   carry: 1.5,      // 휘두른 뒤 몸이 무기에 끌려가는 정도
@@ -15,6 +15,10 @@ const WeaponPhysics = {
     return { ...attack, windup: attack.windup * weight, active: attack.active * Math.sqrt(weight),
       recovery: attack.recovery * weight, ready: stretch(attack.ready), path: attack.path.map(stretch) };
   },
+  // 다친 몸으로 휘두르면 느려진다. rate는 공격 속도의 배율
+  paced(attack, rate) {
+    return rate === 1 ? attack : { ...attack, windup: attack.windup / rate, active: attack.active / rate, recovery: attack.recovery / rate };
+  },
   // 휘두르는 동안 무기 중심의 평균 속도(px/s)
   speed(attack) {
     if (!this.speeds.has(attack)) {
@@ -29,6 +33,7 @@ const WeaponPhysics = {
     }
     return this.speeds.get(attack);
   },
+  shove(weapon) { return 0.7 + 0.3 * weapon.impact; }, // 충격력이 큰 무기(둔기)일수록 맞은 상대가 멀리 밀린다
   momentum(attack, weapon) { return weapon.mass * this.speed(attack); },
 
   // 상대가 주는 힘을 버티는 힘으로 나눈 부하. side = { momentum, hardness, grip 쥐는 힘 }

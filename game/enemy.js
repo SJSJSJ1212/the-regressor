@@ -4,28 +4,37 @@ const PARRY_FORCE = 6000; // 패링이 상대 무기에 더하는 충격
 
 const ENEMY_TYPES = {
   clockKnight: {
-    name: '시침의 기사', w: 46, h: 130, hp: 14, // 플레이어 4연타 = 5
-    weapon: WEAPONS.clockHand, mass: 130,
+    name: '시침의 기사', w: 46, h: 130,
+    // 태엽으로 움직이는 몸이라 피(태엽 기름)가 잘 새지 않고 뼈대가 단단하다
+    physique: { health: 100, durability: { head: 150, torso: 170, arm: 70, leg: 75 }, boneStrength: 2, cutResistance: 1,
+      bleedingResistance: 2.5, impactResistance: 1.6, weight: 130, agility: 1, recoverySpeed: 1.4,
+      armor: { head: ARMOR.clockFace, torso: ARMOR.clockPlate } },
+    weapon: WEAPONS.clockHand,
     strength: 12, grip: 16000, // 플레이어와 같은 뜻 (engine/character.js 참고)
     motion: { drive: 60000, brake: 110000, turn: 110000, air: 20000, glide: 5000 },
     parryStun: 1.6, vaultStun: 0.9, clashStun: 0.8, // 패링당했을 때, 넘어갈 때 짚였을 때 휘청이는 시간
     speed: 130, sight: 420, territory: 480, // territory: 처음 자리에서 벗어날 수 있는 거리
     closeRange: 110, turnTime: 0.25,
-    stunScale: 1, // 맞았을 때 경직 시간의 배율 (경직 강도는 공격 데이터의 stun)
-    posture: { max: 100, delay: 2, recover: 14, breakTime: 2.6 }, // 자세 게이지 (engine/impact.js)
+    posture: { max: 150, delay: 2, recover: 18, breakTime: 2.6 }, // 자세 게이지 (engine/impact.js)
     rest: { x: 24, y: -80, angle: 2.95, length: 120 },
     dropped: { x: 40, y: -8, angle: 1.57, length: 120 }, // 쓰러졌을 때
     attacks: [ATTACKS.thrust, ATTACKS.slam, ATTACKS.sweep],
     clips: CLOCK_KNIGHT_CLIPS, draw: drawClockKnight
   }
 };
-for (const id in ENEMY_TYPES) ENEMY_TYPES[id].id = id; // 학습도 이름에 쓰인다 (예: clockKnight_slam)
+for (const [id, type] of Object.entries(ENEMY_TYPES)) {
+  type.id = id; // 학습도 이름에 쓰인다 (예: clockKnight_slam)
+  type.physique = Anatomy.physique(type.physique);
+  type.injuries ??= {};
+  const problem = Anatomy.problem(type.physique, type.injuries);
+  if (problem) throw new Error(`적 '${id}': ${problem}`);
+}
 
 class Enemy {
   constructor(type, spawn) {
     this.type = type;
     this.w = type.w; this.h = type.h;
-    this.mass = type.mass;
+    this.mass = type.physique.weight;
     this.spawn = spawn;
     this.reset();
   }
@@ -37,7 +46,7 @@ class Enemy {
     this.grounded = true;
     this.contacts = Collision.noContacts();
     this.facing = -1;
-    this.hp = this.type.hp;
+    this.anatomy = new Anatomy(this.type.physique, this.type.injuries);
     this.state = 'idle';
     this.timer = 0;          // 현재 상태(stagger, dead)의 시간
     this.cooldown = 0.35;    // 다음 공격까지 기다리는 시간
@@ -66,7 +75,8 @@ class Enemy {
     this.want = 0;
     this.knocked = Math.max(0, this.knocked - dt);
     this.flash = Math.max(0, this.flash - dt);
-    this.posture.update(dt);
+    this.posture.update(dt * this.anatomy.scale('posture') * this.type.physique.recoverySpeed);
+    if (this.state !== 'dead' && this.anatomy.update(dt)) this.fallDown(); // 출혈
     if (this.state === 'dead') this.timer += dt;
     else if (this.state === 'stagger') {
       if ((this.timer -= dt) <= 0) { this.state = 'chase'; if (this.posture.broken) this.posture.refill(); }
@@ -110,7 +120,7 @@ class Enemy {
     this.state = 'attack';
     Events.emit('enemyReady', this.origin);
     this.lastAttack = attack;
-    this.action = new AttackAction(WeaponPhysics.fit(attack, this.arms.held, this.type.strength), this.weapon);
+    this.action = new AttackAction(WeaponPhysics.paced(WeaponPhysics.fit(attack, this.arms.held, this.type.strength), this.anatomy.scale('attackSpeed')), this.weapon);
   }
   endAttack() {
     this.action = null;
@@ -119,6 +129,8 @@ class Enemy {
     this.canStagger = true;
   }
 
+  get speed() { return this.type.speed * this.type.physique.agility * this.anatomy.scale('move'); }
+  get grip() { return this.type.grip * this.anatomy.scale('grip'); }
   get armored() { return !!this.action?.armored; }
   get broken() { return this.state === 'stagger' && this.posture.broken; } // 자세가 무너져 무방비인지. 처형 시스템은 이 값을 확인하면 된다
   // 자세를 깎는다. 0이 되면 하던 공격이 무엇이든 무너진다
@@ -129,17 +141,22 @@ class Enemy {
     Events.emit('postureBreak', { ...this.origin, height: this.h });
   }
 
-  takeHit(damage = 1, impulse = 0, attack = {}) { // impulse: 맞은 충격량
-    this.hp = Math.max(0, this.hp - damage);
+  // 플레이어와 똑같은 타격(blow)을 받고, 똑같은 방법으로 다친다
+  takeHit(blow) {
+    const { dir, momentum, attack } = blow, wound = this.anatomy.receive(blow, guardOf(this));
     this.flash = 0.09;
-    if (this.hp <= 0) { this.state = 'dead'; this.timer = 0; this.action = null; Events.emit('enemyDown', { x: this.origin.x, y: this.origin.y - this.h / 2 }); return; }
+    if (wound.fractured) Events.emit('fracture', { ...this.origin, height: this.h });
+    if (wound.fatal) { this.fallDown(); return; }
     // 슈퍼아머 공격은 준비·공격 중에 맞아도 멈추지 않는다. 그래서 공격 버튼만 반복하면 진다.
     const open = !this.armored;
-    if (open) Body.push(this, impulse);
-    if (open && this.canStagger) {
-      this.stagger(Math.max(HIT_STUN[attackValue(attack, 'stun')] * this.type.stunScale, this.action ? this.action.remaining : 0));
-    }
-    this.loosen(attack.id ? attackValue(attack, 'posture') : 0);
+    if (open) Body.push(this, dir * momentum * WeaponPhysics.shove(blow.weapon));
+    else this.action.absorb(this.type.armorForce ?? 1);
+    if (open && this.canStagger) this.stagger(Math.max(stunTime(blow, wound, this.type.physique), this.action ? this.action.remaining : 0));
+    this.loosen(attackValue(attack, 'posture'));
+  }
+  fallDown() {
+    this.state = 'dead'; this.timer = 0; this.action = null; this.pressed = false;
+    Events.emit('enemyDown', { x: this.origin.x, y: this.origin.y - this.h / 2 });
   }
   stagger(time) {
     this.timer = time;
@@ -150,7 +167,7 @@ class Enemy {
   }
   // 공격이 패링당했다: 자기 무기의 운동량을 그대로 돌려받아 크게 휘청인다
   parried(dir, momentum, hardness, { stun = 1, posture = 0 } = {}) { // stun: 휘청이는 시간의 배율
-    const own = this.arms.held, load = WeaponPhysics.load({ momentum: 0, hardness: own.hardness, grip: this.type.grip },
+    const own = this.arms.held, load = WeaponPhysics.load({ momentum: 0, hardness: own.hardness, grip: this.grip },
       { momentum: momentum * 0.5 + PARRY_FORCE, hardness });
     this.stagger(this.type.parryStun * stun);
     this.knocked = 0.5;

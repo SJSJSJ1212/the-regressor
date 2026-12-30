@@ -13,13 +13,33 @@
 - 이동 발판, 낙하 발판, 공중 발판이 여기에 해당합니다.
 - 발판 위의 플레이어를 함께 옮기려면 `player.contacts.floor.box`로 어떤 발판인지 확인합니다.
 
-## 무기 (`engine/weapon.js`, `game/weapons.js`)
-대검, 창, 도끼, 망치, 보스 무기는 `WEAPONS`에 질량(`mass`), 강도(`hardness`), 길이(`reach`)를 적습니다.
-휘두르는 속도, 넉백, 관성, 충돌 결과는 이 값과 쓰는 사람의 `strength`, `grip`으로 계산됩니다.
-- 예: `greatsword: { name: '대검', mass: 9, hardness: 1.3, reach: 1.4, length: 100, look: { ... } }`
+## 무기 (`game/weapons.js`)
+| 데이터 | 뜻 |
+|---|---|
+| `power` | 공격력 |
+| `mass` | 질량. 무거울수록 느리고 충격이 큽니다 |
+| `impact` | 충격력. 타박, 골절, 밀려나는 거리 |
+| `sharpness`, `cutting` | 날카로움과 절단력. 베인 상처와 출혈 |
+| `penetration` | 관통력 |
+| `bleeding` | 출혈 수치 |
+| `hardness`, `reach` | 무기끼리 부딪칠 때의 강도, 길이 배율 |
+
+예: 둔기 `{ name: '철퇴', power: 12, mass: 9, impact: 2, sharpness: 0.1, cutting: 0.1, penetration: 0.2, bleeding: 0.3, hardness: 1.5, length: 80, look: { ... } }`
+
+## 피해 계산 (`engine/damage.js`)
+1. 기본 힘 = 공격력 × 공격의 `damage` × 휘두르는 속도 × 때린 쪽의 상태
+2. 공격의 `force`가 베기, 찌르기, 때리기로 나눕니다. 예: `force: { cut: 0.8, blunt: 0.2 }`
+3. 베기는 절단력과 날카로움, 찌르기는 관통력, 때리기는 충격력과 질량을 곱합니다.
+4. 방어 상태(`GUARDS`)를 곱하고, 몸의 저항과 방어구로 나눕니다.
+5. 남은 상처가 내구도, 뼈, 출혈이 됩니다.
+
+## 부위와 상태 이상 (`engine/anatomy.js`)
+- 부위는 `BODY_PARTS`, 기능 저하는 `INJURIES`, 출혈 단계는 `BLOOD_LOSS`, 상태 이상은 `STATUSES`에 있습니다.
+- 새 상태 이상: `STATUSES.poison = { name: '독', seconds: 5, drain: 2, effects: { move: 0.9 } }`를 추가하고 `anatomy.afflict('poison')`으로 겁니다.
+- 보스는 `ENEMY_TYPES`에 `physique`와 방어구를 적으면 같은 규칙으로 다칩니다.
 
 ## 공격 데이터 (`engine/impact.js`)
-공격마다 `damage` 공격력, `stun` 경직(light, medium, heavy), `posture` 자세 피해, `hitStop` 멈추는 시간, `superArmor`, `hardness` 무기 강도, `cancel` 캔슬 구간을 적습니다.
+공격마다 `damage` 공격력 배율, `force` 힘을 쓰는 방법, `stun` 경직(light, medium, heavy), `posture` 자세 피해, `hitStop` 멈추는 시간, `superArmor`, `hardness` 무기 강도, `cancel` 캔슬 구간을 적습니다.
 구간의 단위는 준비 0~1, 휘두르기 1~2, 빈틈 2~3입니다. 예: `cancel: { parry: [[0, 0.6], [2.2, 3]] }`
 자세가 무너졌는지는 플레이어와 적 모두 `broken`으로 확인합니다. 처형 시스템은 이 값에 연결합니다.
 
@@ -28,7 +48,7 @@
 `show`로 숨기고, `locked`로 잠그고, `go`로 다른 화면에 연결하고, `run`으로 할 일을 정합니다.
 
 ## 몸 (`engine/body.js`)
-`mass`와 `motion`(내는 힘)만 정하면 가속, 감속, 밀림이 정해집니다. 충격은 `Body.push(body, 충격량)`으로 줍니다.
+몸무게와 `motion`(내는 힘)만 정하면 가속, 감속, 밀림이 정해집니다. 충격은 `Body.push(body, 충격량)`으로 줍니다.
 
 ## 플레이어 상태 (`engine/player-states.js`)
 모든 캐릭터가 쓸 상태는 여기에, 한 캐릭터만의 상태는 캐릭터 데이터의 `states`에 추가합니다.

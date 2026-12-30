@@ -2,6 +2,12 @@
 const hitPoint = (target, dir) => ({ x: target.origin.x, y: target.origin.y - target.h * 0.6, dir });
 const segmentOf = who => Combat.segment(Combat.pathAt(who.action.attack, who.action.progress), who.origin, who.facing);
 const CLASH_POSTURE = 0.5; // 무기가 부딪쳤을 때 서로 받는 자세 피해의 비율
+// 때린 쪽의 무기, 속도, 힘과 맞은 높이를 모아 타격을 만든다 (engine/damage.js)
+function blowFrom(who, target, contact, dir, momentum, source = null) {
+  const { attack } = who.action;
+  return { weapon: who.arms.held, attack, speed: WeaponPhysics.speed(attack), power: who.anatomy.scale('power') * who.action.force,
+    height: (contact.y - target.y) / target.h, dir, momentum, source };
+}
 const isSwinging = who => who.action && who.action.phase === 'active' && !who.action.landed;
 
 // 적의 몸에 닿음. 지금은 통과할 수 있고 닿은 사실만 기록한다
@@ -15,7 +21,7 @@ function clashWeapons(player, enemy) {
   const point = Combat.meeting(mine, theirs, player.action.attack.radius + enemy.action.attack.radius);
   if (!point) return;
   const a = { momentum: player.swingMomentum, hardness: player.arms.held.hardness * attackValue(player.action.attack, 'hardness'), grip: player.grip };
-  const b = { momentum: enemy.swingMomentum, hardness: enemy.arms.held.hardness * attackValue(enemy.action.attack, 'hardness'), grip: enemy.type.grip };
+  const b = { momentum: enemy.swingMomentum, hardness: enemy.arms.held.hardness * attackValue(enemy.action.attack, 'hardness'), grip: enemy.grip };
   const [mineResult, theirResult] = WeaponPhysics.clash(a, b);
   // 슈퍼아머로 버텨 내면 상대 무기만 막히고 내 공격은 그대로 밀고 나간다
   const strain = [player, enemy].map(who => attackValue(who.action.attack, 'posture') * CLASH_POSTURE);
@@ -30,11 +36,12 @@ function clashWeapons(player, enemy) {
   player.loosen(strain[1]);
 }
 function hitEnemy(player, enemy) {
-  if (!player.action || !player.action.hits(player.origin, player.facing, enemy)) return;
+  const contact = player.action?.contact(player.origin, player.facing, enemy);
+  if (!contact) return;
   player.action.landed = true;
   const { attack } = player.action;
   Events.emit(attack.heavy ? 'hitHeavy' : 'hit', { ...hitPoint(enemy, player.facing), hitStop: attackValue(attack, 'hitStop') });
-  enemy.takeHit(attackValue(attack, 'damage'), player.facing * player.swingMomentum * WeaponPhysics.knock, attack);
+  enemy.takeHit(blowFrom(player, enemy, contact, player.facing, player.swingMomentum * WeaponPhysics.knock));
 }
 // 닿는 순간 패링 중이고 상대를 보고 있으면 성공
 function parryAttack(player, enemy) {
@@ -42,10 +49,11 @@ function parryAttack(player, enemy) {
   if (!player.parrying || !a || a.attack.canParry === false || !a.hits(enemy.origin, enemy.facing, player)) return;
   const dir = Math.sign(enemy.origin.x - player.origin.x) || player.facing;
   if (dir !== player.facing) return;
+  const blow = blowFrom(enemy, player, player.origin, -dir, enemy.swingMomentum, enemy.type);
   a.landed = true;
   const momentum = enemy.swingMomentum, { parry } = player.character;
   Events.emit('parry', { x: player.origin.x + dir * 34, y: player.origin.y - 58, dir, hitStop: parry.hitStop });
-  player.parried(-dir, momentum, attackValue(a.attack, 'posture'));
+  player.parried(-dir, momentum, attackValue(a.attack, 'posture'), blow);
   enemy.parried(dir, momentum, player.arms.held.hardness, parry);
 }
 // 공격을 밟으면 그 휘두르기는 끝난 것으로 보고 피해를 주지 않는다. 다른 공격에는 여전히 맞는다
@@ -55,12 +63,13 @@ function stepOnEnemyAttack(player, enemy) {
   player.stepOnAttack(enemy);
 }
 function hitPlayer(player, enemy) {
-  if (player.invincible || !enemy.action || !enemy.action.hits(enemy.origin, enemy.facing, player)) return;
+  const contact = player.invincible ? null : enemy.action?.contact(enemy.origin, enemy.facing, player);
+  if (!contact) return;
   enemy.action.landed = true;
   player.contacts.attack = enemy.action.attack;
   const dir = Math.sign(player.origin.x - enemy.origin.x) || 1;
-  // 쓰러지는지는 캐릭터의 생존 방식이 정한다. 회귀자는 한 번이라도 맞으면 즉시 사망
-  if (!player.takeHit(dir, enemy.swingMomentum, enemy.action.attack)) return;
+  // 쓰러지는지는 캐릭터의 신체와 맞은 부위가 정한다. 회귀자의 몸은 보통 사람이라 급소에 맞으면 한 번에 쓰러진다
+  if (!player.takeHit(blowFrom(enemy, player, contact, dir, enemy.swingMomentum, enemy.type))) return;
   Events.emit('death', { ...hitPoint(player, dir), enemyType: enemy.type, attack: enemy.action.attack, hitStop: 0.08 });
 }
 // 몸을 비트는 동안 공격이 닿으면 흘려 보낸다. 그 휘두르기는 끝난 것으로 보고, 짧은 무적과 위빙 상태를 얻는다

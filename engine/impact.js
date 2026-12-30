@@ -1,7 +1,8 @@
 // 타격의 규칙: 경직, 자세, 히트스톱. 플레이어와 적이 똑같이 쓴다.
 // 공격 데이터가 적지 않은 값은 ATTACK_DEFAULTS를 쓴다. 단계 표시(mark)는 준비 0~1, 휘두르기 1~2, 빈틈 2~3이다
 const ATTACK_DEFAULTS = {
-  damage: 1,          // 공격력
+  damage: 1,          // 공격력 배율. 무기의 power에 곱한다
+  force: { cut: 1 },  // 무기의 힘을 쓰는 방법 { cut 베기, pierce 찌르기, blunt 때리기 } (engine/damage.js)
   stun: 'light',      // 경직 강도 (HIT_STUN)
   posture: 10,        // 자세 피해량
   hitStop: 0.03,      // 맞은 순간 멈추는 시간(초)
@@ -11,8 +12,9 @@ const ATTACK_DEFAULTS = {
 };
 const attackValue = (attack, key) => attack[key] ?? ATTACK_DEFAULTS[key];
 
-// 경직 강도마다 휘청이는 시간(초). 맞는 쪽의 stunScale을 곱한다
+// 경직 강도마다 휘청이는 시간(초). 맞는 쪽의 회복 속도(recoverySpeed)로 나눈다. 뼈가 부러지면 heavy가 된다
 const HIT_STUN = { light: 0.4, medium: 0.55, heavy: 0.8 };
+const stunTime = (blow, wound, physique) => HIT_STUN[wound.fractured ? 'heavy' : attackValue(blow.attack, 'stun')] / physique.recoverySpeed;
 
 // 자세 게이지. 0이 되면 무너져(broken) 큰 경직에 빠진다
 //   max 최대치   delay 이만큼 맞지 않으면 회복 시작(초)   recover 초당 회복량   breakTime 무너졌을 때의 경직(초)

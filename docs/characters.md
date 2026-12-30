@@ -13,7 +13,7 @@
 | 항목 | 데이터 |
 |---|---|
 | 이름 | `name` |
-| 체형, 질량 | `body` (`w`, `h`, `mass`, `strength`, `grip`), 그림은 `look` (`scale`, `bulk`, `colors`) |
+| 체형, 근력 | `body` (`w`, `h`, `strength`, `grip`), 그림은 `look` (`scale`, `bulk`, `colors`) |
 | 이동속도, 무게감 | `move` (`speed`, `sprint`, `force`), `landing` |
 | 점프력 | `jump` (`speed`, `gravity`) |
 | 기본 무기, 콤보 | `weapons: [{ weapon, moveset }]`. 첫 번째가 기본, 여러 개면 Q로 바꿉니다 |
@@ -22,27 +22,34 @@
 | 위빙 | `weave` (`window`, `invincible`, `hold`, `cooldown`, `clips`, `ghost`, `slow`). `null`이면 못 합니다 |
 | 자세 | `posture` (`max`, `delay`, `recover`, `breakTime`) |
 | 패링 성능 | `parry` (`window`, `recovery`, `brace`, `stun`) |
-| 생존 방식 | `survival` (아래 표) |
-| 고유 능력 | `combat.armorGrip`, `traits` (`learning`, `foresight`), `vault` |
+| 신체 특성 | `physique`, `injuries` (아래 표) |
+| 고유 능력 | `specialAbility`, `combat.armorGrip`, `combat.armorForce`, `vault` |
 | 스킬 | `skills`와 같은 이름의 `states` |
 
 모든 값의 설명과 기본값은 `engine/character.js` 위쪽에 있습니다.
 
-## 생존 방식 (`engine/survival.js`)
-| 방식 | 데이터 |
+## 신체 특성 (`physique`)
+1이 보통 사람이고, 클수록 잘 버팁니다. 기본값은 `engine/anatomy.js`의 `PHYSIQUE_DEFAULTS`입니다.
+| 데이터 | 뜻 |
 |---|---|
-| 회귀 | `survival: { system: 'regression' }` |
-| 체력 | `survival: { system: 'health', max: 5 }`. 공격 데이터의 `damage`만큼 줄어듭니다 (생략하면 1) |
-| 부위 파괴 | `survival: { system: 'bodyParts', order: ['LeftArmDisabled', 'LeftLegDisabled', 'Defeated'] }` |
+| `health` | 피의 양. 출혈로 모두 잃으면 쓰러집니다 |
+| `durability` | 부위 내구도 `{ head, torso, arm, leg }`. `leftArm`처럼 한쪽만 따로 적을 수 있습니다 |
+| `boneStrength` | 골격 강도. 낮으면 쉽게 부러집니다 |
+| `cutResistance`, `impactResistance`, `bleedingResistance` | 절단, 충격, 출혈 저항 |
+| `weight` | 몸무게. 가속과 밀리는 정도를 정합니다 |
+| `agility` | 이동 속도의 배율 |
+| `recoverySpeed` | 경직과 자세가 회복되고 피가 멎는 속도 |
+| `armor` | 부위별 방어구. `armor: { torso: ARMOR.clockPlate }` |
 
-부위가 망가졌을 때의 변화는 `effects`에 적습니다. 지금은 두 캐릭터 모두 비어 있습니다.
+특수 능력은 `specialAbility: { regression, learning, foresight }`에서 켭니다.
+
+다친 부위의 기능 저하는 `INJURIES`에 있고, 캐릭터만의 변화는 `injuries`에 적습니다.
 ```js
-effects: {
-  LeftArmDisabled: { blocks: ['parry'], moveset: MOVESETS.oneArmed },   // 못 하는 행동, 바꿀 콤보
-  LeftLegDisabled: { moveScale: 0.7, clips: { run: 'limp', idle: 'lean' } } // 이동 속도, 바꿀 동작
+injuries: {
+  leftArm: { disabled: { parry: 0.4, blocks: ['skill'], moveset: MOVESETS.oneArmed } }, // 배율, 못 하는 행동, 바꿀 콤보
+  leftLeg: { impaired: { move: 0.7, clips: { run: 'limp' } } }                          // 바꿀 동작
 }
 ```
-새 부위는 `BODY_STATES`에, 완전히 새로운 생존 방식은 `SURVIVAL_SYSTEMS`에 추가합니다.
 
 ## 회귀 리셋 넣기
 회귀 능력이 있는 캐릭터에 `skills: { regressionReset: REGRESSION_RESET.skill }`과 `states: { regressionReset: REGRESSION_RESET.state }`를 적습니다.
@@ -51,7 +58,7 @@ effects: {
 ```js
 Characters.define({
   id: 'spearman', name: '창잡이',
-  body: { mass: 70 },
+  physique: { weight: 70, agility: 1.05, cutResistance: 1.2 },
   move: { speed: 320 },
   weapons: [{ weapon: WEAPONS.spear, moveset: MOVESETS.spear }], // 두 데이터는 새로 추가
   dash: { distance: 170, time: 0.2 },

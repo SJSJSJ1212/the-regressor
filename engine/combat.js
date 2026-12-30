@@ -45,22 +45,23 @@ const Combat = {
     return null;
   },
 
-  // 두께가 radius인 선분이 상자에 닿는지 확인
-  hits(seg, radius, box) {
+  // 두께가 radius인 선분이 상자에 처음 닿는 지점. 닿지 않으면 null
+  contact(seg, radius, box) {
     let enter = 0, leave = 1;
     const axes = [[seg.x1, seg.x2 - seg.x1, box.x - radius, box.x + box.w + radius],
       [seg.y1, seg.y2 - seg.y1, box.y - radius, box.y + box.h + radius]];
     for (const [start, delta, min, max] of axes) {
       if (Math.abs(delta) < 1e-9) {
-        if (start < min || start > max) return false;
+        if (start < min || start > max) return null;
         continue;
       }
       const a = (min - start) / delta, b = (max - start) / delta;
       enter = Math.max(enter, Math.min(a, b));
       leave = Math.min(leave, Math.max(a, b));
     }
-    return enter <= leave;
-  }
+    return enter <= leave ? { x: lerp(seg.x1, seg.x2, enter), y: lerp(seg.y1, seg.y2, enter) } : null;
+  },
+  hits(seg, radius, box) { return !!this.contact(seg, radius, box); }
 };
 
 // 진행 중인 공격 하나: 준비(windup) → 판정(active) → 빈틈(recovery) → 끝(done)
@@ -70,11 +71,13 @@ class AttackAction {
     this.from = from;      // 공격을 시작할 때의 무기 위치
     this.time = 0;
     this.landed = false;   // 한 번 휘두를 때 한 번만 맞는다
+    this.force = 1;        // 남은 힘. 슈퍼아머로 맞고 버티면 줄어든다
   }
   update(dt) { this.time += dt; }
   // 지금이 어느 단계의 어디쯤인지: 준비 0~1, 휘두르기 1~2, 빈틈 2~3
   get mark() { return { windup: 0, active: 1, recovery: 2, done: 3 }[this.phase] + (this.phase === 'done' ? 0 : this.progress); }
   cancelable(action) { return (attackValue(this.attack, 'cancel')[action] ?? []).some(([from, to]) => this.mark >= from && this.mark <= to); }
+  absorb(kept) { this.force *= kept; } // 맞고도 밀고 나가지만 휘두르는 힘은 깎인다
   get armored() { return attackValue(this.attack, 'superArmor') && this.mark < 2; }
   clone() { return Object.assign(Object.create(Object.getPrototypeOf(this)), this); }
   get phase() {
@@ -101,9 +104,10 @@ class AttackAction {
     if (this.phase === 'active') return Combat.pathAt(this.attack, p);
     return Combat.mix(path[path.length - 1], rest, smooth((p - 0.5) / 0.5));
   }
-  hits(origin, facing, box) {
-    if (this.phase !== 'active' || this.landed) return false;
-    const seg = Combat.segment(Combat.pathAt(this.attack, this.progress), origin, facing);
-    return Combat.hits(seg, this.attack.radius, box);
+  // 지금 상자에 닿았으면 그 지점, 아니면 null
+  contact(origin, facing, box) {
+    if (this.phase !== 'active' || this.landed) return null;
+    return Combat.contact(Combat.segment(Combat.pathAt(this.attack, this.progress), origin, facing), this.attack.radius, box);
   }
+  hits(origin, facing, box) { return !!this.contact(origin, facing, box); }
 }

@@ -34,6 +34,7 @@ const Feedback = {
     if (p.slow) this.slow.start(p.slow);
   },
   armor(h) { Effects.ring(h.x, h.y, 110, '#ffb27a'); },
+  fracture(p) { Effects.ring(p.x, p.y - p.height * 0.55, 60, '#f0e6cd'); }, // 뼈가 부러졌다
   hurt(p) {
     Effects.hit(p.x, p.y - 60, p.dir, '#ff6b57', 2);
     if (p.text) Hud.say(p.text);
@@ -44,7 +45,10 @@ const Feedback = {
   step(p) { if (p.fast) Effects.dust(p.x, p.y, -p.facing, 3); },
   hit(h) { Effects.hit(h.x, h.y, h.dir, '#fff1c9', 1); Hud.addCombo(); },
   hitHeavy(h) { Effects.hit(h.x, h.y, h.dir, '#ffe2a8', 2.2); Hud.addCombo(); },
-  death(h) { Effects.hit(h.x, h.y, h.dir, '#ff6b57', 2.5); },
+  death(h) {
+    if (h.bled) Effects.dust(h.x, h.y, 0, 6); // 힘없이 쓰러진다
+    else Effects.hit(h.x, h.y, h.dir, '#ff6b57', 2.5);
+  },
   parry(h) {
     Effects.hit(h.x, h.y, h.dir, '#bff4ff', 2.6);
     Effects.ring(h.x, h.y, 130, '#ffffff');
@@ -70,6 +74,16 @@ const Feedback = {
     ctx.translate(220 - x, 240 - y);
     draw(ctx);
     return target => target.drawImage(image, x - 220, y - 240);
+  },
+  drip: 0,
+  bleed(bodies, dt) { // 피가 흐르는 만큼 작은 방울이 떨어진다
+    if ((this.drip -= dt) > 0) return;
+    this.drip = 0.22;
+    for (const { anatomy, origin, h } of bodies) {
+      if (anatomy.bleeding < 0.3) continue;
+      const x = origin.x + (Math.random() - 0.5) * 18, y = origin.y - h * 0.45, size = Math.min(3.5, 1.5 + anatomy.bleeding * 0.3);
+      Effects.add(0.4, (ctx, t) => { ctx.globalAlpha = Math.min(1, t * 2); ctx.fillStyle = '#b8342f'; ctx.beginPath(); ctx.arc(x, y + (1 - t) ** 2 * h * 0.45, size, 0, 7); ctx.fill(); });
+    }
   },
   update(player, dt) { // 대시와 위빙의 잔상
     if ((!player.dashing && !player.weaving) || (this.ghostWait -= dt) > 0) return;

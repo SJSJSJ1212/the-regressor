@@ -18,7 +18,11 @@ const sound = new SoundPlayer(SOUNDS, storage);
 const slow = new SlowMotion(), hitStop = new HitStop();
 Feedback.init(sound, slow, hitStop);
 let memory, regression, learning, learningSystem; // 캐릭터마다 따로 기억한다. startGame이 만든다
-Events.on((name, data) => { if (name === 'death') Hud.say(learningSystem.onDeath(data.enemyType, data.attack)); });
+Events.on((name, data) => {
+  if (name !== 'death') return;
+  const learned = data.attack ? learningSystem.onDeath(data.enemyType, data.attack) : '';
+  Hud.say([data.bled && '피를 너무 많이 흘렸습니다', learned].filter(Boolean).join(' · '));
+});
 Events.on(name => { if (name === 'regressionReset') resetting = true; });
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)'); // 화면 흔들림을 원하지 않는 사용자
 const PANELS = ['menu', 'inventory'];
@@ -39,7 +43,7 @@ function firstCharacter() {
 function startGame(character) {
   player.become(character);
   memory = new AttackMemory(storage, `${character.id}.attacks`);
-  learning = new AttackLearning(character.traits.learning ? storage : null, `${character.id}.learning`, LEARNING_STAGES);
+  learning = new AttackLearning(character.specialAbility.learning ? storage : null, `${character.id}.learning`, LEARNING_STAGES);
   learningSystem = new LearningSystem(learning, slow, ENEMY_TYPES, () => player.has('learning'));
   regression = new Regression(player, enemies, memory);
   title.ctx.character = character;
@@ -113,6 +117,7 @@ function update(dt) {
     learningSystem.update(enemies, player);
     resolveBattle(player, enemies);
     Feedback.update(player, dt);
+    Feedback.bleed([player, ...enemies], dt);
     Effects.update(dt);
     Hud.update(dt);
     const fallen = player.y > world.bottom;
@@ -150,7 +155,7 @@ function render(alpha) {
   [player, ...enemies].forEach(b => drawLooseWeapon(ctx, b.arms.loose));
   Effects.draw(ctx);
   Hud.drawRewind(ctx, player.origin);
-  enemies.forEach(e => { Hud.drawEnemyHealth(ctx, e); learningSystem.drawCountdown(ctx, e); });
+  enemies.forEach(e => { Hud.drawEnemyBody(ctx, e); learningSystem.drawCountdown(ctx, e); });
   if (showHitbox) {
     ctx.strokeStyle = '#ff5c5c'; ctx.lineWidth = 2;
     [player, ...enemies].forEach(b => {
@@ -170,9 +175,10 @@ function render(alpha) {
   }
   ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
   if (slow.active) Hud.drawSlow(ctx, VIEW_W, VIEW_H);
+  Hud.drawBlur(ctx, VIEW_W, VIEW_H, player.dead ? 0 : player.anatomy.blur, calmMotion.matches);
   Hud.drawDeathFade(ctx, VIEW_W, VIEW_H, Math.max((player.deadTime - 0.6) / 0.5, player.state.current.darkness?.(player) ?? 0, Hud.fadeIn / 0.3));
   if (!player.has('regression')) Hud.drawGameOver(ctx, VIEW_W, VIEW_H, (player.deadTime - 0.8) / 0.4);
-  Hud.drawSurvival(ctx, player);
+  Hud.drawBody(ctx, player.anatomy);
   Hud.drawPosture(ctx, 88, 52, 120, player.posture);
   Hud.drawStatus(ctx, VIEW_W, player.has('regression') ? `회귀 ${regression.count}회` : player.character.name);
 }

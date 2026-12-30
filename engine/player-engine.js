@@ -20,10 +20,10 @@ class PlayerEngine {
   }
   // 상태가 허락하고, 다친 부위 때문에 막히지 않은 행동인지
   can(action) {
-    return this.state.allows(action) && !this.survival.blocks(action)
+    return this.state.allows(action) && !this.anatomy.blocks(action)
       && (!CANCELS.includes(action) || !this.action || this.action.cancelable(action)); // 공격 중이면 캔슬 가능 구간에서만
   }
-  has(trait) { return !!this.character.traits[trait]; }
+  has(trait) { return !!this.character.specialAbility[trait]; }
   reset() {
     this.x = this.prevX = this.spawn.x - this.w / 2;
     this.y = this.prevY = this.spawn.y - this.h;
@@ -33,8 +33,7 @@ class PlayerEngine {
     this.grounded = true;
     this.landImpact = this.landLag = 0; // 마지막 착지의 충격(0~1)과 웅크리는 시간
     this.lagVx = this.sway = 0;         // 관성으로 상체가 쏠리는 정도
-    const { survival } = this.character;
-    this.survival = new SURVIVAL_SYSTEMS[survival.system].type(survival); // 체력, 다친 부위 등
+    this.anatomy = new Anatomy(this.character.physique, this.character.injuries); // 여섯 부위와 출혈
     this.posture = new Posture(this.character.posture);
     this.stunTime = 0;      // 이번에 맞은 경직의 길이
     this.weaponIndex = 0;
@@ -59,7 +58,7 @@ class PlayerEngine {
   get inputDir() { return Input.isDown(...this.keys.right) - Input.isDown(...this.keys.left); }
   get dead() { return this.state.is('dead'); }
   get deadTime() { return this.dead ? this.state.time : 0; }
-  get parrying() { return this.state.is('parry') && this.state.time <= this.character.parry.window; }
+  get parrying() { return this.state.is('parry') && this.state.time <= this.character.parry.window * this.anatomy.scale('parry'); }
   get swingMomentum() { return this.action ? WeaponPhysics.momentum(this.action.attack, this.arms.held) : 0; }
   get dashing() { return this.state.is('dash'); }
   get evading() { return this.state.is('dodge') && this.state.time <= this.character.weave.window; } // 지금 닿는 공격은 흘린다
@@ -73,7 +72,7 @@ class PlayerEngine {
   }
   get loadout() { // 다친 부위가 콤보를 바꿀 수 있다
     const { weapon, moveset } = this.character.weapons[this.weaponIndex];
-    return { weapon, moveset: this.survival.moveset ?? moveset };
+    return { weapon, moveset: this.anatomy.moveset ?? moveset };
   } // 지금 쓰는 무기와 콤보
   get combos() { return this.loadout.moveset.combo; }
   get rest() { // 평소 무기를 든 위치. 긴 무기는 그만큼 길다
@@ -82,12 +81,13 @@ class PlayerEngine {
   }
   // 슈퍼아머로 버티는 중인지. 공격이 끊기지 않을 뿐, 피해는 똑같이 받는다
   get armored() { return !!this.action?.armored; }
-  get grip() { return this.character.body.grip * (this.armored ? this.character.combat.armorGrip : 1); }
+  get grip() { return this.character.body.grip * this.anatomy.scale('grip') * (this.armored ? this.character.combat.armorGrip : 1); }
   emit(name, extra) { Events.emit(name, { ...this.origin, facing: this.facing, ...extra }); }
 
   update(dt, world) {
     this.prevX = this.x; this.prevY = this.y;
     this.readTimers(dt);
+    if (!this.dead && this.anatomy.update(dt)) this.bleedOut();
 
     if (this.can('swap')) this.trySwap();
     if (this.can('skill')) this.trySkills();
@@ -117,7 +117,7 @@ class PlayerEngine {
     this.parryWait = wait(this.keys.parry, parry.buffer, this.parryWait);
     this.coyote = this.grounded ? jump.coyote : this.coyote - dt;
     this.comboLeft -= dt;
-    this.posture.update(dt);
+    this.posture.update(dt * this.anatomy.scale('posture'));
     this.safe = Math.max(0, this.safe - dt);
     this.abilities.update(dt, this);
   }
@@ -181,7 +181,7 @@ class PlayerEngine {
       if (!this.abilities.ready('airJump', this)) return;
       this.abilities.use('airJump');
     }
-    this.leap(this.character.jump.speed);
+    this.leap(this.character.jump.speed * this.anatomy.scale('jump'));
     this.jumping = true;
     this.emit('jump');
   }
@@ -205,11 +205,13 @@ class PlayerEngine {
     this.state.change(this, 'parry');
   }
   // 패링 성공: 받은 운동량만큼 뒤로 밀리지만 바로 움직일 수 있다
-  parried(dir, momentum, posture = 0) {
+  parried(dir, momentum, posture = 0, blow = null) {
     const load = WeaponPhysics.load({ momentum: 0, hardness: this.arms.held.hardness, grip: this.character.parry.brace }, { momentum, hardness: 1 });
     Body.push(this, dir * momentum * 0.7 * Math.min(load, 1.5));
     this.state.change(this, 'idle');
-    this.loosen(posture * this.character.parry.strain);
+    const { strain, leak } = this.character.parry;
+    if (blow && leak) this.anatomy.receive({ ...blow, part: 'leftArm', power: (blow.power ?? 1) * leak }, GUARDS.parry);
+    this.loosen(posture * strain);
   }
   // 자세를 깎는다. 0이 되면 하던 행동이 무엇이든 무너진다
   loosen(amount) { if (this.posture.hit(amount)) this.state.change(this, 'broken'); }
@@ -230,24 +232,33 @@ class PlayerEngine {
     this.combo = this.comboLeft > 0 ? (this.combo + 1) % combos.length : 0;
     this.facing = this.inputDir || this.facing;
     this.state.change(this, 'attack');
-    const attack = WeaponPhysics.fit(combos[this.combo], this.arms.held, this.character.body.strength), pose = this.anim.pose;
+    const fitted = WeaponPhysics.fit(combos[this.combo], this.arms.held, this.character.body.strength);
+    const attack = WeaponPhysics.paced(fitted, this.anatomy.scale('attackSpeed')), pose = this.anim.pose;
     this.action = new AttackAction(attack, { ...attack.ready, angle: pose.sword, length: pose.blade * this.rest.length });
     this.comboLeft = this.action.remaining + comboTime;
     this.attackWait = 0;
   }
-  // 공격에 맞았다. 결과는 캐릭터의 생존 방식이 정한다. 쓰러졌으면 true
-  takeHit(dir, momentum, attack = {}) {
-    const { fatal, text } = this.survival.hit(attackValue(attack, 'damage'));
-    if (fatal) { this.die(dir, momentum); return true; }
-    if (!this.armored) {
-      this.stunTime = HIT_STUN[attackValue(attack, 'stun')] * this.character.combat.stunScale;
+  // 공격에 맞았다 (blow: engine/damage.js). 얼마나 다치는지는 무기와 몸이 정한다. 쓰러졌으면 true
+  takeHit(blow) {
+    const { dir, momentum, attack } = blow, wound = this.anatomy.receive(blow, guardOf(this));
+    if (wound.fatal) { this.die(dir, momentum); return true; }
+    if (this.armored) this.action.absorb(this.character.combat.armorForce);
+    else {
+      this.stunTime = stunTime(blow, wound, this.character.physique);
       this.state.change(this, 'hurt');
-      Body.push(this, dir * momentum);
+      Body.push(this, dir * momentum * WeaponPhysics.shove(blow.weapon));
     }
     this.combo %= this.combos.length; // 콤보가 짧은 것으로 바뀌었을 수 있다
-    this.emit('hurt', { dir, text, hitStop: attackValue(attack, 'hitStop') });
+    this.emit('hurt', { dir, text: wound.text, hitStop: attackValue(attack, 'hitStop') });
+    if (wound.fractured) this.emit('fracture', { height: this.h });
     this.loosen(attackValue(attack, 'posture'));
     return false;
+  }
+  // 피를 너무 많이 흘렸다. 다치게 한 공격이 죽음의 원인이 된다
+  bleedOut() {
+    const { source, attack } = this.anatomy.cause ?? {};
+    this.die(-this.facing, 0);
+    this.emit('death', { dir: 0, enemyType: source, attack, bled: true });
   }
   die(dir, momentum = 12000) { // dir: 밀려나는 방향, momentum: 맞은 무기의 운동량
     this.state.change(this, 'dead');
@@ -260,7 +271,7 @@ class PlayerEngine {
     if (dir && !a) this.facing = dir; // 베는 동안에는 방향 고정
     const speed = a && this.grounded ? m.speed * m.attack
       : Input.isDown(...this.keys.sprint) ? m.sprint : m.speed;
-    Body.drive(this, dir * speed * (this.state.current.moveScale ?? 1) * this.survival.moveScale, m.force, dt);
+    Body.drive(this, dir * speed * (this.state.current.moveScale ?? 1) * this.anatomy.scale('move'), m.force, dt);
   }
   countSteps(dt) {
     const speed = Math.abs(this.vx), fast = speed > this.character.move.speed + 20;
@@ -275,7 +286,7 @@ class PlayerEngine {
     if (this.action) { this.animateAttack(dt); return; }
     const a = this.anim, m = this.character.move;
     const [name, fade] = this.state.current.clip(this);
-    a.play(this.survival.clip(name), fade);
+    a.play(this.anatomy.clip(name), fade);
     // 발이 미끄러져 보이지 않게 달리는 속도에 맞춰 재생
     const pace = { run: m.speed, sprint: m.sprint }[name];
     a.update(dt, pace ? Math.max(0.4, Math.abs(this.vx) / pace) : 1);
