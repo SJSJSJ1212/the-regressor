@@ -75,6 +75,9 @@ class Anatomy {
   get bloodRatio() { return this.blood / this.physique.health; }
   get bloodLoss() { return BLOOD_LOSS.find(b => this.bloodRatio < b.under) ?? null; }
   get fatal() { return this.blood <= 0 || Object.keys(BODY_PARTS).some(id => BODY_PARTS[id].vital && this.parts[id].left <= 0); }
+  get vitality() { // 쓰러지기까지 남은 정도 0~1. 급소와 피 중 가장 위태로운 쪽
+    return Math.min(this.bloodRatio, ...Object.keys(BODY_PARTS).filter(id => BODY_PARTS[id].vital).map(id => this.parts[id].left / this.parts[id].max));
+  }
   get unhurt() { return this.blood === this.physique.health && Object.values(this.parts).every(p => p.left === p.max && p.bone === 1); }
   get blur() { return Math.max(0, ...Object.entries(this.statuses).map(([id, left]) => (STATUSES[id].blur ?? 0) * Math.min(1, left * 2))); }
 

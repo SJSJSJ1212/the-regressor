@@ -63,8 +63,20 @@ const Combat = {
   },
   hits(seg, radius, box) { return !!this.contact(seg, radius, box); },
 
+  // 몸을 던지는 공격(attack.lunge)에서 진행도 p일 때 공격자의 두 발 위치. lunge = { x 앞으로 나가는 거리(px), jump 뛰어오르는지 }
+  originAt(who, p) {
+    const { origin, action: { attack, phase, progress } } = who, { lunge } = attack;
+    if (!lunge) return origin;
+    const now = phase === 'windup' ? 0 : phase === 'active' ? progress : 1;
+    const high = q => lunge.jump ? -Physics.gravity * attack.active ** 2 / 2 * q * (1 - q) : 0; // 시작과 끝에 땅을 딛는 포물선
+    return { x: origin.x + who.facing * lunge.x * (p - now), y: origin.y + high(p) - high(now) };
+  },
+  // 앞으로 지나갈 무기의 위치. 예측 그림과 timeToHit이 함께 쓴다
+  future(who, p) { return this.segment(this.pathAt(who.action.attack, p), this.originAt(who, p), who.facing); },
+
   // 지금 움직임대로라면 몇 초 뒤에 맞는지. limit 안에 맞지 않으면 null
   timeToHit(enemy, player, limit) {
+    if (enemy.timeToHit) return enemy.timeToHit(player, limit); // 날아오는 것은 스스로 계산한다
     const { action } = enemy;
     if (!action || action.landed) return null;
     const { windup, active, radius } = action.attack, step = 1 / 120;
@@ -75,7 +87,7 @@ const Combat = {
       const fall = player.grounded ? 0 : player.vy * t + Physics.gravity * player.gravityScale * t * t / 2;
       const box = { x: player.x + player.vx * t, w: player.w, h: player.h,
         y: Math.min(player.y + fall, Math.max(player.y, enemy.origin.y - player.h)) }; // 바닥 아래로는 떨어지지 않는다
-      if (Combat.hits(Combat.segment(Combat.pathAt(action.attack, p), enemy.origin, enemy.facing), radius, box)) return t;
+      if (Combat.hits(Combat.future(enemy, p), radius, box)) return t;
     }
     return null;
   }

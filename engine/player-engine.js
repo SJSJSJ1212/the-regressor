@@ -332,10 +332,12 @@ class PlayerEngine {
   animate(dt) {
     if (this.action) { this.animateAttack(dt); return; }
     const a = this.anim, m = this.character.move;
-    const [name, fade] = this.state.current.clip(this);
-    a.play(this.anatomy.clip(name), fade);
+    const [wanted, fade] = this.state.current.clip(this), clip = this.anatomy.clip(wanted);
+    const name = clip === 'run' && Math.abs(this.vx) < m.speed * 0.68 ? 'walk' : clip; // 다리를 다쳤거나 막 출발했으면 걷는다
+    a.play(name, fade);
     // 발이 미끄러져 보이지 않게 달리는 속도에 맞춰 재생
-    a.update(dt, name === 'run' ? Math.max(0.4, Math.abs(this.vx) / m.speed) : 1);
+    const pace = { run: m.speed, walk: 150, guardWalk: 130 }[name];
+    a.update(dt, pace ? Math.max(0.4, Math.abs(this.vx) / pace) : 1);
   }
   animateAttack(dt) {
     const { phase, progress, attack } = this.action;
@@ -351,7 +353,8 @@ class PlayerEngine {
     const y = lerp(this.prevY, this.y, alpha) + this.h;
     this.character.look.draw(ctx, x, y, this.turn, Body.leaned(this.anim.pose, this), this.drawing);
   }
-  get drawing() { return { look: this.character.look, weapon: this.state.current.prop ?? this.arms.held, spin: this.vault ? this.vault.spin : 0 }; }
+  get drawing() { return { look: this.character.look, weapon: this.state.current.prop ?? this.arms.held, spin: this.vault ? this.vault.spin : 0,
+    flow: { x: this.lagVx * this.facing, y: this.grounded ? 0 : this.vy, time: this.anim.time } }; } // flow: 옷자락과 머리카락이 날리는 방향(px/s)
   // 지금 모습을 기억해 두었다가 잔상으로 그리는 함수. tint: 한 가지 색으로 칠할 때
   afterimage(tint) {
     const { x, y } = this.origin, { turn, drawing, character } = this, { pose } = this.anim;

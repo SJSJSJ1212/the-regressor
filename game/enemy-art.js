@@ -18,7 +18,9 @@ const CLOCK_KNIGHT_CLIPS = {
   dead: { duration: 0.5, loop: false, keys: [knight({ lean: -0.2, crouch: 20 }), knight({ lean: 0.9, crouch: 50, foot: 24, tilt: 0.5 })] }
 };
 
+const KNIGHT_COLORS = { coat: '#56273d', sleeve: '#6b3049', sleeveB: '#3b1c2d', cape: null, glow: null };
 function drawClockKnight(ctx, x, y, e) {
+  const C = { ...KNIGHT_COLORS, ...e.type?.palette }, scale = e.type?.scale ?? 1;
   const p = Body.leaned(e.anim.pose, e), armed = !e.arms || !!e.arms.held, paint = c => e.flash > 0 ? '#fff6e0' : c; // 맞은 순간 하얗게
   const shape = (color, draw) => { ctx.fillStyle = paint(color); ctx.beginPath(); draw(); ctx.fill(); };
   const line = (points, width, color) => {
@@ -28,13 +30,20 @@ function drawClockKnight(ctx, x, y, e) {
   ctx.save();
   if (e.state === 'dead') ctx.globalAlpha = clamp(1.4 - e.timer, 0, 1);
   ctx.translate(x, y);
-  ctx.scale(e.facing, 1);
+  ctx.scale(e.facing * scale, scale);
   ctx.lineCap = ctx.lineJoin = 'round';
 
   const hip = { x: 0, y: -62 + p.crouch };
   const up = d => ({ x: hip.x + Math.sin(p.lean) * d, y: hip.y - Math.cos(p.lean) * d });
   const shoulder = up(44), neck = up(52);
 
+  if (C.cape) { // 보스의 찢어진 망토
+    const flow = clamp((e.lagVx ?? 0) * e.facing * 0.06, -26, 40), top = up(46), t = e.anim.time * 2.2, hem = Math.min(-3, hip.y + 56);
+    shape(C.cape, () => { ctx.moveTo(top.x + 8, top.y); ctx.lineTo(top.x - 18, top.y + 6);
+      ctx.quadraticCurveTo(hip.x - 34 - flow * 0.6, hip.y - 6, hip.x - 44 - flow, hem + Math.sin(t) * 2);
+      [[-34, -9], [-27, 0], [-18, -12], [-9, -1], [4, -10]].forEach(([dx, dy]) => ctx.lineTo(hip.x + dx - flow * 0.6, Math.min(-3, hem + dy)));
+      ctx.lineTo(hip.x + 8, hip.y); });
+  }
   // 다리
   [[-p.foot, Math.max(0, -p.step), '#231a26'], [p.foot, Math.max(0, p.step), '#30232f']].forEach(([fx, lift, c]) => {
     line([hip, { x: fx * 0.7 + 5, y: (hip.y - lift) / 2 }, { x: fx, y: -6 - lift }], 12, c);
@@ -49,12 +58,12 @@ function drawClockKnight(ctx, x, y, e) {
     line([shoulder, elbow, hand], 11, color);
     shape('#b88d45', () => ctx.arc(hand.x, hand.y, 6, 0, 7));
   };
-  const w = e.weapon, dir = { x: Math.sin(w.angle), y: Math.cos(w.angle) };
+  const w = { ...e.weapon, x: e.weapon.x / scale, y: e.weapon.y / scale, length: e.weapon.length / scale }, dir = { x: Math.sin(w.angle), y: Math.cos(w.angle) };
   const along = d => ({ x: w.x + dir.x * d, y: w.y + dir.y * d });
-  arm(along(-w.length * 0.15), '#3b1c2d');
+  arm(along(-w.length * 0.15), C.sleeveB);
 
   // 찢어진 외투
-  shape('#56273d', () => {
+  shape(C.coat, () => {
     const l = up(48), r = up(46);
     ctx.moveTo(l.x - 17, l.y + 4); ctx.quadraticCurveTo(neck.x, neck.y - 8, r.x + 17, r.y + 5);
     ctx.lineTo(hip.x + 16, hip.y);
@@ -68,6 +77,10 @@ function drawClockKnight(ctx, x, y, e) {
   // 시계 얼굴
   ctx.save();
   ctx.translate(neck.x + 3, neck.y - 16); ctx.rotate(p.lean * 0.4 + p.tilt);
+  if (C.glow) { // 머리 뒤의 부서진 시계 고리
+    ctx.strokeStyle = paint(e.enraged ? C.glow : '#b88d45'); ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(-3, -3, 30, 2.4, 6.6); ctx.stroke();
+    for (let i = 0; i < 6; i++) { const a = 2.5 + i * 0.78; line([{ x: -3 + Math.cos(a) * 30, y: -3 + Math.sin(a) * 30 }, { x: -3 + Math.cos(a) * 39, y: -3 + Math.sin(a) * 39 }], 3, e.enraged ? C.glow : '#b88d45'); }
+  }
   shape('#b88d45', () => ctx.arc(0, 0, 19, 0, 7));
   shape('#f0e6cd', () => ctx.arc(0, 0, 15, 0, 7));
   for (let i = 0; i < 12; i += 3) {
@@ -89,6 +102,6 @@ function drawClockKnight(ctx, x, y, e) {
     ctx.lineTo(...at(neckAt, 0)); ctx.lineTo(...at(neckAt + blade * 0.25, -wide)); });
   line([along(neckAt), along(w.length - 6 * s)], 1.5, '#8a6a34');
   }
-  arm(along(w.length * 0.08), '#6b3049');
+  arm(along(w.length * 0.08), C.sleeve);
   ctx.restore();
 }

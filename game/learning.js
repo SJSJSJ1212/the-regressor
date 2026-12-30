@@ -1,5 +1,5 @@
 // 회귀자의 능력: 겪은 공격을 기억하고 미래를 본다. 모든 적과 공격에 똑같이 적용되므로 새로 추가해도 고칠 필요가 없다.
-// 경험 = 그 공격을 몸으로 겪은 횟수 (맞기, 막기, 패링, 위빙, 밟기). 피를 흘려 죽으면 그 상처를 낸 공격을 한 번 더 겪은 것으로 센다
+// 경험 = 그 공격을 몸으로 겪은 횟수 (맞기, 막기, 패링, 위빙, 밟기). 그 공격에 쓰러지면 LEARNING.death번 겪은 것으로 센다
 const LEARNING_STAGES = [
   { at: 1, id: 'omen', name: '희미한 예감', text: '의 기척이 희미하게 느껴진다' },
   { at: 3, id: 'range', name: '강한 공격의 범위', text: '이 덮칠 자리가 어렴풋이 보인다' },
@@ -9,7 +9,8 @@ const LEARNING_STAGES = [
 const LEARNING = {
   color: '127,208,255',
   omen: 0.4,       // 공격 시작 몇 초 전부터 무기가 빛나는지
-  range: 0.5,      // 몇 초 전부터 범위가 보이는지
+  range: 0.5,      // 몇 초 전부터 범위(화살은 궤적)가 보이는지
+  death: 3,        // 그 공격에 쓰러지면 이만큼 겪은 것으로 센다. 회귀자는 죽음에서 가장 많이 배운다
   timing: 0.45,    // 몇 초 전부터 고리가 모여드는지
   ease: 1.3,       // 타이밍을 익힌 공격에 대한 패링과 위빙 판정 시간의 배율
   // 닿기 lead초(게임 시간) 전부터 scale배로 느려진다. 실제로는 lead / scale = 0.3초
@@ -28,9 +29,10 @@ class LearningSystem {
     return this.enabled() && !!enemy.action && this.learning.has(AttackLearning.keyOf(enemy.type, enemy.action.attack), stageId);
   }
   // 공격을 한 번 겪었다. 새로 열린 단계가 있으면 알릴 말을 돌려준다
-  experience(enemyType, attack) {
+  experience(enemyType, attack, times = 1) {
     if (!this.enabled()) return '';
-    const stage = this.learning.learn(AttackLearning.keyOf(enemyType, attack));
+    let stage = null;
+    for (let i = 0; i < times; i++) stage = this.learning.learn(AttackLearning.keyOf(enemyType, attack)) ?? stage;
     return stage ? `'${attack.name}'${stage.text}` : '';
   }
 
@@ -56,14 +58,19 @@ class LearningSystem {
     return action.phase === 'windup' ? clamp(1 - (action.attack.windup - action.time) / span, 0, 1) : 0;
   }
   // 적 뒤에 그리는 미래의 모습. 화면 표시가 아니라 회귀자의 눈에 보이는 푸른 환영이다
-  draw(ctx, enemy) {
+  // world를 주면 활을 겨눈 적의 화살이 날아갈 길도 그린다
+  draw(ctx, enemy, world = null) {
     if (!this.knows(enemy, 'omen')) return;
     const { action: a, origin, facing } = enemy, { rising } = LearningSystem, blue = alpha => `rgba(${LEARNING.color},${alpha})`;
     if (a.phase !== 'windup') return;
     const all = this.knows(enemy, 'path');
-    if (all || (this.knows(enemy, 'range') && attackValue(a.attack, 'stun') === 'heavy'))
-      Prediction.drawRange(ctx, a.attack, origin, facing, blue(0.16 * rising(a, LEARNING.range)));
-    if (all) Prediction.drawEcho(ctx, a, origin, facing, LEARNING.color);
+    const { shot } = a.attack;
+    if (shot) { // 3회부터 놓기 직전에 희미하게, 10회부터 겨누는 내내 또렷하게
+      const seen = all ? Math.min(1, a.time / 0.2) : this.knows(enemy, 'range') ? 0.65 * rising(a, LEARNING.range) : 0;
+      if (seen > 0 && a.aim && world) Prediction.drawFlight(ctx, { ...enemy.muzzle, w: 4, h: 4, ...a.aim, gravityScale: shot.gravityScale }, world, LEARNING.color, seen * 1.5);
+    } else if (all || (this.knows(enemy, 'range') && attackValue(a.attack, 'stun') === 'heavy'))
+      Prediction.drawRange(ctx, enemy, blue(0.16 * rising(a, LEARNING.range)));
+    if (all && !shot) Prediction.drawEcho(ctx, enemy, LEARNING.color);
     // 무기가 푸르게 떨린다. 겪을수록 또렷하다
     const glow = rising(a, LEARNING.omen) * Math.min(0.6, 0.2 + this.level(enemy) * 0.05), s = Combat.segment(enemy.weapon, origin, facing);
     ctx.save();
@@ -84,9 +91,9 @@ class LearningSystem {
     g.addColorStop(0, `rgba(${LEARNING.color},${0.55 * strength})`); g.addColorStop(1, `rgba(${LEARNING.color},0)`);
     ctx.fillStyle = g; ctx.fillRect(x - 64, y - player.h - 40, 128, player.h + 50);
   }
-  // 날아오는 것(던진 무기, 화살)의 예상 경로
+  // 날아오는 것(던진 무기, 화살)의 예상 경로. 화살은 3회 이상 겪어야 보인다
   drawFlights(ctx, bodies, world) {
     if (!this.enabled()) return;
-    for (const b of bodies) if (b && !b.stuck && !b.grounded) Prediction.drawFlight(ctx, b, world, LEARNING.color);
+    for (const b of bodies) if (b && !b.stuck && !b.grounded && (!b.action || (b.flying && this.knows(b, 'range')))) Prediction.drawFlight(ctx, b, world, LEARNING.color);
   }
 }

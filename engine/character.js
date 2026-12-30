@@ -74,7 +74,7 @@ const SKILL_BUTTONS = ['skill', 'regress']; // 스킬에 쓸 수 있는 버튼
 const Characters = {
   all: {},
   // 엔진이 부르는 동작 이름. 캐릭터의 look.clips에 모두 있어야 한다
-  clips: ['idle', 'run', 'skid', 'jump', 'fall', 'land', 'landHeavy', 'parry', 'parryMiss', 'guard', 'hang', 'climb', 'dash', 'recoil', 'hurt', 'press', 'vault', 'die'],
+  clips: ['idle', 'run', 'walk', 'guardWalk', 'skid', 'jump', 'fall', 'land', 'landHeavy', 'parry', 'parryMiss', 'guard', 'hang', 'climb', 'dash', 'recoil', 'hurt', 'press', 'vault', 'die'],
 
   define(data) {
     const c = this.merge(CHARACTER_DEFAULTS, data);

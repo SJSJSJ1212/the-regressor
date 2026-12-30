@@ -46,5 +46,11 @@ const SOUNDS = {
   focus: [layer('sine', 420, 90, 0.4, 0.4), layer('noise', 1800, 200, 0.35, 0.2)], // 시간이 느려지는 소리
   attackStep: [layer('triangle', 700, 1500, 0.16, 0.35), layer('noise', 3000, 900, 0.09, 0.45), layer('sine', 1500, 1500, 0.25, 0.14, 0.06)],
   parry: [layer('triangle', 2300, 2100, 0.35, 0.35), layer('square', 1250, 1150, 0.12, 0.15), layer('noise', 4200, 1600, 0.1, 0.6)],
+  danger: [layer('sawtooth', 170, 330, 0.34, 0.3), layer('triangle', 1480, 1480, 0.3, 0.22), layer('triangle', 1568, 1568, 0.3, 0.18, 0.05)], // 막을 수 없는 공격
+  shoot: [layer('triangle', 330, 120, 0.14, 0.4), layer('noise', 1500, 4200, 0.16, 0.4)],
+  deflect: [layer('triangle', 1500, 1100, 0.12, 0.28), layer('noise', 3200, 900, 0.07, 0.5)], // 빈틈이 없는 적에게 막혔다
+  arrowStick: [layer('noise', 1200, 300, 0.06, 0.4), layer('triangle', 260, 230, 0.12, 0.2)],
+  bossStart: [layer('sine', 98, 92, 2.4, 0.9), layer('triangle', 196, 192, 2, 0.4), layer('sine', 294, 290, 1.6, 0.25), layer('noise', 400, 60, 0.5, 0.6)], // 자정의 종
+  rest: [layer('sine', 392, 392, 0.5, 0.2), layer('sine', 587, 587, 0.6, 0.2, 0.12), layer('sine', 784, 784, 0.9, 0.18, 0.24)],
   open: [layer('triangle', 420, 560, 0.07, 0.16)]
 };

@@ -6,9 +6,13 @@ const Hud = {
   combo: 0, comboTime: 0,      // 연속으로 맞힌 횟수
   addCombo() { this.combo = this.comboTime > 0 ? this.combo + 1 : 1; this.comboTime = 1.2; },
   say(text) { this.message = text; this.messageTime = 2.2; },
-  reset() { this.messageTime = this.fadeIn = this.rewind = this.comboTime = 0; },
+  told: '', key: '', toldTime: 0, // 화면 아래의 이야기와 조작 안내
+  tell(text = '', key = '') { this.told = text; this.key = key; this.toldTime = 6.5; },
+  bossShown: 1,                // 보스 생명 표시가 천천히 줄어드는 자국
+  reset() { this.bossShown = 1; this.toldTime = this.messageTime = this.fadeIn = this.rewind = this.comboTime = 0; },
   update(dt) {
     this.messageTime = Math.max(0, this.messageTime - dt);
+    this.toldTime = Math.max(0, this.toldTime - dt);
     this.fadeIn = Math.max(0, this.fadeIn - dt);
     this.rewind = Math.max(0, this.rewind - dt);
     this.comboTime = Math.max(0, this.comboTime - dt);
@@ -105,6 +109,45 @@ const Hud = {
     ctx.globalAlpha = Math.min(1, amount); ctx.textAlign = 'center';
     ctx.fillStyle = '#ff6b57'; ctx.font = '800 64px "Malgun Gothic", sans-serif'; ctx.fillText('GAME OVER', w / 2, h / 2);
     ctx.fillStyle = '#f3f7f2'; ctx.font = '600 22px "Malgun Gothic", sans-serif'; ctx.fillText('전투 불능 · 처음부터 다시 시작합니다', w / 2, h / 2 + 46);
+    ctx.restore();
+  },
+  // 이야기와 조작 안내. 보스전에서는 생명 표시와 겹치지 않게 올린다
+  drawTold(ctx, w, h, high) {
+    if (!this.toldTime) return;
+    const y = high ? 190 : h - 88;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, this.toldTime * 1.5, (6.5 - this.toldTime) * 3); ctx.textAlign = 'center';
+    const g = ctx.createLinearGradient(0, y - 40, 0, y + 48);
+    g.addColorStop(0, 'rgba(12,20,30,0)'); g.addColorStop(0.35, 'rgba(12,20,30,.72)'); g.addColorStop(0.75, 'rgba(12,20,30,.72)'); g.addColorStop(1, 'rgba(12,20,30,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, y - 40, w, 88);
+    if (this.told) { ctx.fillStyle = '#f3f7f2'; ctx.font = '600 23px "Malgun Gothic", sans-serif'; ctx.fillText(this.told, w / 2, this.key ? y : y + 12); }
+    if (this.key) { ctx.fillStyle = '#ffe2a8'; ctx.font = '600 19px "Malgun Gothic", sans-serif'; ctx.fillText(this.key, w / 2, this.told ? y + 29 : y + 12); }
+    ctx.restore();
+  },
+  // 막을 수 없는 공격: 무기가 붉게 달아오른다. 모든 캐릭터에게 보인다
+  drawDanger(ctx, enemy) {
+    const a = enemy.action;
+    if (!a || a.attack.canParry !== false || a.phase !== 'windup') return;
+    const s = Combat.segment(enemy.weapon, enemy.origin, enemy.facing), t = Math.min(1, a.progress * 2.5);
+    ctx.save(); ctx.lineCap = 'round';
+    for (const [width, alpha] of [[24, 0.22], [12, 0.45], [4, 0.9]]) {
+      ctx.strokeStyle = `rgba(255,70,50,${alpha * t})`; ctx.lineWidth = width;
+      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+    }
+    ctx.restore();
+  },
+  // 보스: 이름, 남은 생명(가장 위태로운 급소나 피), 자세, 부위
+  drawBoss(ctx, w, h, boss) {
+    if (boss.state === 'dead') return;
+    const wide = 620, x = (w - wide) / 2, y = h - 58, left = boss.anatomy.vitality;
+    this.bossShown = left > this.bossShown ? left : lerp(this.bossShown, left, 0.03);
+    ctx.save(); ctx.shadowColor = '#12202c'; ctx.shadowBlur = 6;
+    ctx.fillStyle = '#f3f7f2'; ctx.font = '600 20px "Malgun Gothic", sans-serif'; ctx.fillText(boss.type.name, x, y - 12);
+    ctx.fillStyle = 'rgba(12,20,30,.8)'; ctx.fillRect(x - 2, y - 2, wide + 4, 14);
+    ctx.fillStyle = '#ffd9a0'; ctx.fillRect(x, y, wide * this.bossShown, 10);
+    ctx.fillStyle = '#c8402f'; ctx.fillRect(x, y, wide * left, 10);
+    this.drawPosture(ctx, w / 2, y + 17, wide * 0.7, boss.posture);
+    ctx.translate(x - 42, y - 34); ctx.scale(0.62, 0.62); this.figure(ctx, boss.anatomy);
     ctx.restore();
   },
   drawEnemyBody(ctx, enemy) { // 플레이어와 같은 몸 그림, 피, 자세

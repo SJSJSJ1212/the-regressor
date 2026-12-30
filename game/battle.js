@@ -41,7 +41,8 @@ function hitEnemy(player, enemy) {
   if (!contact) return;
   player.action.landed = true;
   const { attack } = player.action;
-  Events.emit(attack.heavy ? 'hitHeavy' : 'hit', { ...hitPoint(enemy, player.facing), hitStop: attackValue(attack, 'hitStop') });
+  const warded = enemy.warding; // 빈틈이 없는 상대: 불꽃만 튄다
+  Events.emit(warded ? 'deflect' : attack.heavy ? 'hitHeavy' : 'hit', { ...hitPoint(enemy, player.facing), hitStop: attackValue(attack, 'hitStop') });
   enemy.takeHit(blowFrom(player, enemy, contact, player.facing, player.swingMomentum * WeaponPhysics.knock));
 }
 // 닿는 순간 패링 중이고 상대를 보고 있으면 성공
@@ -69,11 +70,14 @@ function hitPlayer(player, enemy) {
   const contact = player.invincible ? null : enemy.action?.contact(enemy.origin, enemy.facing, player);
   if (!contact) return;
   enemy.action.landed = true;
+  enemy.action.scored = !player.guarding;
   player.contacts.attack = enemy.action.attack;
   learnFrom(enemy);
   const dir = Math.sign(player.origin.x - enemy.origin.x) || 1;
   // 쓰러지는지는 캐릭터의 신체와 맞은 부위가 정한다. 회귀자의 몸은 보통 사람이라 급소에 맞으면 한 번에 쓰러진다
-  if (!player.takeHit(blowFrom(enemy, player, contact, dir, enemy.swingMomentum, enemy.type))) return;
+  const fell = player.takeHit(blowFrom(enemy, player, contact, dir, enemy.swingMomentum, enemy.type));
+  enemy.struck?.(); // 화살은 맞으면 사라진다
+  if (!fell) return;
   Events.emit('death', { ...hitPoint(player, dir), enemyType: enemy.type, attack: enemy.action.attack, hitStop: 0.08 });
 }
 // 몸을 비트는 동안 공격이 닿으면 흘려 보낸다. 그 휘두르기는 끝난 것으로 보고, 짧은 무적과 위빙 상태를 얻는다
@@ -92,7 +96,8 @@ function senseDanger(player, enemies) {
   player.danger = times.length ? Math.min(...times) : null;
 }
 
-function resolveBattle(player, enemies) {
+// shots: 날아다니는 화살 (projectile.js)
+function resolveBattle(player, enemies, shots = []) {
   for (const enemy of enemies) {
     if (enemy.state === 'dead') continue;
     touchEnemy(player, enemy);
@@ -104,5 +109,11 @@ function resolveBattle(player, enemies) {
     stepOnEnemyAttack(player, enemy); // 맞는 판정보다 먼저: 위에서 밟았다면 맞은 것이 아니다
     hitPlayer(player, enemy);
   }
-  senseDanger(player, enemies);
+  for (const shot of shots) {
+    if (player.dead || !shot.flying) continue;
+    parryAttack(player, shot);
+    weaveAttack(player, shot);
+    hitPlayer(player, shot);
+  }
+  senseDanger(player, [...enemies, ...shots]);
 }

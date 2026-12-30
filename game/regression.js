@@ -1,12 +1,13 @@
 // 회귀 능력이 없는 캐릭터는 세이브할 수 없고, 죽으면 처음부터 다시 시작한다.
 // 회귀: 월드는 세이브 시점으로 돌아가고, 공격의 경험(LearningSystem)만 남는다
 class Regression {
-  constructor(player, enemies) {
-    this.player = player; this.enemies = enemies;
+  // others: 함께 되돌아가는 것 (맵의 진행 상황 등). reset()이 있어야 한다
+  constructor(player, enemies, others = []) {
+    this.player = player; this.enemies = enemies; this.others = others;
     this.count = 0;
     this.save();
   }
-  get objects() { return [this.player, ...this.enemies]; }
+  get objects() { return [this.player, ...this.enemies, ...this.others]; }
 
   // 저장할 수 없는 이유 (저장할 수 있으면 null). 회귀하자마자 죽는 저장을 막는다.
   get blocked() {

@@ -22,7 +22,7 @@ const PLAYER_STATES = {
   run: { allow: FREE, next: locomotion,
     clip: p => {
       if (Math.abs(p.vx) > 60 && (!p.inputDir || p.inputDir * p.vx < 0)) return ['skid', 0.07]; // 미끄러지며 멈춘다
-      return ['run', 0.12];
+      return ['run', 0.12]; // 느리면 걷는 동작이 된다 (player-engine.js의 animate)
     } },
   jump: { allow: AIR, next: airborne, clip: () => ['jump', 0.08] },
   fall: { allow: AIR, next: airborne, clip: () => ['fall', 0.16] },
@@ -89,7 +89,7 @@ const PLAYER_STATES = {
     next: (p, time) => time <= p.parryWindow ? null : p.holdingGuard && time - p.parryWindow < 0.05 ? 'guard'
       : time >= p.character.parry.window + p.character.parry.recovery ? locomotion(p) : null },
   // 방어: 누르고 있는 동안 앞에서 온 공격을 받아낸다. 자세가 다 깎이면 무너진다
-  guard: { allow: ['move', 'jump', 'dash', 'weave', 'attack'], lockFacing: true, clip: () => ['guard', 0.08],
+  guard: { allow: ['move', 'jump', 'dash', 'weave', 'attack'], lockFacing: true, clip: p => [Math.abs(p.vx) > 25 ? 'guardWalk' : 'guard', 0.08],
     exit(p) { p.parryRest = p.character.parry.rest; },
     next: p => p.holdingGuard && p.grounded && p.arms.held ? null : locomotion(p) },
   // 자동 파쿠르: 벽 끝을 잡고(hang) → 몸을 끌어올려(pull) 위에 선다

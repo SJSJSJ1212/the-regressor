@@ -62,6 +62,14 @@
 남은 시간이 위빙의 `window` 안이면 위빙, 아니면 대시가 됩니다. `canWeave: false`인 공격에는 대시만 나갑니다.
 방어할 수 없는 공격은 `canGuard: false`로 정합니다.
 
+## 적의 공격에 쓸 수 있는 것
+- `follow`: 빈틈 없이 이어지는 다음 공격. `lunge`: 몸을 던지는 거리와 뛰어오르기. `shot`: 화살. `below`: 다쳤을 때만 쓰는 공격
+- 예측 그림과 맞을 시간 계산은 `Combat.future`가 함께 맡으므로 새 공격에도 저절로 맞습니다.
+- 화살(`game/projectile.js`)은 적과 같은 이름의 값을 가져서 패링, 위빙, 방어, 학습이 그대로 적용됩니다.
+
+## 모델 바꾸기
+`look.draw(ctx, x, y, facing, pose, { look, weapon, spin, tint, flow })` 함수 하나를 바꾸면 됩니다. 관절 위치는 `humanoidJoints(pose)`가 줍니다. 예: `game/models/coat-swordsman.js`
+
 ## 던지는 무기와 화살
 `x, y, w, h, vx, vy`를 가진 물체를 `learningSystem.drawFlights`에 넘기면 예상 경로가 보입니다.
 

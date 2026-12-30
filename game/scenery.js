@@ -4,7 +4,7 @@ const Scenery = {
   init(viewW, viewH) {
     this.w = viewW; this.h = viewH;
     this.sky = this.layer(viewW, viewH, c => this.paintSky(c));
-    this.far = this.layer(1600, viewH, c => this.paintCity(c, 7, '#638999', 300, 210, null));
+    this.far = this.layer(1600, viewH, c => { this.paintBridge(c); this.paintCity(c, 7, '#638999', 190, 150, null); });
     this.near = this.layer(1600, viewH, c => this.paintCity(c, 23, '#3f6478', 190, 180, '#f3c98b'));
   },
   layer(w, h, paint) {
@@ -43,6 +43,23 @@ const Scenery = {
       c.beginPath(); c.moveTo(x - r, y); c.lineTo(x, y - r * 1.5); c.lineTo(x + r, y + r * 0.4); c.fill();
     });
     c.restore();
+  },
+  // 끊어진 광안대교: 부산이었던 곳
+  paintBridge(c) {
+    const deck = this.h - 330, top = deck - 150, color = '#7fa3ad';
+    c.strokeStyle = c.fillStyle = color; c.lineCap = 'round';
+    for (const [x0, broken] of [[120, false], [900, true]]) {
+      const [a, b] = [x0 + 130, x0 + 470]; // 두 주탑
+      c.fillRect(x0, deck, broken ? 330 : 600, 9); c.fillRect(x0, deck + 20, broken ? 300 : 600, 5);
+      if (broken) { c.save(); c.translate(x0 + 330, deck); c.rotate(0.5); c.fillRect(0, 0, 90, 9); c.restore(); c.fillRect(b - 20, deck + 4, 150, 9); }
+      for (const x of [a, b]) { c.fillRect(x - 7, broken && x === b ? top + 60 : top, 14, this.h); }
+      c.lineWidth = 3;
+      const cable = (x1, y1, x2, y2, sag) => { c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo((x1 + x2) / 2, sag, x2, y2); c.stroke(); };
+      cable(x0, deck, a, top, deck - 40);
+      if (!broken) { cable(a, top, b, top, deck + 90); cable(b, top, x0 + 600, deck, deck - 40); } else cable(a, top, a + 120, deck + 90, top + 40); // 끊어져 늘어진 줄
+      c.lineWidth = 1.2;
+      for (let k = 1; k < 12 && !broken; k++) { const t = k / 12, x = lerp(a, b, t), y = (1 - t) ** 2 * top + 2 * t * (1 - t) * (deck + 90) + t * t * top; c.beginPath(); c.moveTo(x, y); c.lineTo(x, deck); c.stroke(); }
+    }
   },
   paintCity(c, seed, color, minH, extraH, windowColor) {
     const rnd = this.random(seed);

@@ -1,38 +1,19 @@
-// 적: 상태, 움직임, 피격. 새로운 적은 ENEMY_TYPES에 추가한다.
+// 적: 상태, 움직임, 피격. 적의 데이터는 enemy-types.js에 있다.
 //   상태: idle 대기 → chase 추적 → attack 공격 → chase ... / stagger 휘청임 / dead 쓰러짐
 const PARRY_FORCE = 6000; // 패링이 상대 무기에 더하는 충격
 
-const ENEMY_TYPES = {
-  clockKnight: {
-    name: '시침의 기사', w: 46, h: 130,
-    // 태엽으로 움직이는 몸이라 피(태엽 기름)가 잘 새지 않고 뼈대가 단단하다
-    physique: { health: 100, durability: { head: 150, torso: 170, arm: 70, leg: 75 }, boneStrength: 2, cutResistance: 1,
-      bleedingResistance: 2.5, impactResistance: 1.6, weight: 130, agility: 1, recoverySpeed: 1.4,
-      armor: { head: ARMOR.clockFace, torso: ARMOR.clockPlate } },
-    weapon: WEAPONS.clockHand,
-    strength: 12, grip: 16000, // 플레이어와 같은 뜻 (engine/character.js 참고)
-    motion: { drive: 60000, brake: 110000, turn: 110000, air: 20000, glide: 5000 },
-    parryStun: 1.6, vaultStun: 0.9, clashStun: 0.8, // 패링당했을 때, 넘어갈 때 짚였을 때 휘청이는 시간
-    speed: 130, sight: 420, territory: 480, // territory: 처음 자리에서 벗어날 수 있는 거리
-    closeRange: 110, turnTime: 0.25,
-    posture: { max: 150, delay: 2, recover: 18, breakTime: 2.6 }, // 자세 게이지 (engine/impact.js)
-    rest: { x: 24, y: -80, angle: 2.95, length: 120 },
-    dropped: { x: 40, y: -8, angle: 1.57, length: 120 }, // 쓰러졌을 때
-    attacks: [ATTACKS.thrust, ATTACKS.slam, ATTACKS.sweep],
-    clips: CLOCK_KNIGHT_CLIPS, draw: drawClockKnight
+// 여러 적을 함께 움직인다. 한 번에 하나씩만 공격을 시작해 패링과 위빙의 박자가 겹치지 않는다
+function updateEnemies(dt, map, player, enemies) {
+  for (const e of enemies) {
+    const crowded = enemies.some(o => o !== e && o.action && o.action.phase !== 'recovery' && Math.abs(o.x - e.x) < 900);
+    e.update(dt, map, player, crowded);
   }
-};
-for (const [id, type] of Object.entries(ENEMY_TYPES)) {
-  type.id = id; // 학습도 이름에 쓰인다 (예: clockKnight_slam)
-  type.physique = Anatomy.physique(type.physique);
-  type.injuries ??= {};
-  const problem = Anatomy.problem(type.physique, type.injuries);
-  if (problem) throw new Error(`적 '${id}': ${problem}`);
 }
 
 class Enemy {
-  constructor(type, spawn) {
-    this.type = type;
+  // seed: 공격을 고르는 무작위의 씨앗. 적마다 다르게 주면 서로 다르게 싸운다
+  constructor(type, spawn, seed = 4217) {
+    this.type = type; this.firstSeed = seed;
     this.w = type.w; this.h = type.h;
     this.mass = type.physique.weight;
     this.spawn = spawn;
@@ -55,7 +36,7 @@ class Enemy {
     this.lastAttack = null;
     this.posture = new Posture(this.type.posture);
     this.canStagger = true;  // 연속으로 휘청이지 않게 공격 한 번마다 회복
-    this.seed = 4217;        // 회귀하면 같은 흐름이 되도록 무작위 값도 상태로 둔다
+    this.seed = this.firstSeed;        // 회귀하면 같은 흐름이 되도록 무작위 값도 상태로 둔다
     this.flash = 0;
     this.want = 0;           // AI가 원하는 이동 속도
     this.lagVx = this.sway = 0;
@@ -70,7 +51,8 @@ class Enemy {
   get swingMomentum() { return this.action ? WeaponPhysics.momentum(this.action.attack, this.arms.held) : 0; }
   random() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
 
-  update(dt, map, player) {
+  // crowded: 다른 적이 공격하는 중이면 true. 차례를 기다린다
+  update(dt, map, player, crowded = false) {
     this.prevX = this.x; this.prevY = this.y;
     this.want = 0;
     this.knocked = Math.max(0, this.knocked - dt);
@@ -85,14 +67,30 @@ class Enemy {
     else if (this.state === 'attack') {
       const before = this.action.phase;
       this.action.update(dt);
-      if (before === 'windup' && this.action.phase === 'active') Events.emit('enemySwing', this.origin);
+      if (this.action.attack.shot && before === 'windup') this.aim(player);
+      if (before === 'windup' && this.action.phase === 'active') this.release();
+      const { lunge, active } = this.action.attack;
+      if (lunge && this.action.phase === 'active') this.vx = this.facing * lunge.x / active; // 몸을 던진다
       // 판정이 끝난 뒤 무기의 운동량이 몸을 끌고 간다 (판정 중에는 움직이지 않아 예측과 일치)
-      if (before === 'active' && this.action.phase === 'recovery') Body.push(this, this.facing * this.swingMomentum * WeaponPhysics.carry);
+      if (before === 'active' && this.action.phase === 'recovery') {
+        if (this.action.attack.follow) { this.startAttack(this.action.attack.follow); return this.settle(dt, map); } // 연속 공격은 빈틈 없이 이어진다
+        if (lunge) this.vx *= 0.3; else Body.push(this, this.facing * this.swingMomentum * WeaponPhysics.carry);
+      }
       if (this.action.phase === 'done') this.endAttack();
-    } else EnemyAI.decide(this, player, dt);
-
+    } else {
+      EnemyAI.decide(this, player, dt, crowded);
+      if (this.want && this.grounded && !this.groundAhead(map)) this.want = 0; // 낭떠러지로 걸어 나가지 않는다
+    }
+    this.settle(dt, map);
+  }
+  groundAhead(map) {
+    const x = this.want > 0 ? this.x + this.w + 6 : this.x - 8;
+    return map.colliders({ x, y: this.y + this.h + 2, w: 2, h: 4 }).length > 0;
+  }
+  settle(dt, map) { // 몸과 무기를 움직인다
     Body.drive(this, this.want, this.type.motion, dt);
     Physics.step(this, map, dt);
+    if (this.y > (map.bottom ?? Infinity) && this.state !== 'dead') this.fallDown(); // 낭떠러지로 떨어졌다
     if (this.arms.update(dt, map, this, this.state !== 'dead')) Events.emit('pickUp', this.origin);
     Body.updateSway(this, dt);
     this.countSteps(dt);
@@ -103,7 +101,11 @@ class Enemy {
     const { rest, dropped } = this.type;
     if (this.pressed) { // 밟힌 무기는 아래로 눌린다
       this.weapon = { ...this.weapon, y: this.weapon.y + 60 * dt, angle: this.weapon.angle - 0.9 * dt * Math.sign(this.weapon.length) };
-    } else if (this.action) this.weapon = this.action.weapon(rest);
+    } else if (this.action) {
+      this.weapon = this.action.weapon(rest);
+      const { aim, time, attack } = this.action; // 활은 겨눈 쪽으로 기울인다
+      if (aim && this.action.phase !== 'recovery') this.weapon = { ...this.weapon, angle: lerp(this.weapon.angle, Math.atan2(aim.vx * this.facing, aim.vy), Math.min(1, time / (attack.windup * 0.4))) };
+    }
     else {
       const to = this.state === 'dead' ? dropped : this.knocked > 0 ? { ...rest, angle: rest.angle + 1.1 } : rest;
       this.weapon = Combat.mix(this.weapon, to, damp(this.knocked > 0 ? 18 : 8, dt));
@@ -116,22 +118,47 @@ class Enemy {
     this.stride = 0;
     Events.emit('heavyStep', this.origin);
   }
-  startAttack(attack) { // 공격 중에는 방향이 고정된다
+  startAttack(attack, player = null) { // 공격 중에는 방향이 고정된다
+    if (attack.lunge?.aim && player) { // 시작할 때 본 자리로 몸을 던진다
+      const { min, max, short } = attack.lunge.aim, gap = Math.abs(player.origin.x - this.origin.x);
+      attack = { ...attack, lunge: { ...attack.lunge, x: clamp(gap - short, min, max) } };
+    }
     this.state = 'attack';
-    Events.emit('enemyReady', this.origin);
+    Events.emit(attack.canParry === false ? 'danger' : 'enemyReady', this.origin);
     this.lastAttack = attack;
     this.action = new AttackAction(WeaponPhysics.paced(WeaponPhysics.fit(attack, this.arms.held, this.type.strength), this.anatomy.scale('attackSpeed')), this.weapon);
+  }
+  // 활을 겨눈다. 놓기 lock초 전에는 방향이 굳어 그 뒤에 움직이면 빗나간다
+  aim(player) {
+    const a = this.action, { speed, gravityScale, lock } = a.attack.shot;
+    if (a.aim && a.attack.windup - a.time < lock) return;
+    const from = this.muzzle, dx = player.origin.x - from.x, dy = player.y + player.h * 0.42 - from.y, time = Math.max(0.12, Math.abs(dx) / speed);
+    a.aim = { vx: this.facing * speed, vy: dy / time - Physics.gravity * gravityScale * time / 2 };
+  }
+  get muzzle() { return { x: this.origin.x + this.facing * 26, y: this.origin.y - 64 }; } // 화살이 떠나는 곳
+  release() { // 준비가 끝나고 휘두르거나 쏘는 순간
+    const a = this.action, { shot, lunge } = a.attack;
+    if (shot) { a.landed = true; Events.emit('shoot', { ...this.muzzle, shooter: this, attack: a.attack, aim: a.aim }); return; }
+    if (lunge?.jump) { this.vy = -Physics.gravity * a.attack.active / 2; this.grounded = false; }
+    Events.emit('enemySwing', this.origin);
   }
   endAttack() {
     this.action = null;
     this.state = 'chase';
-    this.cooldown = 0.3 + this.random() * 0.4;
+    const [least, spread] = this.type.cooldown ?? [0.3, 0.4];
+    this.cooldown = (least + this.random() * spread) * (this.enraged ? 0.6 : 1);
     this.canStagger = true;
   }
 
+  get enraged() { return this.anatomy.vitality < (this.type.rage ?? 0); } // 궁지에 몰린 보스는 쉴 틈이 짧아진다
   get speed() { return this.type.speed * this.type.physique.agility * this.anatomy.scale('move'); }
   get grip() { return this.type.grip * this.anatomy.scale('grip'); }
   get armored() { return !!this.action?.armored; }
+  // 빈틈이 없는 동안(다가오거나 공격하는 중)에는 무기로 흘려 받는다. 내 공격이 플레이어에게 그대로 맞았다면(scored) 끝난 뒤에도 빈틈이 없다.
+  // 피하거나 막아 낸 공격의 빈틈, 휘청일 때는 그대로 다친다
+  get warding() {
+    return this.type.wary && this.arms.held && (this.state === 'chase' || (this.action && (this.action.scored || this.action.phase !== 'recovery'))) && !this.pressed ? this.type.wary : null;
+  }
   get broken() { return this.state === 'stagger' && this.posture.broken; } // 자세가 무너져 무방비인지. 처형 시스템은 이 값을 확인하면 된다
   // 자세를 깎는다. 0이 되면 하던 공격이 무엇이든 무너진다
   loosen(amount) {
@@ -143,16 +170,17 @@ class Enemy {
 
   // 플레이어와 똑같은 타격(blow)을 받고, 똑같은 방법으로 다친다
   takeHit(blow) {
-    const { dir, momentum, attack } = blow, wound = this.anatomy.receive(blow, guardOf(this));
+    const { dir, momentum, attack } = blow, { warding } = this;
+    const wound = this.anatomy.receive(blow, guardOf(this));
     this.flash = 0.09;
     if (wound.fractured) Events.emit('fracture', { ...this.origin, height: this.h });
     if (wound.fatal) { this.fallDown(); return; }
     // 슈퍼아머 공격은 준비·공격 중에 맞아도 멈추지 않는다. 그래서 공격 버튼만 반복하면 진다.
-    const open = !this.armored;
+    const open = !this.armored && !warding;
     if (open) Body.push(this, dir * momentum * WeaponPhysics.shove(blow.weapon));
-    else this.action.absorb(this.type.armorForce ?? 1);
+    else this.action?.absorb(this.type.armorForce ?? 1);
     if (open && this.canStagger) this.stagger(Math.max(stunTime(blow, wound, this.type.physique), this.action ? this.action.remaining : 0));
-    this.loosen(attackValue(attack, 'posture'));
+    this.loosen(attackValue(attack, 'posture') * (warding?.posture ?? 1));
   }
   fallDown() {
     this.state = 'dead'; this.timer = 0; this.action = null; this.pressed = false;
@@ -167,6 +195,10 @@ class Enemy {
   }
   // 공격이 패링당했다: 자기 무기의 운동량을 그대로 돌려받아 크게 휘청인다
   parried(dir, momentum, hardness, { stun = 1, posture = 0 } = {}) { // stun: 휘청이는 시간의 배율
+    if (this.action?.attack.follow && this.type.relentless) { // 연속 공격은 한 번 막았다고 멈추지 않는다. 대신 자세가 깎인다
+      this.loosen(posture);
+      return;
+    }
     const own = this.arms.held, load = WeaponPhysics.load({ momentum: 0, hardness: own.hardness, grip: this.grip },
       { momentum: momentum * 0.5 + PARRY_FORCE, hardness });
     this.stagger(this.type.parryStun * stun);

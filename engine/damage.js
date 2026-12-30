@@ -22,8 +22,8 @@ const GUARDS = {
   parry: { cut: 0, pierce: 0, blunt: 1 }
 };
 
-// 플레이어와 적의 지금 방어 상태
-const guardOf = who => who.broken ? GUARDS.exposed : who.armored ? GUARDS.superArmor : who.action?.phase === 'recovery' ? GUARDS.opening : GUARDS.open;
+// 플레이어와 적의 지금 방어 상태. warding: 빈틈이 없을 때 따로 정한 비율 (game/enemy.js)
+const guardOf = who => who.warding ?? (who.broken ? GUARDS.exposed : who.armored ? GUARDS.superArmor : who.action?.phase === 'recovery' ? GUARDS.opening : GUARDS.open);
 
 const Damage = {
   // 저항을 만나기 전의 힘

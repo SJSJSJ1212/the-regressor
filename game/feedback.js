@@ -45,6 +45,7 @@ const Feedback = {
   resetStrike(p) { Effects.ring(p.x, p.y - 58, 240, '#ffe2a8'); }, // 시계의 빛이 퍼지며 암전된다
   swap(p) { Hud.say(p.weapon.name); },
   hit(h) { Effects.hit(h.x, h.y, h.dir, '#fff1c9', 1); Hud.addCombo(); },
+  deflect(h) { Effects.hit(h.x - h.dir * 14, h.y, -h.dir, '#aeb9c4', 0.5); },
   hitHeavy(h) { Effects.hit(h.x, h.y, h.dir, '#ffe2a8', 2.2); Hud.addCombo(); },
   death(h) {
     if (h.bled) Effects.dust(h.x, h.y, 0, 6); // 힘없이 쓰러진다
@@ -60,6 +61,8 @@ const Feedback = {
     Effects.dust(p.x, p.y, 0, 8);
     this.slow.start(STEP_SLOW);
   },
+  bossStart(p) { Effects.ring(p.x, p.y - 90, 420, '#ff7a4d'); Effects.shake = 14; },
+  rest(p) { Effects.ring(p.x, p.y - 58, 130, '#ffe2a8'); Hud.say('시간의 틈: 상처가 사라졌습니다'); },
   enemyDown(h) { Effects.ring(h.x, h.y, 150, '#ffe2a8'); },
 
   // 한 가지 색의 잔상. 팔다리가 겹친 곳이 진해지지 않게 따로 그려 두고 통째로 옅게 한다

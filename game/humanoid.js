@@ -21,10 +21,20 @@ const RUN_KEYS = RUN_LEG.map(([hipF, kneeF], i) => {
   });
 });
 
+// 걷기: 다리를 다쳤거나 막 움직이기 시작했을 때
+const WALK_LEG = [[0.42, 0.1], [0.12, 0.08], [-0.25, 0.1], [-0.42, 0.45], [-0.02, 0.95], [0.36, 0.5]];
+const WALK_KEYS = WALK_LEG.map(([hipF, kneeF], i) => {
+  const [hipB, kneeB] = WALK_LEG[(i + 3) % 6];
+  return pose({ lean: 0.09, head: -0.03, bob: i % 3 === 1 ? 1.5 : 0, hipF, kneeF, hipB, kneeB,
+    armF: -0.3 - hipF * 0.2, elbowF: 0.3, armB: -hipB * 0.7, elbowB: 0.45, sword: -0.95 - hipF * 0.08 });
+});
+
 const HUMANOID_CLIPS = {
   idle: { duration: 2.6, loop: true, keys: [
     pose({}), pose({ lean: 0.05, head: 0.04, armF: -0.2, armB: 0.16, sword: -0.7 })] },
+  walk: { duration: 0.8, loop: true, keys: WALK_KEYS },
   run: { duration: 0.48, loop: true, keys: RUN_KEYS },
+  guardWalk: { duration: 0.8, loop: true, keys: WALK_KEYS.map(k => ({ ...k, lean: 0.18, head: 0.12, hipF: k.hipF * 0.6 + 0.2, kneeF: k.kneeF * 0.6 + 0.45, hipB: k.hipB * 0.6 - 0.05, kneeB: k.kneeB * 0.6 + 0.45, armF: 1.1, elbowF: 0.9, armB: 1.0, elbowB: 1.1, sword: 2.6 })) },
   jump: { duration: 0.2, loop: false, keys: [
     pose({ lean: 0.12, hipF: -0.2, kneeF: 0.3, hipB: 0.5, kneeB: 0.8 }),
     pose({ lean: 0.1, head: -0.15, hipF: -0.35, kneeF: 0.5, hipB: 0.95, kneeB: 1.45,
@@ -96,6 +106,30 @@ const HUMANOID_CLIPS = {
     pose({ lean: -1.42, head: -0.1, hipF: 1.42, kneeF: 0.1, hipB: 1.35, kneeB: 0.25, armF: -1.3, elbowF: 0, armB: -1.0, sword: -1.5 })] }
 };
 
+// 자세(pose) → 관절 위치. 모든 사람 모델이 같은 뼈대를 쓰므로 그림만 바꿔도 동작과 거리감은 그대로다
+//   (0, 0)은 두 발 사이의 바닥. 낮은 쪽 발이 바닥에 닿도록 골반 높이를 정한다
+const BONES = { leg: 23, arm: 17, forearm: 15, spine: 31 };
+const boneEnd = (from, angle, length) => ({ x: from.x + Math.sin(angle) * length, y: from.y + Math.cos(angle) * length });
+function humanoidJoints(p) {
+  const { leg, arm, forearm, spine } = BONES;
+  const reach = (hip, knee) => Math.cos(hip) * leg + Math.cos(hip - knee) * leg;
+  const hip = { x: 0, y: -Math.max(reach(p.hipF, p.kneeF), reach(p.hipB, p.kneeB)) - 4 - p.bob };
+  const neck = { x: hip.x + Math.sin(p.lean) * spine, y: hip.y - Math.cos(p.lean) * spine };
+  const shoulder = { x: lerp(hip.x, neck.x, 0.88), y: lerp(hip.y, neck.y, 0.88) };
+  const legOf = (angle, bend) => { const knee = boneEnd(hip, angle, leg); return { knee, ankle: boneEnd(knee, angle - bend, leg), flat: (angle - bend) * 0.6 }; }; // 신발은 발목을 조금만 따라 기운다
+  const armOf = (angle, bend) => { const elbow = boneEnd(shoulder, angle, arm); return { elbow, hand: boneEnd(elbow, angle + bend, forearm) }; };
+  return { hip, neck, shoulder, legF: legOf(p.hipF, p.kneeF), legB: legOf(p.hipB, p.kneeB), armF: armOf(p.armF ?? 0, p.elbowF ?? 0), armB: armOf(p.armB ?? 0, p.elbowB ?? 0) };
+}
+// 손에 든 검. limb(a, b, 굵기, 색)으로 그린다
+function drawHeldSword(limb, hand, p, weapon, scale) {
+  const { grip, blade, edge, wide } = weapon.look, length = (weapon.length - 2) / scale * p.blade, side = p.blade < 0 ? -1 : 1;
+  limb(boneEnd(hand, p.sword, -9 * side), hand, wide, '#4a2f35');
+  const guard = boneEnd(hand, p.sword, 5 * side);
+  limb(guard, boneEnd(hand, p.sword, length), wide + 0.5, edge ?? blade);
+  limb(guard, boneEnd(hand, p.sword, length + side), wide * 0.5, blade);
+  limb(boneEnd(guard, p.sword + Math.PI / 2, wide + 2), boneEnd(guard, p.sword - Math.PI / 2, wide + 2), 3.5, grip);
+}
+
 const HUMANOID_COLORS = {
   jacket: '#263a61', sleeveF: '#2f4775', sleeveB: '#1d2b48', collar: '#3a5285', shirt: '#f1f3f5', tie: '#b3343f', button: '#d9b45b',
   legF: '#4b5268', legB: '#3d4356', shoeF: '#292d3a', shoeB: '#20232e', skin: '#f5cfae', hand: '#f0c6a4', neck: '#deb08d', hair: '#2b2430'
@@ -104,8 +138,7 @@ const HUMANOID_COLORS = {
 // weapon: 손에 든 무기(맨손이면 null), spin: 공중제비 각도, tint: 전부 한 색으로 (잔상)
 function drawHumanoid(ctx, x, y, facing, p, { look = {}, weapon = null, spin = 0, tint = null } = {}) {
   const C = { ...HUMANOID_COLORS, ...look.colors }, scale = look.scale ?? 1, bulk = look.bulk ?? 1;
-  const LEG = 23, ARM = 17;
-  const end = (from, angle, length) => ({ x: from.x + Math.sin(angle) * length, y: from.y + Math.cos(angle) * length });
+  const joints = humanoidJoints(p), { hip, neck } = joints;
   const limb = (a, b, width, color) => {
     ctx.strokeStyle = tint || color; ctx.lineWidth = width;
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
@@ -119,28 +152,18 @@ function drawHumanoid(ctx, x, y, facing, p, { look = {}, weapon = null, spin = 0
   if (spin) { ctx.translate(0, -48); ctx.rotate(spin); ctx.translate(0, 48); }
   ctx.lineCap = ctx.lineJoin = 'round';
 
-  // 낮은 쪽 발이 바닥에 닿도록 골반 높이를 정한다
-  const reach = (hip, knee) => Math.cos(hip) * LEG + Math.cos(hip - knee) * LEG;
-  const hip = { x: 0, y: -Math.max(reach(p.hipF, p.kneeF), reach(p.hipB, p.kneeB)) - 4 - p.bob };
-  const neck = { x: hip.x + Math.sin(p.lean) * 31, y: hip.y - Math.cos(p.lean) * 31 };
-  const shoulder = { x: lerp(hip.x, neck.x, 0.88), y: lerp(hip.y, neck.y, 0.88) };
-
-  const leg = (angle, bend, cloth, shoe) => {
-    const knee = end(hip, angle, LEG), ankle = end(knee, angle - bend, LEG);
+  const leg = ({ knee, ankle, flat }, cloth, shoe) => {
     limb(hip, knee, 11 * bulk, cloth); limb(knee, ankle, 9 * bulk, cloth);
-    const flat = (angle - bend) * 0.6; // 신발은 발목을 조금만 따라 기운다
     limb({ x: ankle.x - 1, y: ankle.y + 1 }, { x: ankle.x + Math.cos(flat) * 8, y: ankle.y + 1 - Math.sin(flat) * 8 }, 6, shoe);
   };
-  const arm = (angle, bend, cloth) => {
-    const elbow = end(shoulder, angle, ARM), hand = end(elbow, angle + bend, ARM - 2);
-    limb(shoulder, elbow, 9 * bulk, cloth); limb(elbow, hand, 8 * bulk, cloth);
-    limb(end(elbow, angle + bend, ARM - 5), hand, 6 * bulk, C.shirt); // 셔츠 소매
+  const arm = ({ elbow, hand }, cloth) => {
+    limb(joints.shoulder, elbow, 9 * bulk, cloth); limb(elbow, hand, 8 * bulk, cloth);
+    limb({ x: lerp(elbow.x, hand.x, 0.8), y: lerp(elbow.y, hand.y, 0.8) }, hand, 6 * bulk, C.shirt); // 셔츠 소매
     shape(C.hand, () => ctx.arc(hand.x, hand.y, 4, 0, 7));
-    return hand;
   };
 
-  arm(p.armB, p.elbowB, C.sleeveB);
-  leg(p.hipB, p.kneeB, C.legB, C.shoeB);
+  arm(joints.armB, C.sleeveB);
+  leg(joints.legB, C.legB, C.shoeB);
 
   // 몸통: 셔츠와 넥타이가 보이는 남색 재킷
   ctx.save();
@@ -153,7 +176,7 @@ function drawHumanoid(ctx, x, y, facing, p, { look = {}, weapon = null, spin = 0
   shape(C.button, () => ctx.arc(6.5, -8, 1.3, 0, 7));     // 단추
   ctx.restore();
 
-  leg(p.hipF, p.kneeF, C.legF, C.shoeF);
+  leg(joints.legF, C.legF, C.shoeF);
 
   // 머리
   ctx.save();
@@ -167,17 +190,7 @@ function drawHumanoid(ctx, x, y, facing, p, { look = {}, weapon = null, spin = 0
   limb({ x: 8, y: -14 }, { x: 8, y: -11 }, 2.2, C.hair); // 눈
   ctx.restore();
 
-  // 검과 앞쪽 팔: 손 위치를 먼저 구해 검을 팔 뒤에 그린다
-  const hand = end(end(shoulder, p.armF, ARM), p.armF + p.elbowF, ARM - 2);
-  const side = p.blade < 0 ? -1 : 1;
-  if (weapon) {
-    const { grip, blade, edge, wide } = weapon.look, length = (weapon.length - 2) / scale * p.blade;
-    limb(end(hand, p.sword, -9 * side), hand, wide, '#4a2f35');
-    const guard = end(hand, p.sword, 5 * side);
-    limb(guard, end(hand, p.sword, length), wide + 0.5, edge ?? blade);
-    limb(guard, end(hand, p.sword, length + side), wide * 0.5, blade);
-    limb(end(guard, p.sword + Math.PI / 2, wide + 2), end(guard, p.sword - Math.PI / 2, wide + 2), 3.5, grip);
-  }
-  arm(p.armF, p.elbowF, C.sleeveF);
+  if (weapon) drawHeldSword(limb, joints.armF.hand, p, weapon, scale); // 검을 팔 뒤에 그린다
+  arm(joints.armF, C.sleeveF);
   ctx.restore();
 }

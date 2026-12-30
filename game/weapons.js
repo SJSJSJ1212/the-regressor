@@ -18,7 +18,23 @@ const WEAPONS = {
     length: 104, look: { blade: '#c6ced2', edge: '#5d676e', grip: '#6e4a2c', wide: 11 } },
   clockHand: { name: '시곗바늘', mass: 12, hardness: 1,
     power: 16, impact: 1.3, sharpness: 0.85, penetration: 1.3, bleeding: 1.1, cutting: 1.1,
-    length: 150, look: { blade: '#e2d3ac', grip: '#2a2029', wide: 9 } }
+    length: 150, look: { blade: '#e2d3ac', grip: '#2a2029', wide: 9 } },
+  // 일반 적의 무기: 상처는 나지만 피가 오래 흐르지는 않는다 (구간이 길어서 한 번의 실수로 끝나지 않게)
+  sabre: { name: '낡은 검', mass: 5, hardness: 1,
+    power: 8, impact: 0.7, sharpness: 0.8, penetration: 0.7, bleeding: 0.35, cutting: 0.9,
+    length: 78, look: { blade: '#cdb98a', edge: '#7d6a45', grip: '#3b2a24', wide: 5 } },
+  spear: { name: '초침 창', mass: 6, hardness: 1,
+    power: 8, impact: 0.7, sharpness: 0.9, penetration: 1, bleeding: 0.4, cutting: 0.7,
+    length: 130, look: { blade: '#e2d3ac', edge: '#7d6a45', grip: '#3a2c2a', wide: 5 } },
+  bow: { name: '활', mass: 3, hardness: 0.8,
+    power: 7, impact: 0.7, sharpness: 0.3, penetration: 0.3, bleeding: 0.2, cutting: 0.2,
+    length: 70, look: { blade: '#8a6a4a', edge: '#5d452f', grip: '#3a2c2a', wide: 4 } },
+  arrow: { name: '화살', mass: 0.3, hardness: 0.6,
+    power: 9, impact: 0.4, sharpness: 1, penetration: 1, bleeding: 0.4, cutting: 0.3,
+    length: 44, look: { blade: '#e9dcb8', edge: '#7d6a45', grip: '#b3343f', wide: 3 } },
+  hourHand: { name: '자정의 시침', mass: 14, hardness: 1.1,
+    power: 7, impact: 1, sharpness: 0.85, penetration: 1, bleeding: 0.45, cutting: 1,
+    length: 170, look: { blade: '#f0dfae', grip: '#1f1522', wide: 11 } }
 };
 
 function drawLooseWeapon(ctx, loose) {

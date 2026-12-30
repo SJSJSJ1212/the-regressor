@@ -26,6 +26,13 @@
       <ul id="memories"></ul>
       <button id="close">닫기</button>
     </div>
+    <div id="result" class="panel" hidden>
+      <h1>첫 번째 강적을 넘었다</h1>
+      <p id="ending"></p>
+      <dl id="record"></dl>
+      <button id="again">다시 하기 (경험 유지)</button>
+      <button id="result-title">타이틀로</button>
+    </div>
   </main>
   <p class="help">← → 이동 · Space 점프 · J 공격 · K 짧게 패링, 길게 방어 · L 회피(대시, 공격이 닿기 직전이면 위빙) · Shift 고유 스킬 · U 회귀(회귀자) · ESC 메뉴</p>
 
@@ -64,6 +71,7 @@
   <script src="game/controls.js"></script>
   <script src="game/movesets.js"></script>
   <script src="game/humanoid.js"></script>
+  <script src="game/models/coat-swordsman.js"></script>
   <script src="game/skills/regression-reset.js"></script>
   <script src="game/skills/time-anchor.js"></script>
   <script src="game/skills/shoulder-charge.js"></script>
@@ -72,10 +80,15 @@
   <script src="game/characters/juggernaut.js"></script>
   <script src="game/enemy-art.js"></script>
   <script src="game/enemy-ai.js"></script>
+  <script src="game/models/foes.js"></script>
+  <script src="game/enemy-types.js"></script>
   <script src="game/enemy.js"></script>
+  <script src="game/projectile.js"></script>
   <script src="game/battle.js"></script>
   <script src="game/regression.js"></script>
   <script src="game/learning.js"></script>
+  <script src="game/stage.js"></script>
+  <script src="game/playtest.js"></script>
   <script src="game/hud.js"></script>
   <script src="game/inventory.js"></script>
   <script src="game/sounds.js"></script>

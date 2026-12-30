@@ -26,6 +26,12 @@ class TileMap {
     }
     return out;
   }
+  // 표시 글자가 있는 모든 타일 좌표 (왼쪽부터)
+  findAll(mark) {
+    const out = [];
+    for (let col = 0; col < this.cols; col++) for (let row = 0; row < this.rows.length; row++) if (this.rows[row][col] === mark) out.push({ col, row });
+    return out;
+  }
   // 표시 글자(예: 시작 위치 P)의 타일 좌표
   find(mark) {
     for (let row = 0; row < this.rows.length; row++) {

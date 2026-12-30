@@ -13,7 +13,12 @@ const STARTER = 'regressor';
 let storage = null;
 try { storage = window.localStorage; } catch { /* 저장소가 막힌 브라우저: 이번 실행 동안만 기억 */ }
 const player = new PlayerEngine(markPoint('P'), firstCharacter(), KEYS);
-const enemies = [new Enemy(ENEMY_TYPES.clockKnight, markPoint('E'))];
+const enemies = Stage.spawn(level);
+const stage = new Stage(level, enemies, (text, key) => Hud.tell(text, key));
+world.add(stage); // 보스전의 문
+const record = new PlayRecord();
+let shots = [];   // 날아다니는 화살
+let ended = false; // 끝 화면을 이미 보여줬는지
 const camera = new Camera(VIEW_W, VIEW_H);
 const sound = new SoundPlayer(SOUNDS, storage);
 const slow = new SlowMotion(), hitStop = new HitStop();
@@ -21,23 +26,24 @@ Feedback.init(sound, slow, hitStop);
 let regression, learning, learningSystem; // 캐릭터마다 따로 기억한다. startGame이 만든다
 Events.on((name, data) => {
   if (name !== 'death') return;
-  if (!data.bled) return;
-  Hud.say('피를 너무 많이 흘렸습니다');
-  if (data.attack) Events.emit('experienced', data);
+  if (data.bled) Hud.say('피를 너무 많이 흘렸습니다');
+  if (data.attack) Events.emit('experienced', { ...data, times: LEARNING.death - (data.bled ? 0 : 1) }); // 맞은 순간 이미 한 번 셌다
 });
 Events.on((name, data) => {
   if (name !== 'experienced') return;
-  const text = learningSystem.experience(data.enemyType, data.attack);
+  const text = learningSystem.experience(data.enemyType, data.attack, data.times);
   if (!text) return;
   Hud.say(text);
   Events.emit('learn');
 });
-Events.on(name => {
+Events.on((name, data) => {
+  record.note(name);
+  if (name === 'shoot') shots.push(new Projectile(data));
   if (name === 'regressionReset') resetting = true;
   if (name === 'timeAnchor') anchoring = true;
 });
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)'); // 화면 흔들림을 원하지 않는 사용자
-const PANELS = ['menu', 'inventory'];
+const PANELS = ['menu', 'inventory', 'result'];
 const title = new Menu(TITLE_SCREENS, { character: player.character, start: startGame, exit: () => window.close() }, what => {
   TitleView.render($('title'), title);
   Events.emit({ move: 'menuMove', locked: 'deny' }[what] ?? 'menuSelect');
@@ -56,7 +62,7 @@ function startGame(character) {
   player.become(character);
   learning = new AttackLearning(character.specialAbility.learning ? storage : null, `${character.id}.learning`, LEARNING_STAGES);
   learningSystem = new LearningSystem(learning, slow, ENEMY_TYPES, () => player.has('learning'));
-  regression = new Regression(player, enemies);
+  regression = new Regression(player, enemies, [stage]);
   title.ctx.character = character;
   try { storage.setItem('last-character', character.id); } catch { /* 이번 실행 동안만 */ }
   Hud.reset();
@@ -73,13 +79,18 @@ function restart() {
   slow.clear();
   hitStop.clear();
   regression.restart();
+  record.reset();
+  stage.told = []; shots = []; ended = false;
+  Hud.reset();
   Effects.clear();
   camera.snap(player, level);
 }
 function regress() {
   Hud.fadeIn = resetting ? 0.3 : 0;
   resetting = false;
+  if (!player.has('regression')) { stage.told = []; record.bossTries = 0; }
   regression.regress();
+  shots = [];
   Effects.clear();
   camera.snap(player, level);
   Hud.rewind = player.has('regression') ? 0.5 : 0;
@@ -115,13 +126,18 @@ function update(dt) {
   }
   const realTime = isPaused() ? 0 : slow.tick(dt);
   if (hitStop.active && !isPaused()) { hitStop.tick(realTime); return; } // 히트스톱 (누른 키는 지우지 않고 보관)
-  if (Input.wasPressed('Escape')) openPanel(isPaused() ? null : 'menu');
+  if (Input.wasPressed('Escape') && $('result').hidden) openPanel(isPaused() ? null : 'menu');
   else if (!isPaused()) {
     player.update(dt, world);
-    enemies.forEach(e => e.update(dt, world, player));
+    updateEnemies(dt, world, player, enemies);
+    shots.forEach(s => s.update(dt, world));
+    shots = shots.filter(s => !s.gone);
+    record.update(dt, stage.locked);
+    if (stage.update(dt, player) && player.has('regression')) regression.save();
     if (anchoring) { anchoring = false; trySave(); }
-    learningSystem.update(enemies, player);
-    resolveBattle(player, enemies);
+    learningSystem.update([...enemies, ...shots], player);
+    resolveBattle(player, enemies, shots);
+    if (stage.cleared && !ended && !player.dead) finish();
     Feedback.update(player, dt);
     Feedback.bleed([player, ...enemies], dt);
     Effects.update(dt);
@@ -132,6 +148,14 @@ function update(dt) {
     else camera.update(player, level, dt);
   }
   Input.endStep();
+}
+
+// 첫 번째 강적을 쓰러뜨렸다: 짧은 마무리와 플레이 기록
+function finish() {
+  ended = true;
+  $('ending').textContent = ENDING.join('\n');
+  $('record').replaceChildren(...record.rows.flatMap(([name, value]) => [['dt', name], ['dd', value]].map(([tag, text]) => Object.assign(document.createElement(tag), { textContent: text }))));
+  openPanel('result');
 }
 
 // 타이틀 뒤의 배경
@@ -149,18 +173,22 @@ function render(alpha) {
   Scenery.drawBackground(ctx, camX, camY, level);
   ctx.translate(-camX, -camY);
   Scenery.drawTiles(ctx, level, camX, camY);
+  stage.draw(ctx, performance.now() / 1000);
   if (player.has('regression')) Hud.drawSavePoint(ctx, regression.point);
-  enemies.forEach(e => learningSystem.draw(ctx, e)); // 회귀자의 눈에 보이는 미래
-  learningSystem.drawFlights(ctx, enemies.map(e => e.arms.loose), world);
-  enemies.forEach(e => e.draw(ctx, alpha));
+  const near = enemies.filter(e => Math.abs(e.x - camX - VIEW_W / 2) < VIEW_W); // 화면 근처의 적만 그린다
+  near.forEach(e => learningSystem.draw(ctx, e, world)); // 회귀자의 눈에 보이는 미래
+  learningSystem.drawFlights(ctx, [...near.map(e => e.arms.loose), ...shots], world);
+  near.forEach(e => e.draw(ctx, alpha));
+  near.forEach(e => Hud.drawDanger(ctx, e));
+  shots.forEach(s => s.draw(ctx));
   learningSystem.drawAwakening(ctx, enemies, player);
   player.draw(ctx, alpha);
-  enemies.forEach(e => Effects.drawTrail(ctx, e.action, e.origin, e.facing, '#ff7a4d'));
+  near.filter(e => !e.action?.attack.shot).forEach(e => Effects.drawTrail(ctx, e.action, e.origin, e.facing, '#ff7a4d'));
   Effects.drawTrail(ctx, player.action, player.origin, player.facing, '#e8fbff');
   [player, ...enemies].forEach(b => drawLooseWeapon(ctx, b.arms.loose));
   Effects.draw(ctx);
   Hud.drawRewind(ctx, player.origin);
-  enemies.forEach(e => Hud.drawEnemyBody(ctx, e));
+  near.filter(e => !e.type.boss).forEach(e => Hud.drawEnemyBody(ctx, e));
   if (showHitbox) {
     ctx.strokeStyle = '#ff5c5c'; ctx.lineWidth = 2;
     [player, ...enemies].forEach(b => {
@@ -185,6 +213,8 @@ function render(alpha) {
   if (!player.has('regression')) Hud.drawGameOver(ctx, VIEW_W, VIEW_H, (player.deadTime - 0.8) / 0.4);
   Hud.drawBody(ctx, player.anatomy);
   Hud.drawPosture(ctx, 88, 52, 120, player.posture);
+  if (stage.fighting) Hud.drawBoss(ctx, VIEW_W, VIEW_H, stage.boss);
+  Hud.drawTold(ctx, VIEW_W, VIEW_H, stage.locked);
   Hud.drawStatus(ctx, VIEW_W, player.has('regression') ? `회귀 ${regression.count}회` : player.character.name);
 }
 
@@ -196,6 +226,8 @@ function resize() {
 }
 
 toggleMute(); toggleMute(); // 저장된 설정을 버튼 글자에 반영
+$('again').onclick = () => { restart(); openPanel(null); };
+$('result-title').onclick = toTitle;
 $('resume').onclick = $('close').onclick = () => openPanel(null);
 $('bag').onclick = () => openPanel('inventory');
 $('mute').onclick = toggleMute;

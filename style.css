@@ -40,3 +40,9 @@ button:hover, button:focus-visible { background: #e6bd8b; outline: none; }
 .menu li.card span { display: block; margin: 8px 0 0; font-size: 15px; line-height: 1.5; }
 .menu .features { color: #dbe6df; }
 .menu.cards li:not(.card) { flex-basis: 100%; }
+/* 프로토타입의 끝 화면: 플레이 기록 */
+#result { background: #12202cf2; }
+#ending { margin: 0 0 8px; white-space: pre-line; text-align: center; line-height: 1.7; font-size: 18px; }
+#record { display: grid; grid-template-columns: repeat(4, auto); gap: 6px 18px; margin: 0 0 14px; font-size: 15px; }
+#record dt { color: #b9cbc7; }
+#record dd { margin: 0 18px 0 0; }
