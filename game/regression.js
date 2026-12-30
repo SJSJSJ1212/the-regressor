@@ -1,4 +1,4 @@
-// 회귀 능력이 없는 캐릭터(traits.regression: false)는 세이브할 수 없고, 죽으면 처음부터 다시 시작한다.
+// 회귀 능력이 없는 캐릭터는 세이브할 수 없고, 죽으면 처음부터 다시 시작한다.
 // 회귀: 월드는 세이브 시점으로 돌아가고, 공격의 기억만 남는다
 class Regression {
   constructor(player, enemies, memory) {
@@ -10,6 +10,7 @@ class Regression {
 
   // 저장할 수 없는 이유 (저장할 수 있으면 null). 회귀하자마자 죽는 저장을 막는다.
   get blocked() {
+    if (this.player.state.current.noSave) return '지금은 세이브할 수 없습니다'; // 회귀 도중에 저장하면 회귀가 끝없이 반복된다
     if (!this.player.has('regression')) return '이 캐릭터는 회귀할 수 없습니다';
     if (this.player.dead) return '쓰러진 상태입니다';
     if (!this.player.grounded) return '공중에서는 세이브할 수 없습니다';

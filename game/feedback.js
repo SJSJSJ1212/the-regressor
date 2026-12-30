@@ -29,6 +29,12 @@ const Feedback = {
     if (p.slow) this.slow.start(p.slow);
   },
   armor(h) { Effects.ring(h.x, h.y, 110, '#ffb27a'); },
+  hurt(p) {
+    Effects.hit(p.x, p.y - 60, p.dir, '#ff6b57', 2);
+    if (p.text) Hud.say(p.text);
+  },
+  resetStart(p) { Effects.ring(p.x, p.y - 58, 80, '#ffe2a8'); },
+  resetStrike(p) { Effects.ring(p.x, p.y - 58, 240, '#ffe2a8'); }, // 시계의 빛이 퍼지며 암전된다
   swap(p) { Hud.say(p.weapon.name); },
   step(p) { if (p.fast) Effects.dust(p.x, p.y, -p.facing, 3); },
   hit(h) { Effects.hit(h.x, h.y, h.dir, '#fff1c9', 1); Hud.addCombo(); },

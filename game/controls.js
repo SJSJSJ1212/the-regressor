@@ -8,5 +8,6 @@ const KEYS = {
   attack: ['KeyJ', 'KeyX'],
   parry: ['KeyF', 'KeyV'],
   swap: ['KeyQ'],
+  reset: ['KeyU'], // 회귀 리셋 (회귀자만)
   save: ['KeyK', 'KeyC']
 };

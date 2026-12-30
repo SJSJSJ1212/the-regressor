@@ -4,6 +4,7 @@
 const WEAPONS = {
   schoolSword: { name: '한손검', mass: 3, hardness: 1, length: 58, look: { blade: '#eef6fa', edge: '#8fa6b8', grip: '#c9a14f', wide: 4 } },
   longsword: { name: '롱소드', mass: 4.5, hardness: 1.2, reach: 1.18, length: 62, look: { blade: '#e3edf2', edge: '#74899a', grip: '#8b6a3a', wide: 5 } },
+  dagger: { name: '단검', mass: 0.6, hardness: 0.8, length: 32, look: { blade: '#f4fafc', edge: '#9fb2bd', grip: '#ffe2a8', wide: 3.5 } }, // 회귀 리셋에 쓴다
   greatsword: { name: '대검', mass: 11, hardness: 1.4, length: 104, look: { blade: '#c6ced2', edge: '#5d676e', grip: '#6e4a2c', wide: 11 } },
   clockHand: { name: '시곗바늘', mass: 12, hardness: 1, length: 150, look: { blade: '#e2d3ac', grip: '#2a2029', wide: 9 } }
 };

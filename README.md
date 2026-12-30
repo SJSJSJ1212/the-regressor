@@ -17,6 +17,7 @@ GitHub Pages로 공개하려면 저장소의 Settings → Pages에서 배포할 
 | J / X | 검 공격 (이어서 누르면 4연타) |
 | Q | 무기 바꾸기 (한손검 ↔ 롱소드) |
 | F / V | 패링 (닿기 직전에만 성공, 실패하면 후딜) |
+| U | 회귀 리셋: 스스로 마지막 세이브 포인트로 돌아간다 (회귀자만, 땅에서만) |
 | K / C | 세이브 포인트 지정 |
 | I | 인벤토리 (기억한 공격) |
 | M | 효과음 켜기/끄기 |
@@ -27,7 +28,7 @@ GitHub Pages로 공개하려면 저장소의 Settings → Pages에서 배포할 
 | 캐릭터 | 특징 | 실행 |
 |---|---|---|
 | 회귀자 | 한손검과 롱소드, 회귀, 공격 학습 | `index.html` |
-| 신체 강화형 | 대검, 슈퍼아머, 회귀 없음 (죽으면 처음부터) | `index.html?character=juggernaut` |
+| 신체 강화형 | 대검, 슈퍼아머, 부위 파괴 (왼팔 → 왼쪽 다리 → 전투 불능), 회귀 없음 | `index.html?character=juggernaut` |
 
 새 캐릭터는 `game/characters/`에 데이터 파일을 만들고 `index.html`에 한 줄 추가합니다. 방법은 `docs/characters.md`에 있습니다.
 
@@ -56,6 +57,7 @@ GitHub Pages로 공개하려면 저장소의 Settings → Pages에서 배포할 
 - `engine/` 다른 횡스크롤 게임에도 쓸 수 있는 부품 (플레이어 엔진, 입력, 물리, 카메라, 애니메이션, 판정, 효과음, 기억, 예측)
 - `game/` 회귀자 전용 내용 (캐릭터 데이터, 적, 공격 데이터, 맵, 효과음 데이터, 화면)
 - `tests/` 자동 테스트: `node tests/run.js`
+- `CHANGELOG.md` 업데이트 로그
 - `docs/design.md` 설계와 규칙
 - `docs/characters.md` 새 캐릭터를 추가하는 방법
 - `docs/engine.md` 새 지형, 상태, 능력을 추가하는 방법

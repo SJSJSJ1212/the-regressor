@@ -2,11 +2,13 @@
 const Hud = {
   message: '', messageTime: 0, // 잠깐 떴다 사라지는 안내
   rewind: 0,                   // 회귀 연출이 남은 시간
+  fadeIn: 0,                   // 암전에서 돌아오는 남은 시간
   combo: 0, comboTime: 0,      // 연속으로 맞힌 횟수
   addCombo() { this.combo = this.comboTime > 0 ? this.combo + 1 : 1; this.comboTime = 1.2; },
   say(text) { this.message = text; this.messageTime = 2.2; },
   update(dt) {
     this.messageTime = Math.max(0, this.messageTime - dt);
+    this.fadeIn = Math.max(0, this.fadeIn - dt);
     this.rewind = Math.max(0, this.rewind - dt);
     this.comboTime = Math.max(0, this.comboTime - dt);
   },
@@ -46,6 +48,44 @@ const Hud = {
       ctx.font = '600 24px "Malgun Gothic", sans-serif'; ctx.fillStyle = '#ffe2a8';
       ctx.fillText(this.message, w / 2, 130);
     }
+    ctx.restore();
+  },
+  // 생존 방식마다 다른 표시. 새 방식을 만들면 그 이름으로 그리는 함수를 추가한다 (없으면 표시하지 않음)
+  survival: {
+    health(ctx, s) {
+      for (let i = 0; i < s.options.max; i++) {
+        ctx.fillStyle = i < s.left ? '#f0e6cd' : 'rgba(18,32,44,.55)';
+        ctx.fillRect(i * 24, 0, 20, 8);
+      }
+    },
+    bodyParts(ctx, s) { // 작은 몸 그림. 못 쓰는 부위는 붉은 점선
+      const line = (part, ...points) => {
+        const off = s.isDisabled(part) || s.state === 'Defeated';
+        ctx.strokeStyle = off ? '#ff6b57' : '#f0e6cd'; ctx.setLineDash(off ? [2, 7] : []);
+        ctx.beginPath(); points.forEach(([x, y]) => ctx.lineTo(x, y)); ctx.stroke();
+      };
+      ctx.lineCap = 'round'; ctx.lineWidth = 6;
+      line('body', [24, 22], [24, 42]);
+      line('rightArm', [15, 24], [8, 42]); line('leftArm', [33, 24], [40, 42]);
+      line('rightLeg', [20, 50], [17, 72]); line('leftLeg', [28, 50], [31, 72]);
+      ctx.setLineDash([]); ctx.fillStyle = s.state === 'Defeated' ? '#ff6b57' : '#f0e6cd';
+      ctx.beginPath(); ctx.arc(24, 9, 7, 0, 7); ctx.fill();
+    }
+  },
+  drawSurvival(ctx, player) {
+    const draw = this.survival[player.character.survival.system];
+    if (!draw) return;
+    ctx.save(); ctx.translate(28, 60); ctx.shadowColor = '#12202c'; ctx.shadowBlur = 6;
+    draw(ctx, player.survival);
+    ctx.restore();
+  },
+  // 회귀할 수 없는 캐릭터가 쓰러졌을 때
+  drawGameOver(ctx, w, h, amount) {
+    if (amount <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, amount); ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff6b57'; ctx.font = '800 64px "Malgun Gothic", sans-serif'; ctx.fillText('GAME OVER', w / 2, h / 2);
+    ctx.fillStyle = '#f3f7f2'; ctx.font = '600 22px "Malgun Gothic", sans-serif'; ctx.fillText('전투 불능 · 처음부터 다시 시작합니다', w / 2, h / 2 + 46);
     ctx.restore();
   },
   drawEnemyHealth(ctx, enemy) {

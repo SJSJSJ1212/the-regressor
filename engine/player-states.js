@@ -5,6 +5,9 @@
 //   moveScale  이동 속도 비율 (생략하면 1)
 //   gravity    공중에서의 중력 배율을 직접 정할 때
 //   low        true면 회피 자세라서 피격 판정이 evade.bodyHeight로 낮아진다
+//   prop       손에 든 무기 대신 그릴 물건
+//   noSave     true면 이 상태에서 세이브할 수 없다
+//   darkness   화면이 어두워지는 정도 0~1
 //   turn       그림의 방향을 직접 정할 때 (몸을 비트는 동작)
 const FREE = ['move', 'jump', 'dodge', 'attack', 'parry', 'skill', 'swap'];
 
@@ -78,6 +81,12 @@ const PLAYER_STATES = {
   recoil: { allow: [], clip: () => ['recoil', 0.04],
     update: settleFeet,
     next: (p, time) => time >= p.character.combat.recoilTime ? locomotion(p) : null },
+
+  // 맞았지만 쓰러지지 않았다 (체력이나 부위 파괴를 쓰는 캐릭터). 이 동안에도 무적은 아니다
+  hurt: { allow: [], clip: () => ['hurt', 0.04],
+    enter(p) { p.action = null; p.comboLeft = 0; },
+    update: settleFeet,
+    next: (p, time) => time >= p.character.combat.hurtTime ? locomotion(p) : null },
 
   // 공격 밟기: 무기를 누르고(press) → 상대를 짚고 회전하며 넘어가 → 뒤로 내려온다
   vault: { allow: [], clip: p => p.vault.flying ? ['vault', 0.08] : ['press', 0.04],

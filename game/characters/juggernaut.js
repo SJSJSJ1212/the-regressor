@@ -1,4 +1,4 @@
-// Character 02: 신체 강화형. 회귀하지 못하는 대신 무겁고, 무기가 부딪쳐도 밀고 나간다
+// Character 02: 신체 강화형. 회귀하지 못하는 대신 무겁고, 맞아도 공격을 밀고 나간다
 const shoulderSword = 3.75; // 대검은 어깨에 얹는다
 const twoHanded = changes => ({ duration: 1, loop: false, keys: [{ ...HUMANOID_CLIPS.idle.keys[0], ...changes }] });
 const JUGGERNAUT_CLIPS = {
@@ -20,8 +20,11 @@ Characters.define({
   jump: { speed: 965, gravity: { fall: 2.2 } },
   landing: { soft: 600, hard: 1500, lag: 0.05, heavyLag: 0.38 },
   weapons: [{ weapon: WEAPONS.greatsword, moveset: MOVESETS.greatsword }],
-  combat: { buffer: 0.3, chainAt: 0.45, comboTime: 0.45 },
-  armor: { phases: ['windup', 'active'], grip: 4 },
+  combat: { buffer: 0.3, chainAt: 0.6, comboTime: 0.45 },
+  armor: { phases: ['windup', 'active'], grip: 4, keepOnHit: true },
+  // 맞을 때마다 순서대로 몸이 망가진다. effects에 부위별 이동 속도, 막히는 행동, 동작, 콤보를 적을 수 있다
+  // 예: effects: { LeftLegDisabled: { moveScale: 0.7, clips: { run: 'limp' } } }
+  survival: { system: 'bodyParts', order: ['LeftArmDisabled', 'LeftLegDisabled', 'Defeated'], effects: {} },
   // 밀고 나가기: 몸을 낮추지 않으므로 공격 범위 밖으로 나가야 피한다
   evade: { distance: 150, time: 0.3, curve: 'shove', cooldown: 0.7, weave: { clips: ['dash'], spin: false, slow: null } },
   parry: { window: 0.11, recovery: 0.55, brace: 40000, stun: 1.4 }, // 받아내기 어렵지만 상대가 더 오래 휘청인다

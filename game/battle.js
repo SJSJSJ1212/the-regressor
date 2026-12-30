@@ -55,11 +55,12 @@ function hitPlayer(player, enemy) {
   enemy.action.landed = true;
   player.contacts.attack = enemy.action.attack;
   const dir = Math.sign(player.origin.x - enemy.origin.x) || 1;
-  player.die(dir, enemy.swingMomentum); // 한 번이라도 맞으면 즉시 사망
+  // 쓰러지는지는 캐릭터의 생존 방식이 정한다. 회귀자는 한 번이라도 맞으면 즉시 사망
+  if (!player.takeHit(dir, enemy.swingMomentum, enemy.action.attack.damage)) return;
   Events.emit('death', { ...hitPoint(player, dir), enemyType: enemy.type, attack: enemy.action.attack });
 }
 // 회피 성공: 서 있던 자리나 선 키 그대로였다면 맞았을 공격이 몸을 비켜 갔다.
-// 안전해지는 것이 아니라 위빙으로 이어질 자격만 얻는다. 같은 공격이라도 몸에 닿으면 죽는다
+// 안전해지는 것이 아니라 위빙으로 이어질 자격만 얻는다. 같은 공격이라도 몸에 닿으면 맞는다
 function evadeAttack(player, enemy) {
   if (player.dead || !player.dodging || !enemy.action) return;
   if ([player.dodge.from, player].some(body => enemy.action.hits(enemy.origin, enemy.facing, body))) player.evaded();

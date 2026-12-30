@@ -11,9 +11,9 @@ const CHARACTER_DEFAULTS = {
     gravity: { apexSpeed: 70, rise: 1.25, apex: 1.1, fall: 1.9, release: 2.8 } },
   landing: { soft: 700, hard: 1700, lag: 0.03, heavyLag: 0.3 }, // 착지 속도(px/s)와 웅크리는 시간(초)
   // 무기와 콤보는 weapons: [{ weapon, moveset }] 로 정한다. 첫 번째가 기본 무기다
-  combat: { buffer: 0.2, chainAt: 0.35, comboTime: 0.3, recoilTime: 0.4 },
-  // 슈퍼아머(없으면 null) { phases: 버티는 공격 단계, grip: 쥐는 힘 배율 }
-  // 무기끼리 부딪쳐도 공격이 끊기지 않는다. 몸에 맞으면 죽는 것은 똑같다
+  combat: { buffer: 0.2, chainAt: 0.35, comboTime: 0.3, recoilTime: 0.4, hurtTime: 0.45 }, // hurtTime: 맞고도 버텼을 때 휘청이는 시간,
+  // 슈퍼아머(없으면 null) { phases: 버티는 공격 단계, grip: 쥐는 힘 배율, keepOnHit: 맞아도 공격이 끊기지 않는지 }
+  // 무기끼리 부딪쳐도 공격이 끊기지 않는다. 피해를 막아 주지는 않는다
   armor: null,
   // 회피. 무적은 없다. 몸이 실제로 비켜나거나 낮아져서 피한다
   evade: {
@@ -38,8 +38,11 @@ const CHARACTER_DEFAULTS = {
     shove: 330       // 짚으면서 상대를 미는 속도
   },
   // 고유 능력. 게임 쪽 시스템이 player.has('이름')으로 확인한다
-  traits: { regression: false, learning: false, foresight: false },
-  // 스킬 { 상태이름: { name, keys, charges, cooldown, where } }. 동작은 states에 같은 이름의 상태로 적는다
+  // regression은 survival.system이 'regression'이면 저절로 켜진다
+  traits: { learning: false, foresight: false },
+  // 생존 방식 (engine/survival.js): regression, health, bodyParts, oneHit 중 하나
+  survival: { system: 'oneHit' },
+  // 스킬 { 상태이름: { name, keys, charges, cooldown, where, needs 필요한 고유 능력, clips 쓰는 동작 } }. 동작은 states에 같은 이름의 상태로 적는다
   skills: {},
   // 이 캐릭터만의 상태. 공통 상태와 이름이 같으면 바꿔 쓴다 (형식은 engine/state-machine.js)
   states: {}
@@ -54,10 +57,11 @@ const EVADE_CURVES = {
 const Characters = {
   all: {},
   // 엔진이 부르는 동작 이름. 캐릭터의 look.clips에 모두 있어야 한다
-  clips: ['idle', 'run', 'sprint', 'skid', 'jump', 'fall', 'land', 'landHeavy', 'parry', 'parryMiss', 'recoil', 'press', 'vault', 'die'],
+  clips: ['idle', 'run', 'sprint', 'skid', 'jump', 'fall', 'land', 'landHeavy', 'parry', 'parryMiss', 'recoil', 'hurt', 'press', 'vault', 'die'],
 
   define(data) {
     const c = this.merge(CHARACTER_DEFAULTS, data);
+    c.traits = { ...SURVIVAL_SYSTEMS[c.survival.system]?.grants, ...c.traits };
     this.check(c);
     c.abilities = {
       dodge: { charges: c.evade.charges, cooldown: c.evade.cooldown, where: 'ground', refillOn: ['ground'] }, // 공중 회피 금지
@@ -83,12 +87,22 @@ const Characters = {
     need(c.look?.clips && c.look.draw, 'look.clips와 look.draw가 필요합니다');
     need(c.weapons?.length, 'weapons가 하나 이상 필요합니다');
     need(EVADE_CURVES[c.evade.curve], `없는 회피 방식 '${c.evade.curve}'`);
+    const system = SURVIVAL_SYSTEMS[c.survival.system];
+    need(system, `없는 생존 방식 '${c.survival.system}'`);
+    const problem = system.type.problem(c.survival);
+    need(!problem, problem);
     const used = [...this.clips, c.evade.clip, ...(c.evade.weave?.clips ?? [])];
-    for (const { weapon, moveset } of c.weapons) {
+    for (const e of Object.values(c.survival.effects ?? {})) used.push(...Object.values(e.clips ?? {}));
+    Object.values(c.skills).forEach(s => used.push(...(s.clips ?? [])));
+    const injured = Object.values(c.survival.effects ?? {}).filter(e => e.moveset).map(e => ({ weapon: c.weapons[0].weapon, moveset: e.moveset }));
+    for (const { weapon, moveset } of [...c.weapons, ...injured]) {
       need(weapon && moveset?.rest && moveset.combo?.length, 'weapons에는 weapon과 moveset이 필요합니다');
       moveset.combo.forEach(a => used.push(a.clips.ready, a.clips.strike));
     }
     used.forEach(name => need(c.look.clips[name], `동작 '${name}'이 없습니다`));
-    Object.keys(c.skills).forEach(id => need(c.states[id], `스킬 '${id}'의 상태가 states에 없습니다`));
+    for (const [id, skill] of Object.entries(c.skills)) {
+      need(c.states[id], `스킬 '${id}'의 상태가 states에 없습니다`);
+      need(!skill.needs || c.traits[skill.needs], `스킬 '${id}'에는 고유 능력 '${skill.needs}'이 필요합니다`);
+    }
   }
 };

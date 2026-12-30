@@ -5,7 +5,8 @@ const canvas = $('screen'), ctx = canvas.getContext('2d');
 
 const level = buildLevel();
 const markPoint = mark => { const t = level.find(mark); return { x: (t.col + 0.5) * TILE, y: (t.row + 1) * TILE }; };
-const DEATH_TIME = 1.1; // 쓰러진 뒤 회귀할 때까지(초)
+const deathTime = () => player.has('regression') ? 1.1 : 2.6; // 쓰러진 뒤 다시 시작할 때까지(초)
+let resetting = false; // 회귀 리셋이 끝나 이번 계산이 끝나면 회귀한다
 const world = new CollisionWorld([level], level.height + 120); // 이동 발판 같은 지형은 world.add()로 추가한다
 // 플레이할 캐릭터. 선택 화면이 생기기 전까지는 주소 뒤에 ?character=juggernaut 를 붙여 바꾼다
 const STARTER = 'regressor';
@@ -23,6 +24,7 @@ Feedback.init(sound, slow);
 const learning = new AttackLearning(character.traits.learning ? storage : null, `${character.id}.learning`, LEARNING_STAGES);
 const learningSystem = new LearningSystem(learning, slow, ENEMY_TYPES, () => player.has('learning'));
 Events.on((name, data) => { if (name === 'death') Hud.say(learningSystem.onDeath(data.enemyType, data.attack)); });
+Events.on(name => { if (name === 'regressionReset') resetting = true; });
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)'); // 화면 흔들림을 원하지 않는 사용자
 const PANELS = ['menu', 'inventory'];
 const isPaused = () => PANELS.some(id => !$(id).hidden);
@@ -35,6 +37,8 @@ function restart() {
   camera.snap(player, level);
 }
 function regress() {
+  Hud.fadeIn = resetting ? 0.3 : 0;
+  resetting = false;
   regression.regress();
   Effects.clear();
   camera.snap(player, level);
@@ -79,7 +83,9 @@ function update(dt) {
     Feedback.update(player, dt);
     Effects.update(dt);
     Hud.update(dt);
-    if (player.y > world.bottom || player.deadTime > DEATH_TIME) regress();
+    const fallen = player.y > world.bottom;
+    if (fallen && !player.dead && !player.has('regression')) player.die(1);
+    if (resetting || (fallen && player.has('regression')) || player.deadTime > deathTime()) regress();
     else camera.update(player, level, dt);
   }
   Input.endStep();
@@ -125,7 +131,9 @@ function render(alpha) {
   }
   ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
   if (slow.active) Hud.drawSlow(ctx, VIEW_W, VIEW_H);
-  Hud.drawDeathFade(ctx, VIEW_W, VIEW_H, (player.deadTime - 0.6) / (DEATH_TIME - 0.6));
+  Hud.drawDeathFade(ctx, VIEW_W, VIEW_H, Math.max((player.deadTime - 0.6) / 0.5, player.state.current.darkness?.(player) ?? 0, Hud.fadeIn / 0.3));
+  if (!player.has('regression')) Hud.drawGameOver(ctx, VIEW_W, VIEW_H, (player.deadTime - 0.8) / 0.4);
+  Hud.drawSurvival(ctx, player);
   Hud.drawStatus(ctx, VIEW_W, player.has('regression') ? `회귀 ${regression.count}회` : player.character.name);
 }
 

@@ -20,10 +20,30 @@
 | 공격 모션 | `game/movesets.js`의 `clips` 이름과 `look.clips`의 동작 |
 | 회피 방식 | `evade` (`distance`, `time`, `curve`, `bodyHeight`, `weave`) |
 | 패링 성능 | `parry` (`window`, `recovery`, `brace`, `stun`) |
-| 고유 능력 | `armor`, `traits` (`regression`, `learning`, `foresight`), `vault` |
+| 생존 방식 | `survival` (아래 표) |
+| 고유 능력 | `armor`, `traits` (`learning`, `foresight`), `vault` |
 | 스킬 | `skills`와 같은 이름의 `states` |
 
 모든 값의 설명과 기본값은 `engine/character.js` 위쪽에 있습니다.
+
+## 생존 방식 (`engine/survival.js`)
+| 방식 | 데이터 |
+|---|---|
+| 회귀 | `survival: { system: 'regression' }` |
+| 체력 | `survival: { system: 'health', max: 5 }`. 공격 데이터의 `damage`만큼 줄어듭니다 (생략하면 1) |
+| 부위 파괴 | `survival: { system: 'bodyParts', order: ['LeftArmDisabled', 'LeftLegDisabled', 'Defeated'] }` |
+
+부위가 망가졌을 때의 변화는 `effects`에 적습니다. 지금은 두 캐릭터 모두 비어 있습니다.
+```js
+effects: {
+  LeftArmDisabled: { blocks: ['parry'], moveset: MOVESETS.oneArmed },   // 못 하는 행동, 바꿀 콤보
+  LeftLegDisabled: { moveScale: 0.7, clips: { run: 'limp', idle: 'lean' } } // 이동 속도, 바꿀 동작
+}
+```
+새 부위는 `BODY_STATES`에, 완전히 새로운 생존 방식은 `SURVIVAL_SYSTEMS`에 추가합니다.
+
+## 회귀 리셋 넣기
+회귀 능력이 있는 캐릭터에 `skills: { regressionReset: REGRESSION_RESET.skill }`과 `states: { regressionReset: REGRESSION_RESET.state }`를 적습니다.
 
 ## 예시
 ```js
