@@ -18,6 +18,15 @@
 휘두르는 속도, 넉백, 관성, 충돌 결과는 이 값과 쓰는 사람의 `strength`, `grip`으로 계산됩니다.
 - 예: `greatsword: { name: '대검', mass: 9, hardness: 1.3, reach: 1.4, length: 100, look: { ... } }`
 
+## 공격 데이터 (`engine/impact.js`)
+공격마다 `damage` 공격력, `stun` 경직(light, medium, heavy), `posture` 자세 피해, `hitStop` 멈추는 시간, `superArmor`, `hardness` 무기 강도, `cancel` 캔슬 구간을 적습니다.
+구간의 단위는 준비 0~1, 휘두르기 1~2, 빈틈 2~3입니다. 예: `cancel: { parry: [[0, 0.6], [2.2, 3]] }`
+자세가 무너졌는지는 플레이어와 적 모두 `broken`으로 확인합니다. 처형 시스템은 이 값에 연결합니다.
+
+## 메뉴 (`engine/menu.js`, `game/title.js`)
+화면과 항목이 모두 데이터입니다. Continue, New Game+, DLC는 `TITLE_SCREENS.title.items`에 한 줄씩 추가합니다.
+`show`로 숨기고, `locked`로 잠그고, `go`로 다른 화면에 연결하고, `run`으로 할 일을 정합니다.
+
 ## 몸 (`engine/body.js`)
 `mass`와 `motion`(내는 힘)만 정하면 가속, 감속, 밀림이 정해집니다. 충격은 `Body.push(body, 충격량)`으로 줍니다.
 

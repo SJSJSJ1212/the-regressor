@@ -21,3 +21,22 @@ button:hover, button:focus-visible { background: #e6bd8b; outline: none; }
 #memories h2 { margin: 10px 0 4px; font-size: 18px; }
 #memories p { margin: 2px 0; font-size: 14px; }
 #memories .unknown { border-style: dashed; opacity: .6; }
+/* 타이틀 (임시 UI) */
+#title { position: absolute; inset: 0; box-sizing: border-box; padding: 4% 6%; overflow: auto; display: flex; flex-direction: column;
+  justify-content: safe center; background: linear-gradient(90deg, #12202ce6, #12202c66); }
+#title[hidden] { display: none; }
+#title h1 { margin: 0; font-size: clamp(30px, 5vw, 64px); line-height: 1.15; }
+#title .note { margin: 4px 0 4%; font-size: 16px; color: #b9cbc7; }
+#title .keys { margin: 3% 0 0; font-size: 14px; color: #b9cbc7; }
+.menu { margin: 0; padding: 0; list-style: none; }
+.menu li { padding: 9px 14px; border-left: 4px solid transparent; font-size: 20px; cursor: pointer; }
+.menu li.chosen { border-color: #ffe2a8; background: #ffe2a826; color: #ffe2a8; }
+.menu li.locked { opacity: .5; }
+.menu .hint { margin-left: 14px; font-size: 15px; color: #b9cbc7; }
+.menu.cards { display: flex; flex-wrap: wrap; gap: 14px; }
+.menu li.card { flex: 1 1 260px; max-width: 420px; padding: 18px; border: 1px solid #44606f; border-left-width: 4px; background: #1d3142d9; }
+.menu li.card.chosen { border-color: #ffe2a8; background: #2b4354; }
+.menu li.card strong { font-size: 24px; }
+.menu li.card span { display: block; margin: 8px 0 0; font-size: 15px; line-height: 1.5; }
+.menu .features { color: #dbe6df; }
+.menu.cards li:not(.card) { flex-basis: 100%; }

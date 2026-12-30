@@ -6,6 +6,7 @@ const Hud = {
   combo: 0, comboTime: 0,      // 연속으로 맞힌 횟수
   addCombo() { this.combo = this.comboTime > 0 ? this.combo + 1 : 1; this.comboTime = 1.2; },
   say(text) { this.message = text; this.messageTime = 2.2; },
+  reset() { this.messageTime = this.fadeIn = this.rewind = this.comboTime = 0; },
   update(dt) {
     this.messageTime = Math.max(0, this.messageTime - dt);
     this.fadeIn = Math.max(0, this.fadeIn - dt);
@@ -49,6 +50,13 @@ const Hud = {
       ctx.fillText(this.message, w / 2, 130);
     }
     ctx.restore();
+  },
+  // 자세 게이지: 가득 찼을 때는 숨긴다. 무너지면 붉게 깜빡인다
+  drawPosture(ctx, x, y, w, posture) {
+    if (posture.ratio >= 1) return;
+    ctx.fillStyle = 'rgba(18,32,44,.65)'; ctx.fillRect(x - w / 2, y, w, 5);
+    const lost = posture.broken ? 1 : 1 - posture.ratio; // 깎인 만큼 가운데에서 차오른다
+    ctx.fillStyle = posture.broken ? '#ff6b57' : '#ffd27a'; ctx.fillRect(x - w * lost / 2, y, w * lost, 5);
   },
   // 생존 방식마다 다른 표시. 새 방식을 만들면 그 이름으로 그리는 함수를 추가한다 (없으면 표시하지 않음)
   survival: {
@@ -96,6 +104,7 @@ const Hud = {
       ctx.fillStyle = i < enemy.hp ? '#f0e6cd' : 'rgba(18,32,44,.55)';
       ctx.fillRect(x + i * (w + gap), y, w, 5);
     }
+    this.drawPosture(ctx, enemy.origin.x, y + 9, total, enemy.posture);
   },
   // 슬로우모션: 화면 가장자리가 푸르게 물든다
   drawSlow(ctx, w, h) {

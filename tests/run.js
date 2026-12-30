@@ -2,18 +2,18 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const root = path.join(__dirname, '..');
 const world = vm.createContext({ console });
-for (const f of ['engine/loop', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/survival', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
+for (const f of ['engine/loop', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/menu', 'engine/survival', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
   'engine/animation', 'engine/combat', 'engine/snapshot', 'engine/attack-memory', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
   'game/level', 'game/weapons', 'game/attacks', 'game/controls', 'game/movesets', 'game/humanoid', 'game/skills/regression-reset', 'game/characters/regressor', 'game/characters/juggernaut',
-  'game/enemy-art', 'game/enemy-ai', 'game/enemy', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/scenery'])
+  'game/enemy-art', 'game/enemy-ai', 'game/enemy', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/scenery', 'game/title'])
   vm.runInContext(fs.readFileSync(path.join(root, f + '.js'), 'utf8'), world, { filename: f });
 const { GameLoop, Input, TileMap, Camera, PlayerEngine, Characters, SURVIVAL_SYSTEMS, BODY_STATES, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS,
   ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS,
   AttackMemory, Prediction, Regression, SOUNDS, Events,
   AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
-  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery } =
-  vm.runInContext('({ GameLoop, Input, TileMap, Camera, PlayerEngine, Characters, SURVIVAL_SYSTEMS, BODY_STATES, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, AttackMemory, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery })', world);
+  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS } =
+  vm.runInContext('({ GameLoop, Input, TileMap, Camera, PlayerEngine, Characters, SURVIVAL_SYSTEMS, BODY_STATES, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, AttackMemory, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -60,17 +60,23 @@ const newWorld = (storage = fakeStorage()) => {
   return { p, e, memory, storage, r: new Regression(p, [e], memory) };
 };
 
-// 찌르기가 스쳐 지나가 막 위빙에 들어간 순간을 만든다
-const graze = character => {
+// 찌르기를 막 흘려 위빙에 성공한 순간을 만든다
+const graze = (character = HERO, attack = ATTACKS.thrust) => {
   const events = [], listen = n => events.push(n); Events.on(listen);
-  const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 }), p = make(1230, 432, character);
-  e.startAttack(ATTACKS.thrust);
-  for (let t = 0; t < 1 && !p.state.is('weaving'); t += DT) {
-    if (Math.abs(t - ATTACKS.thrust.windup) < DT / 2) { Input.down.KeyA = true; press('KeyL'); }
+  const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 }), p = make(1290, 432, character), from = p.x;
+  e.startAttack(attack);
+  for (let t = 0; t < 1.2 && !p.state.is('weaving') && !p.dead; t += DT) {
+    if (!p.evading && LearningSystem.prototype.timeToHit(e, p, 0.08) !== null) press('KeyE');
     p.update(DT, arena); e.update(DT, arena, p); resolveBattle(p, [e]); Input.endStep();
   }
   Events.handlers.splice(Events.handlers.indexOf(listen), 1);
-  return { p, e, events };
+  Input.clear();
+  return { p, e, events, moved: Math.abs(p.x - from) };
+};
+const swinging = (attack, mark, character = HERO) => { // 원하는 단계(mark)에 있는 공격 중인 플레이어
+  const p = make(200, 432, character); p.state.change(p, 'attack'); p.action = new AttackAction(attack, attack.ready);
+  p.action.time = mark < 1 ? attack.windup * mark : mark < 2 ? attack.windup + attack.active * (mark - 1) : attack.windup + attack.active + attack.recovery * (mark - 2);
+  return p;
 };
 
 const tests = {
@@ -200,10 +206,7 @@ const tests = {
         if (a.attack.id === 'slam') { if (d < 240) Input.down[away] = true; }
         else if (left < 0.16 && left > 0.1 && p.grounded) press('Space');
       },
-      '위빙': (p, e, a, d, to, away, left) => { // 찌르기는 흘리고, 나머지는 물러나거나 뛴다
-        if (a.attack.id === 'thrust') { if (left < 0.02) { Input.down[to] = true; press('KeyL'); } }
-        else styles['회피'](p, e, a, d, to, away, left);
-      },
+      '위빙': (p, e, a) => { if (LearningSystem.prototype.timeToHit(e, p, 0.1) !== null && !p.evading && !p.invincible) press('KeyE'); },
       '패링': (p, e, a, d, to) => { if (LearningSystem.prototype.timeToHit(e, p, 0.08) !== null && p.grounded && !p.parrying) { Input.down[to] = true; press('KeyF'); } },
       '넘기': (p, e, a, d, to, away, left) => {
         if (a.attack.id === 'slam') { if (d < 240) Input.down[away] = true; }
@@ -211,7 +214,7 @@ const tests = {
       }
     };
     // [방법, 캐릭터]: 새 캐릭터도 같은 적을 이길 수 있어야 한다
-    for (const [name, character] of [['회피', HERO], ['패링', HERO], ['넘기', HERO], ['위빙', HERO], ['회피', HEAVY], ['패링', HEAVY]]) {
+    for (const [name, character] of [['회피', HERO], ['패링', HERO], ['넘기', HERO], ['위빙', HERO], ['회피', HEAVY], ['패링', HEAVY], ['위빙', HEAVY]]) {
       let wins = 0;
       const first = character.weapons[0].moveset.combo[0], swing = Math.max(0.28, (first.windup + first.active) * 1.05 + 0.03); // 한 번 휘두를 틈
       for (const seed of [4217, 11, 222, 3333, 44444]) {
@@ -301,11 +304,11 @@ const tests = {
     const moved = p.x - from; assert(moved > 110 && moved < 200, `${moved}px`);
     const wall = new TileMap([...Array(9).fill('.....#....'), '##########'], 48), q = make(150);
     press('KeyL'); run(q, wall, 0.3); assert.equal(q.x + q.w, 240);
-    const m = make(); press('KeyL'); run(m, flat, 0.2); press('KeyL'); run(m, flat, 0.1); assert(!m.dodging);
+    const m = make(); press('KeyL'); run(m, flat, 0.2); press('KeyL'); run(m, flat, 0.1); assert(!m.dashing);
   },
   '공중에서는 대쉬할 수 없고, 착지하면 다시 된다'() {
-    const p = make(); press('Space'); run(p, flat, 0.2); press('KeyL'); run(p, flat, 0.1); assert(!p.grounded && !p.dodging);
-    run(p, flat, 1); press('KeyL'); run(p, flat, 0.05); assert(p.dodging);
+    const p = make(); press('Space'); run(p, flat, 0.2); press('KeyL'); run(p, flat, 0.1); assert(!p.grounded && !p.dashing);
+    run(p, flat, 1); press('KeyL'); run(p, flat, 0.05); assert(p.dashing);
   },
   '대쉬 중에도 맞으면 죽는다 (무적 없음)'() {
     const a = ATTACKS.sweep;
@@ -376,12 +379,12 @@ const tests = {
     const s = make(), w = []; press('Space'); run(s, flat, 0.4, (q, i) => { if (i === 5) Input.down.Space = false; if (!q.grounded) w.push(q.vy); });
     for (let i = 2; i < w.length; i++) assert(w[i] - w[i - 1] < 60, '키를 떼도 끊기지 않음');
   },
-  '상태가 idle → run → jump → fall → idle, dodge, attack, dead로 바뀐다'() {
+  '상태가 idle → run → jump → fall → idle, dash, attack, dead로 바뀐다'() {
     const p = make(), seen = []; const log = q => { if (seen[seen.length - 1] !== q.state.name) seen.push(q.state.name); };
     run(p, flat, 0.1, log); Input.down.KeyD = true; run(p, flat, 0.2, log); press('Space'); run(p, flat, 0.3, log);
     Input.down.KeyD = false; run(p, flat, 0.8, log); press('KeyL'); run(p, flat, 0.6, log); press('KeyJ'); run(p, flat, 0.5, log); p.die(1); log(p);
-    assert.equal(seen.join(), 'idle,run,jump,fall,land,run,idle,dodge,run,idle,attack,idle,dead');
-    for (const n of ['idle', 'run', 'jump', 'fall', 'dodge', 'weaving', 'attack', 'parry', 'dead', 'land', 'recoil', 'vault']) assert(PLAYER_STATES[n], n);
+    assert.equal(seen.join(), 'idle,run,jump,fall,land,run,idle,dash,run,idle,attack,idle,dead');
+    for (const n of ['idle', 'run', 'jump', 'fall', 'dash', 'dodge', 'weaving', 'broken', 'attack', 'parry', 'dead', 'land', 'recoil', 'vault']) assert(PLAYER_STATES[n], n);
   },
   '벽, 바닥, 천장을 각각 따로 알려준다'() {
     const map = new TileMap([...Array(6).fill('......'), '######', '....##', '....##', '######'], 48), p = make(150);
@@ -461,7 +464,7 @@ const tests = {
     assert.equal(p.state.name, 'parry'); assert(p.grounded); run(p, flat, 0.4); assert.equal(p.state.name, 'idle');
   },
   '무거운 무기와 맞부딪치면 약한 쪽이 무기를 놓치고, 다시 주울 수 있다'() {
-    const { p, e } = newWorld(); e.startAttack(ATTACKS.thrust); e.action.time = 0.6; p.x = 1290; press('KeyJ'); p.update(DT, arena); p.action.time = 0.14;
+    const { p, e } = newWorld(); e.startAttack(ATTACKS.thrust); e.action.time = 0.6; p.x = 1290; press('KeyQ'); p.update(DT, arena); Input.endStep(); press('KeyJ'); p.update(DT, arena); p.action.time = 0.14;
     resolveBattle(p, [e]); assert(!p.arms.held && p.arms.loose); assert.equal(p.state.name, 'recoil'); assert(e.action.landed && e.hp === HP, '서로 막혔다');
     Input.clear(); const l = p.arms.loose; for (let i = 0; i < 300; i++) l.update(DT, arena); assert(l.grounded && Math.abs(l.vx) < 40); assert(Math.abs(l.x - p.x) > 60 && Math.abs(l.x - p.x) < 380, `${l.x - p.x}px`); assert(Math.abs(Math.cos(l.angle)) < 0.1, '바닥에 눕는다');
     const q = make(l.x); q.arms = p.arms; press('KeyJ'); run(q, arena, 0.1); assert(q.arms.held && !q.arms.loose);
@@ -489,13 +492,14 @@ const tests = {
   '캐릭터를 데이터만으로 추가할 수 있다 (고유 상태와 스킬 포함)'() {
     const c = Characters.define({ id: 'test', name: '시험용', body: { mass: 40, h: 80 }, move: { speed: 390 }, jump: { speed: 1050 },
       weapons: [{ weapon: WEAPONS.longsword, moveset: { ...MOVESETS.sword, combo: MOVESETS.sword.combo.slice(0, 2) } }],
-      evade: { distance: 220, time: 0.2, weave: null }, traits: { regression: true },
+      dash: { distance: 220, time: 0.2 }, weave: null, traits: { regression: true },
       skills: { rush: { name: '돌진', keys: ['KeyU'], charges: 1, cooldown: 3, where: 'ground' } },
       states: { rush: { allow: [], clip: () => ['sprint', 0.05], update(p) { p.vx = p.facing * 900; }, next: (p, t) => t > 0.2 ? 'run' : null } },
       look: { clips: HUMANOID_CLIPS, draw() {} } });
     try {
       assert.equal(c.move.sprint, HERO.move.sprint, '안 적은 값은 기본값'); assert.equal(c.jump.gravity.fall, 1.9);
       const p = make(200, 432, c); Input.down.KeyD = true; run(p, flat, 0.5); assert.equal(p.vx, 390); assert.equal(p.h, 80);
+      const w = make(200, 432, c); press('KeyE'); run(w, flat, DT); assert.equal(w.state.name, 'idle', '위빙하지 않는 캐릭터');
       const q = make(200, 432, c); press('KeyL'); run(q, flat, 0.2); assert(Math.abs(q.x - 185 - 220) < 12, `${q.x - 185}px`);
       const s = make(200, 432, c); press('KeyU'); run(s, flat, 0.1); assert.equal(s.state.name, 'rush'); assert.equal(s.vx, 900);
       run(s, flat, 0.6); press('KeyU'); run(s, flat, 0.05); assert.notEqual(s.state.name, 'rush', '재사용 대기'); assert(s.has('regression') && !s.has('learning'));
@@ -506,7 +510,7 @@ const tests = {
   '빠뜨린 캐릭터 데이터는 시작할 때 이유를 알려준다'() {
     const ok = { id: 'x', name: 'x', weapons: HERO.weapons, look: HERO.look };
     for (const [bad, why] of [[{ weapons: [] }, /weapons/], [{ look: { clips: { idle: {} }, draw() {} } }, /동작 'run'/], [{ id: 'regressor' }, /같은 id/],
-      [{ evade: { curve: '없음' } }, /회피 방식/], [{ skills: { a: { keys: [] } } }, /스킬 'a'/]])
+      [{ dash: { curve: '없음' } }, /대시 방식/], [{ weapons: [{ weapon: WEAPONS.longsword, moveset: { ...MOVESETS.sword, combo: [{ ...MOVESETS.sword.combo[0], stun: '셈' }] } }] }, /경직/], [{ skills: { a: { keys: [] } } }, /스킬 'a'/]])
       assert.throws(() => Characters.define({ ...ok, ...bad }), e => why.test(e.message), String(why));
     assert.equal(Characters.get('없는이름'), null); assert.equal(Characters.get('constructor'), null);
   },
@@ -522,48 +526,15 @@ const tests = {
     const p = make(200, 432, HERO), q = make(200, 432, HEAVY); Body.push(p, 12000); Body.push(q, 12000); assert(p.vx > q.vx * 2);
   },
   '무기를 바꾸면 길이와 힘이 달라지고, 하나뿐이면 바뀌지 않는다'() {
-    const p = make(); press('KeyQ'); run(p, flat, DT); assert.equal(p.arms.held, WEAPONS.longsword);
-    const slash = (swap, d) => fight(d, (q, e, t) => { e.cooldown = 9; if (swap && t < DT / 2) press('KeyQ'); if (Math.abs(t - 0.1) < DT / 2) press('KeyJ'); }, { seconds: 0.6 }).e.hp;
+    const p = make(); press('KeyQ'); run(p, flat, DT); assert.equal(p.arms.held, WEAPONS.schoolSword);
+    const slash = (swap, d) => fight(d, (q, e, t) => { e.cooldown = 9; if (!swap && t < DT / 2) press('KeyQ'); if (Math.abs(t - 0.1) < DT / 2) press('KeyJ'); }, { seconds: 0.6 }).e.hp;
     const far = [...Array(60).keys()].map(i => 100 + i).find(d => slash(false, d) === HP); assert(slash(true, far) < HP, '롱소드가 더 멀리 닿는다');
     const r = newWorld(); r.p.arms.drop(0, 0, 1, 5000); press('KeyQ'); r.p.update(DT, arena); assert(!r.p.arms.held, '놓친 동안에는 못 바꾼다');
     const q = make(200, 432, HEAVY); press('KeyQ'); run(q, flat, DT); assert.equal(q.arms.held, WEAPONS.greatsword);
-    p.reset(); assert.equal(p.arms.held, WEAPONS.schoolSword);
+    p.reset(); assert.equal(p.arms.held, WEAPONS.longsword);
   },
-  '공격이 스쳐 지나가야 위빙이 되고, 헛회피는 되지 않는다'() {
-    const p = make(); press('KeyL'); let wove = false; run(p, flat, 0.6, q => { wove = wove || q.state.is('weaving'); }); assert(!wove);
-    const s = graze(); assert(s.p.state.is('weaving') && !s.p.dead); assert.equal(s.events.filter(n => n === 'evade').length, 1);
-    let time = 0; Input.clear(); while (s.p.state.is('weaving')) { s.p.update(DT, arena); time += DT; } assert(Math.abs(time - 0.15) < 0.02, `${time}초`);
-  },
-  '위빙 중에 누르면 횟수 제한 없이 이어지고, 늦으면 끊긴다'() {
-    const { p } = graze(); let chain = 0;
-    for (let n = 0; n < 40; n++) {
-      Input.clear(); Input.down[n % 2 ? 'KeyA' : 'KeyD'] = true; press('KeyL'); p.update(DT, arena); Input.endStep();
-      assert(p.dodging && p.weaving, `${n}번째`); chain = Math.max(chain, p.dodge.chain);
-      while (p.dodging) p.update(DT, arena); assert(p.state.is('weaving'));
-    }
-    assert.equal(chain, 40);
-    Input.clear(); run(p, arena, 0.17); assert(!p.weaving); const q = graze().p; Input.clear(); run(q, arena, 0.16); press('KeyL'); run(q, arena, DT); assert(!(q.dodging && q.dodge.chain), '늦은 입력');
-  },
-  '연속 회피 중에도 맞으면 죽고, 위빙에서 반격할 수 있다 (무적 없음)'() {
-    const { p, e } = graze(); Input.clear(); e.startAttack(ATTACKS.sweep); e.action.time = e.action.attack.windup;
-    p.x = p.prevX = e.origin.x - 100;
-    for (let i = 0; i < 40 && !p.dead; i++) { press('KeyL'); const near = p.origin.x < e.origin.x; Input.down.KeyD = near; Input.down.KeyA = !near; p.update(DT, arena); e.update(DT, arena, p); resolveBattle(p, [e]); Input.endStep(); }
-    assert(p.dead);
-    const g = graze().p; Input.clear(); press('KeyJ'); g.update(DT, arena); assert.equal(g.state.name, 'attack');
-  },
-  '낭떠러지 밖에서는 연속 회피가 이어지지 않는다'() {
-    const map = new TileMap([...Array(5).fill('.'.repeat(30)), '#####' + '.'.repeat(25), ...Array(3).fill('.'.repeat(30))], 48), p = make(180, 240);
-    p.dodge = { from: p, passed: true, chain: 0 }; p.state.change(p, 'weaving'); Input.down.KeyD = true;
-    run(p, map, 0.8, () => press('KeyL')); assert(p.y > 240, `${p.y}`);
-  },
-  '몸을 낮추는 회피는 찌르기 아래로 지나가고, 선 채로 미는 회피는 못 지나간다'() {
-    const under = c => { let ok = 0; for (let at = 0.2; at < 0.7; at += DT) if (!fight(170, (p, e, t) => { if (Math.abs(t - at) < DT / 2) press('KeyL'); }, { force: ATTACKS.thrust, seconds: 0.75, character: { ...c, survival: { system: 'oneHit' } } }).p.dead) ok++; return ok; };
-    if (process.env.SHOW) console.log('찌르기 아래로', under(HERO), under(HEAVY));
-    assert(under(HERO) * DT > 0.1 && under(HERO) * DT < 0.25, `${under(HERO)}`); assert.equal(under(HEAVY), 0);
-    const p = make(); assert.equal(p.hurtbox.h, 90); press('KeyL'); run(p, flat, DT); assert.equal(p.hurtbox.h, 52); assert.equal(p.hurtbox.y + 52, p.y + p.h);
-  },
-  '회피 방식이 달라도 정한 거리를 간다'() {
-    for (const c of [HERO, HEAVY]) { const p = make(200, 432, c), x = p.x; press('KeyL'); run(p, flat, c.evade.time + DT); assert(Math.abs(p.x - x - c.evade.distance) < 12, `${c.id} ${p.x - x}`); }
+  '대시 방식이 달라도 정한 거리를 간다'() {
+    for (const c of [HERO, HEAVY]) { const p = make(200, 432, c), x = p.x; press('KeyL'); run(p, flat, c.dash.time + DT); assert(Math.abs(p.x - x - c.dash.distance) < 12, `${c.id} ${p.x - x}`); }
   },
   '슈퍼아머는 무기 충돌을 버티고, 맞아도 공격을 끊지 않지만, 부위는 똑같이 망가진다'() {
     const meet = c => {
@@ -585,7 +556,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
   },
   '회귀하면 바꾼 무기와 회피 상태도 세이브 시점으로 돌아간다'() {
     const { p, r } = newWorld(); press('KeyQ'); p.update(DT, arena); r.save(); const saved = JSON.stringify(p);
-    Input.clear(); press('KeyQ'); p.update(DT, arena); Input.endStep(); press('KeyL'); p.update(DT, arena); p.evaded(); r.regress(); assert.equal(JSON.stringify(p), saved); assert.equal(p.arms.held, WEAPONS.longsword);
+    Input.clear(); press('KeyQ'); p.update(DT, arena); Input.endStep(); press('KeyE'); p.update(DT, arena); p.evade(); p.posture.hit(30); r.regress(); assert.equal(JSON.stringify(p), saved); assert.equal(p.arms.held, WEAPONS.schoolSword); assert(!p.invincible);
   },
   '부위가 정해진 순서대로 망가지고, 세 번째에 전투 불능이 된다'() {
     const p = make(200, 432, HEAVY), seen = [p.survival.state], deaths = [];
@@ -605,13 +576,13 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     const define = (id, extra) => { made.push(id); return Characters.define({ ...base, id, ...extra }); };
     try {
       const hp = make(200, 432, define('t1', { survival: { system: 'health', max: 3 } }));
-      assert(!hp.takeHit(1, 0, 2)); assert.equal(hp.survival.left, 1); assert(hp.takeHit(1, 0)); assert(!hp.has('regression'));
+      assert(!hp.takeHit(1, 0, { damage: 2 })); assert.equal(hp.survival.left, 1); assert(hp.takeHit(1, 0)); assert(!hp.has('regression'));
       assert(make(200, 432, define('t2', { survival: { system: 'regression' } })).has('regression')); assert(make(200, 432, define('t3', {})).takeHit(1, 0));
       const two = { ...MOVESETS.sword, combo: MOVESETS.sword.combo.slice(0, 1) };
       const c = define('t4', { survival: { system: 'bodyParts', order: ['RightLegDisabled', 'LeftArmDisabled', 'Defeated'],
-        effects: { RightLegDisabled: { moveScale: 0.5, blocks: ['dodge'], clips: { run: 'skid' } }, LeftArmDisabled: { blocks: ['parry'], moveset: two } } } });
+        effects: { RightLegDisabled: { moveScale: 0.5, blocks: ['dash'], clips: { run: 'skid' } }, LeftArmDisabled: { blocks: ['parry'], moveset: two } } } });
       const p = make(200, 432, c); p.takeHit(1, 0); run(p, flat, 0.6); Input.down.KeyD = true; run(p, flat, 0.4);
-      assert.equal(p.vx, c.move.speed / 2); assert.equal(p.anim.name, 'skid'); press('KeyL'); run(p, flat, DT); assert(!p.dodging);
+      assert.equal(p.vx, c.move.speed / 2); assert.equal(p.anim.name, 'skid'); press('KeyL'); run(p, flat, DT); assert(!p.dashing);
       press('KeyF'); run(p, flat, DT); assert(p.parrying, '아직 막히지 않은 행동'); p.takeHit(1, 0); Input.clear(); run(p, flat, 0.6);
       press('KeyF'); run(p, flat, DT); assert(!p.parrying); assert.equal(p.combos.length, 1);
       const ids = made.slice(); for (const [survival, why] of [[{ system: '없음' }, /생존 방식/], [{ system: 'health' }, /max/], [{ system: 'bodyParts', order: ['LeftArmDisabled'] }, /Defeated/], [{ system: 'bodyParts', order: ['Tail', 'Defeated'] }, /Tail/]])
@@ -638,6 +609,88 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     try { Scenery.layer(10, 10, () => painted++); restored(); assert.equal(painted, 2); } finally { delete world.document; }
     Object.assign(Scenery, { w: 1280, h: 720, sky: {}, far: { width: 1600 }, near: { width: 1600 } });
     Scenery.drawBackground(ctx, 0, 0, { height: 720 }); assert.equal(calls[0], '0,0,1280,720'); assert(calls.includes('image'));
+  },
+  '위빙은 제자리에서 모든 공격을 흘리고, 성공하면 0.15초 무적이 된다'() {
+    for (const c of [HERO, HEAVY]) for (const a of Object.values(ATTACKS)) {
+      const { p, e, events, moved } = graze(c, a);
+      assert(p.state.is('weaving') && !p.dead && p.survival.hit !== undefined, `${c.id} ${a.id}`); assert(moved < 20, `${moved}px`); assert(e.action.landed);
+      assert.equal(events.filter(n => n === 'evade').length, 1); assert(p.invincible); assert.equal(p.facing, 1);
+    }
+    const { p, e } = graze(); e.startAttack(ATTACKS.slam); while (!e.action.hits(e.origin, e.facing, p) && !e.action.done) e.action.time += DT; assert(e.action.hits(e.origin, e.facing, p), '실제로 닿는 순간'); let safe = 0;
+    while (p.invincible) { resolveBattle(p, [e]); assert(!p.dead); p.update(DT, arena); safe += DT; } assert(Math.abs(safe - 0.15) < 0.02, `${safe}초`);
+    e.action.landed = false; resolveBattle(p, [e]); assert(p.dead, '무적이 끝나면 맞는다');
+  },
+  '위빙을 너무 일찍 하거나 헛하면 무적이 없고 이어지지 않는다'() {
+    const p = make(); press('KeyE'); let wove = false, safe = false; run(p, flat, 0.6, q => { wove = wove || q.state.is('weaving'); safe = safe || q.invincible; }); assert(!wove && !safe);
+    const early = when => fight(120, (q, e, t) => { if (Math.abs(t - when) < DT / 2) press('KeyE'); }, { force: ATTACKS.thrust, seconds: 0.75 }).p;
+    assert(early(0.2).dead); assert(!early(0.5).dead);
+    assert(fight(120, (q, e, t) => { if (Math.abs(t - 0.5) < DT / 2) press('KeyE'); }, { force: { ...ATTACKS.thrust, canWeave: false }, seconds: 0.75 }).p.dead, 'canWeave: false');
+    let ok = 0; for (let k = 0; k < 60; k++) if (!fight(120, (q, e, t) => { if (t >= k * DT) press('KeyE'); }, { force: ATTACKS.thrust, seconds: 0.75 }).p.dead) ok++; assert(ok < 40, `연타 ${ok}/60`);
+    const air = make(); press('Space'); run(air, flat, 0.1); press('KeyE'); run(air, flat, DT); assert(!air.state.is('dodge'));
+  },
+  '위빙은 성공한 뒤 횟수 제한 없이 이어지고, 늦으면 끊기고, 맞으면 끝난다'() {
+    const { p, e } = graze(), x = p.x;
+    for (let n = 1; n <= 40; n++) {
+      press('KeyE'); p.update(DT, arena); Input.endStep(); assert(p.state.is('dodge') && p.weaving, `${n}번째`); assert.equal(p.dodge.chain, n);
+      while (p.state.is('dodge')) p.update(DT, arena); assert(p.state.is('weaving')); Input.clear();
+    }
+    assert(Math.abs(p.x - x) < 30, '제자리'); assert(!p.invincible, '흘리지 않은 위빙에는 무적이 없다');
+    const q = graze().p; run(q, arena, 0.17); press('KeyE'); run(q, arena, DT); assert(!q.weaving, '늦은 입력');
+    e.startAttack(ATTACKS.sweep); e.action.time = ATTACKS.sweep.windup + 0.2; p.state.change(p, 'weaving'); resolveBattle(p, [e]); assert(p.dead);
+    const g = graze().p; press('KeyJ'); g.update(DT, arena); assert.equal(g.state.name, 'attack', '반격');
+  },
+  '대시는 이어서 쓰면 쉬어야 하고, 위빙과 따로 움직인다'() {
+    const p = make(300), starts = []; let was = false;
+    run(p, arena, 4, (q, i) => { press('KeyL'); if (q.dashing && !was) starts.push(i * DT); was = q.dashing; });
+    const gaps = starts.slice(1).map((t, i) => t - starts[i]); assert(Math.max(...gaps) > 0.8 && Math.min(...gaps) >= 0.34, gaps.map(g => g.toFixed(2)).join()); assert(starts.length <= 8);
+    const q = make(); press('KeyL'); run(q, flat, 0.05); assert(q.dashing && !q.evading && !q.invincible); const w = make(); press('KeyE'); run(w, flat, 0.05); assert(w.evading && !w.dashing); assert(Math.abs(w.vx) < 150);
+  },
+  '공격은 데이터로 정한 구간에서만 패링, 위빙, 점프, 대시로 캔슬된다'() {
+    const [light] = MOVESETS.sword.combo, base = { ...light, windup: 0.3, active: 0.2, recovery: 0.4, cancel: { parry: [[0, 0.5]], weave: [[2.5, 3]], jump: [[1, 2]] } };
+    for (const [key, state, inside, outside] of [['KeyF', 'parry', 0.2, 0.8], ['KeyE', 'dodge', 2.7, 2.1], ['Space', 'jump', 1.4, 0.5], ['KeyL', 'dash', null, 1.5]]) {
+      const go = mark => { const p = swinging(base, mark); press(key); p.update(DT, flat); return p; };
+      if (inside !== null) { const p = go(inside); assert.equal(p.state.name, state); assert(!p.action, '공격이 끊긴다'); }
+      assert.equal(go(outside).state.name, 'attack', `${key} ${outside}`);
+    }
+    for (const m of Object.values(MOVESETS)) for (const a of m.combo) for (const k of ['damage', 'stun', 'posture', 'hitStop', 'superArmor', 'hardness', 'cancel']) assert(a[k] !== undefined, `${a.id}.${k}`);
+    for (const a of Object.values(ATTACKS)) for (const k of ['damage', 'stun', 'posture', 'hitStop', 'superArmor', 'hardness']) assert(a[k] !== undefined, `${a.id}.${k}`);
+  },
+  '강한 공격일수록 경직과 히트스톱이 길다'() {
+    assert(HIT_STUN.light < HIT_STUN.medium && HIT_STUN.medium < HIT_STUN.heavy);
+    const enemyStun = stun => { const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 0, y: 0 }); e.takeHit(1, 0, { ...ATTACKS.slam, posture: 0, stun }); return e.timer; };
+    assert(enemyStun('light') < enemyStun('heavy'));
+    const mine = stun => { const p = make(200, 432, HEAVY); p.takeHit(1, 0, { stun, posture: 0 }); let t = 0; while (p.state.is('hurt')) { p.update(DT, flat); t += DT; } return t; };
+    assert(mine('light') < mine('medium') && mine('medium') < mine('heavy'));
+    for (const a of [...MOVESETS.sword.combo, ...MOVESETS.greatsword.combo, ...Object.values(ATTACKS)]) assert(a.hitStop >= 0.03 && a.hitStop <= 0.08, a.id);
+    assert(MOVESETS.sword.combo[0].hitStop < MOVESETS.greatsword.combo[2].hitStop);
+    const h = new HitStop(); h.start(0.05); h.start(0.03); h.start(undefined); assert.equal(h.left, 0.05); h.tick(0.06); assert(!h.active);
+  },
+  '슈퍼아머는 공격마다 데이터로 정한다'() {
+    const [slash] = MOVESETS.greatsword.combo, hit = (a, mark) => { const p = swinging(a, mark, HEAVY); p.takeHit(1, 0, { posture: 0 }); return p; };
+    const a = hit(slash, 0.5); assert(a.state.is('attack') && a.survival.damaged === 1); assert(hit({ ...slash, superArmor: false }, 0.5).state.is('hurt')); assert(hit(slash, 2.5).state.is('hurt'), '빈틈에는 없다');
+    const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 0, y: 0 }); e.startAttack({ ...ATTACKS.slam, superArmor: false }); e.takeHit(); assert.equal(e.state, 'stagger');
+  },
+  '자세는 강공격, 패링, 연속 공격으로 깎이고, 0이 되면 크게 무너진 뒤 돌아온다'() {
+    const g = new Posture({ max: 100, delay: 1, recover: 50, breakTime: 2 });
+    g.hit(10); assert.equal(g.left, 90); g.hit(10); assert(g.left < 80, '연속 공격은 더 아프다'); for (let i = 0; i < 90; i++) g.update(DT); assert(g.left < 80); for (let i = 0; i < 200; i++) g.update(DT); assert.equal(g.left, 100);
+    const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 }), p = make(1000); e.startAttack(ATTACKS.slam); e.loosen(60); assert.equal(e.state, 'attack'); e.loosen(60);
+    assert(e.broken && e.timer > 2 && !e.action, '슈퍼아머도 무너진다'); const copy = e.posture.clone(); let t = 0; while (e.state === 'stagger') { e.update(DT, arena, p); t += DT; } assert(t > 2.4 && !e.broken); assert.equal(e.posture.left, 100); assert.equal(copy.left, 0);
+    const parry = fight(120, (q, n, time) => { if (Math.abs(time - 0.5) < DT / 2) press('KeyF'); }, { force: ATTACKS.thrust, seconds: 0.7 }); assert(parry.e.posture.left < 100 && parry.p.posture.left < 100 && !parry.p.dead);
+    const q = make(200, 432, HEAVY); q.loosen(9999); assert(q.broken); press('KeyJ'); run(q, flat, 0.3); assert(q.broken); Input.clear(); run(q, flat, 1); assert(!q.broken); assert.equal(q.posture.ratio, 1);
+  },
+  '메뉴는 데이터만으로 항목을 늘리고 숨기고 잠글 수 있다'() {
+    const log = [], m = new Menu({ a: { items: [{ id: '1', run: () => log.push('1') }, { id: 'hidden', show: c => c.saved }, { id: 'dlc', locked: () => '준비 중', run: () => log.push('dlc') }, { id: 'b', go: 'b' }] }, b: { items: () => [{ id: 'x', go: 'back' }] } }, { saved: false }, w => log.push(w));
+    assert(!m.isOpen); m.open('a'); assert.equal(m.items.length, 3); m.choose(); m.move(1); m.choose(); assert(!log.includes('dlc') && log.includes('locked'));
+    m.move(1); m.choose(); assert.equal(m.place.name, 'b'); m.choose(); assert.equal(m.place.name, 'a'); assert.equal(m.current.id, 'b', '있던 자리로'); m.back(); assert(m.isOpen, '첫 화면에 남는다');
+    m.move(1); assert.equal(m.current.id, '1', '끝에서 처음으로'); m.ctx.saved = true; assert.equal(m.items.length, 4); m.close(); assert(!m.isOpen);
+  },
+  '타이틀에서 캐릭터를 고르면 그 데이터로 시작하고, 새 캐릭터는 저절로 나온다'() {
+    const started = [], m = new Menu(TITLE_SCREENS, { character: HERO, start: c => started.push(c), exit() {} }); m.open('title');
+    assert.equal(m.items.map(i => i.label).join(), 'Game Start,Character Select,Settings,Exit'); m.choose(); assert.equal(started[0], HERO);
+    m.move(1); m.choose(); assert.equal(m.items.map(i => i.id).join(), 'regressor,juggernaut,back'); assert(m.items[0].hint && m.items[1].hint); m.move(1); m.choose(); assert.equal(started[1], HEAVY);
+    Characters.define({ id: 'extra', name: '새 캐릭터', weapons: HERO.weapons, look: HERO.look, locked: () => '보스를 쓰러뜨리면 열립니다' });
+    try { assert.equal(m.items.length, 4); m.move(1); m.choose(); assert.equal(started.length, 2, '잠긴 캐릭터'); } finally { delete Characters.all.extra; }
+    const p = make(); p.become(HEAVY); assert.equal(p.arms.held, WEAPONS.greatsword); assert.equal(p.w, HEAVY.body.w); assert.equal(p.survival.state, 'Normal');
   },
   '맵을 처음부터 끝까지 갈 수 있다'() {
     for (const c of [HERO, HEAVY]) {

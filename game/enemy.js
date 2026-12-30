@@ -8,9 +8,11 @@ const ENEMY_TYPES = {
     weapon: WEAPONS.clockHand, mass: 130,
     strength: 12, grip: 16000, // 플레이어와 같은 뜻 (engine/character.js 참고)
     motion: { drive: 60000, brake: 110000, turn: 110000, air: 20000, glide: 5000 },
-    parryStun: 1.6, vaultStun: 0.9, // 패링당했을 때, 넘어갈 때 짚였을 때 휘청이는 시간
+    parryStun: 1.6, vaultStun: 0.9, clashStun: 0.8, // 패링당했을 때, 넘어갈 때 짚였을 때 휘청이는 시간
     speed: 130, sight: 420, territory: 480, // territory: 처음 자리에서 벗어날 수 있는 거리
-    closeRange: 110, turnTime: 0.25, staggerTime: 0.4,
+    closeRange: 110, turnTime: 0.25,
+    stunScale: 1, // 맞았을 때 경직 시간의 배율 (경직 강도는 공격 데이터의 stun)
+    posture: { max: 100, delay: 2, recover: 14, breakTime: 2.6 }, // 자세 게이지 (engine/impact.js)
     rest: { x: 24, y: -80, angle: 2.95, length: 120 },
     dropped: { x: 40, y: -8, angle: 1.57, length: 120 }, // 쓰러졌을 때
     attacks: [ATTACKS.thrust, ATTACKS.slam, ATTACKS.sweep],
@@ -42,6 +44,7 @@ class Enemy {
     this.turning = 0;
     this.action = null;      // 진행 중인 공격
     this.lastAttack = null;
+    this.posture = new Posture(this.type.posture);
     this.canStagger = true;  // 연속으로 휘청이지 않게 공격 한 번마다 회복
     this.seed = 4217;        // 회귀하면 같은 흐름이 되도록 무작위 값도 상태로 둔다
     this.flash = 0;
@@ -63,8 +66,11 @@ class Enemy {
     this.want = 0;
     this.knocked = Math.max(0, this.knocked - dt);
     this.flash = Math.max(0, this.flash - dt);
+    this.posture.update(dt);
     if (this.state === 'dead') this.timer += dt;
-    else if (this.state === 'stagger') { if ((this.timer -= dt) <= 0) this.state = 'chase'; }
+    else if (this.state === 'stagger') {
+      if ((this.timer -= dt) <= 0) { this.state = 'chase'; if (this.posture.broken) this.posture.refill(); }
+    }
     else if (this.pressed) { /* 눌린 무기를 빼내지 못한다 */ }
     else if (this.state === 'attack') {
       const before = this.action.phase;
@@ -113,16 +119,27 @@ class Enemy {
     this.canStagger = true;
   }
 
-  takeHit(damage = 1, impulse = 0) { // impulse: 맞은 충격량
+  get armored() { return !!this.action?.armored; }
+  get broken() { return this.state === 'stagger' && this.posture.broken; } // 자세가 무너져 무방비인지. 처형 시스템은 이 값을 확인하면 된다
+  // 자세를 깎는다. 0이 되면 하던 공격이 무엇이든 무너진다
+  loosen(amount) {
+    if (this.state === 'dead' || !this.posture.hit(amount)) return;
+    this.pressed = false;
+    this.stagger(this.type.posture.breakTime);
+    Events.emit('postureBreak', { ...this.origin, height: this.h });
+  }
+
+  takeHit(damage = 1, impulse = 0, attack = {}) { // impulse: 맞은 충격량
     this.hp = Math.max(0, this.hp - damage);
     this.flash = 0.09;
     if (this.hp <= 0) { this.state = 'dead'; this.timer = 0; this.action = null; Events.emit('enemyDown', { x: this.origin.x, y: this.origin.y - this.h / 2 }); return; }
-    // 준비·공격 중에는 맞아도 멈추지 않는다. 그래서 공격 버튼만 반복하면 진다.
-    const open = this.state !== 'attack' || this.action.phase === 'recovery';
+    // 슈퍼아머 공격은 준비·공격 중에 맞아도 멈추지 않는다. 그래서 공격 버튼만 반복하면 진다.
+    const open = !this.armored;
     if (open) Body.push(this, impulse);
     if (open && this.canStagger) {
-      this.stagger(Math.max(this.type.staggerTime, this.action ? this.action.remaining : 0));
+      this.stagger(Math.max(HIT_STUN[attackValue(attack, 'stun')] * this.type.stunScale, this.action ? this.action.remaining : 0));
     }
+    this.loosen(attack.id ? attackValue(attack, 'posture') : 0);
   }
   stagger(time) {
     this.timer = time;
@@ -132,16 +149,17 @@ class Enemy {
     this.canStagger = false;
   }
   // 공격이 패링당했다: 자기 무기의 운동량을 그대로 돌려받아 크게 휘청인다
-  parried(dir, momentum, hardness, stun = 1) { // stun: 휘청이는 시간의 배율
+  parried(dir, momentum, hardness, { stun = 1, posture = 0 } = {}) { // stun: 휘청이는 시간의 배율
     const own = this.arms.held, load = WeaponPhysics.load({ momentum: 0, hardness: own.hardness, grip: this.type.grip },
       { momentum: momentum * 0.5 + PARRY_FORCE, hardness });
     this.stagger(this.type.parryStun * stun);
     this.knocked = 0.5;
     Body.push(this, dir * momentum * 1.5);
     if (WeaponPhysics.outcome(load) === 'drop') this.dropWeapon(dir, momentum + PARRY_FORCE);
+    this.loosen(posture);
   }
   loseClash(outcome, dir, momentum) {
-    this.stagger(this.type.staggerTime * 2);
+    this.stagger(this.type.clashStun);
     this.knocked = 0.4;
     Body.push(this, dir * momentum);
     if (outcome === 'drop') this.dropWeapon(dir, momentum);

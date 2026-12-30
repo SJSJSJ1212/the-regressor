@@ -15,19 +15,21 @@ const JUGGERNAUT_CLIPS = {
 
 Characters.define({
   id: 'juggernaut', name: '신체 강화형',
+  summary: '맞아도 멈추지 않고 대검을 밀어붙이는 거구',
+  features: ['대검', '강한 슈퍼아머', '부위 파괴', '회귀 불가'],
   body: { w: 36, h: 94, mass: 125, strength: 10, grip: 14000 },
   move: { speed: 230, sprint: 350, attack: 0.2, force: { drive: 100000, brake: 95000, turn: 120000, air: 52000, glide: 14000 } },
   jump: { speed: 965, gravity: { fall: 2.2 } },
   landing: { soft: 600, hard: 1500, lag: 0.05, heavyLag: 0.38 },
   weapons: [{ weapon: WEAPONS.greatsword, moveset: MOVESETS.greatsword }],
-  combat: { buffer: 0.3, chainAt: 0.6, comboTime: 0.45 },
-  armor: { phases: ['windup', 'active'], grip: 4, keepOnHit: true },
+  combat: { buffer: 0.3, chainAt: 0.6, comboTime: 0.45, stunScale: 0.85, armorGrip: 4 },
   // 맞을 때마다 순서대로 몸이 망가진다. effects에 부위별 이동 속도, 막히는 행동, 동작, 콤보를 적을 수 있다
   // 예: effects: { LeftLegDisabled: { moveScale: 0.7, clips: { run: 'limp' } } }
   survival: { system: 'bodyParts', order: ['LeftArmDisabled', 'LeftLegDisabled', 'Defeated'], effects: {} },
-  // 밀고 나가기: 몸을 낮추지 않으므로 공격 범위 밖으로 나가야 피한다
-  evade: { distance: 150, time: 0.3, curve: 'shove', cooldown: 0.7, weave: { clips: ['dash'], spin: false, slow: null } },
-  parry: { window: 0.11, recovery: 0.55, brace: 40000, stun: 1.4 }, // 받아내기 어렵지만 상대가 더 오래 휘청인다
+  dash: { distance: 150, time: 0.3, curve: 'shove', charges: 1, cooldown: 0.7, recharge: 1 }, // 어깨로 밀고 나간다
+  weave: { window: 0.12, time: 0.38, distance: 8, cooldown: 0.7 }, // 몸이 커서 흘리기 어렵다
+  posture: { max: 170, recover: 30, breakTime: 1 },
+  parry: { window: 0.11, recovery: 0.55, brace: 40000, stun: 1.4, posture: 55, strain: 0.2 }, // 받아내기 어렵지만 상대가 더 오래 휘청인다
   look: { clips: JUGGERNAUT_CLIPS, draw: drawHumanoid, scale: 1.05, bulk: 1.3,
     colors: { jacket: '#4a2c2c', sleeveF: '#5f3936', sleeveB: '#331f21', collar: '#8a5a48', tie: '#c9a14f', legF: '#3b3a42', legB: '#2c2b33', hair: '#6b6460' } }
 });

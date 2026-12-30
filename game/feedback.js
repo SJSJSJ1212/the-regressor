@@ -4,10 +4,11 @@ const STEP_SLOW = { scale: 0.3, seconds: 0.12 };   // 공격을 밟은 순간
 
 const Feedback = {
   ghostWait: 0,
-  init(sound, slow) {
+  init(sound, slow, hitStop) {
     this.slow = slow;
     Events.on((name, data) => {
       sound.play(name);
+      hitStop.start(data?.hitStop); // 히트스톱은 공격 데이터가 정한다
       if (this[name]) this[name](data);
     });
   },
@@ -22,8 +23,12 @@ const Feedback = {
   clash(h) { Effects.hit(h.x, h.y, h.dir, '#ffd27a', 1.8); },
   disarm() { Hud.say('검을 놓쳤습니다! 다가가면 줍습니다'); },
   weaponStick(p) { Effects.hit(p.x, p.y, 0, '#c3d3c4', 0.5); },
-  dodge(p) { Effects.dust(p.x, p.y, -p.facing, 9); this.ghostWait = 0; },
-  weave(p) { Effects.dust(p.x, p.y, -p.facing, 5); this.ghostWait = 0; },
+  dash(p) { Effects.dust(p.x, p.y, -p.facing, 9); this.ghostWait = 0; },
+  weave(p) { Effects.dust(p.x, p.y, 0, 2); this.ghostWait = 0; },
+  postureBreak(p) {
+    Effects.hit(p.x, p.y - p.height * 0.6, 0, '#ffd27a', 2.4);
+    Effects.ring(p.x, p.y - p.height * 0.6, 170, '#ffd27a');
+  },
   evade(p) { // 공격이 스쳐 간 순간
     Effects.ring(p.x, p.y - 45, 60, p.color);
     if (p.slow) this.slow.start(p.slow);
@@ -66,9 +71,9 @@ const Feedback = {
     draw(ctx);
     return target => target.drawImage(image, x - 220, y - 240);
   },
-  update(player, dt) { // 회피와 위빙의 잔상
-    if ((!player.dodging && !player.weaving) || (this.ghostWait -= dt) > 0) return;
-    const ghost = player.weaving ? player.character.evade.weave.ghost : { color: null, life: 0.22, every: 0.03 };
+  update(player, dt) { // 대시와 위빙의 잔상
+    if ((!player.dashing && !player.weaving) || (this.ghostWait -= dt) > 0) return;
+    const ghost = player.weaving ? player.character.weave.ghost : { color: null, life: 0.22, every: 0.03 };
     const draw = ghost.color ? this.silhouette(player, ghost.color) : player.afterimage(), alpha = ghost.color ? 0.5 : 0.3;
     this.ghostWait = ghost.every;
     Effects.add(ghost.life, (ctx, t) => { ctx.globalAlpha = alpha * t; draw(ctx); });

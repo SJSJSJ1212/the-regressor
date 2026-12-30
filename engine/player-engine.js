@@ -1,8 +1,10 @@
 // Player Engine: 모든 플레이어 캐릭터가 함께 쓰는 조작·이동·전투의 몸통.
 // 입력을 받아 상태(player-states.js)가 허락한 행동을 하고, 수치는 전부 character(character.js)에서 읽는다.
 // 특정 캐릭터를 위한 if문을 여기에 넣지 않는다. 다른 점은 Character Data에 적는다.
+const CANCELS = ['parry', 'weave', 'jump', 'dash']; // 공격을 끊고 이어 갈 수 있는 행동
+
 class PlayerEngine {
-  // keys: { left, right, jump, sprint, dodge, attack, parry, swap } 행동마다 키 목록
+  // keys: { left, right, jump, sprint, dash, weave, attack, parry, swap } 행동마다 키 목록
   constructor(spawn, character, keys) {
     this.spawn = spawn;       // 시작할 때 발이 놓이는 위치
     this.keys = keys;
@@ -17,7 +19,10 @@ class PlayerEngine {
     this.reset();
   }
   // 상태가 허락하고, 다친 부위 때문에 막히지 않은 행동인지
-  can(action) { return this.state.allows(action) && !this.survival.blocks(action); }
+  can(action) {
+    return this.state.allows(action) && !this.survival.blocks(action)
+      && (!CANCELS.includes(action) || !this.action || this.action.cancelable(action)); // 공격 중이면 캔슬 가능 구간에서만
+  }
   has(trait) { return !!this.character.traits[trait]; }
   reset() {
     this.x = this.prevX = this.spawn.x - this.w / 2;
@@ -30,6 +35,8 @@ class PlayerEngine {
     this.lagVx = this.sway = 0;         // 관성으로 상체가 쏠리는 정도
     const { survival } = this.character;
     this.survival = new SURVIVAL_SYSTEMS[survival.system].type(survival); // 체력, 다친 부위 등
+    this.posture = new Posture(this.character.posture);
+    this.stunTime = 0;      // 이번에 맞은 경직의 길이
     this.weaponIndex = 0;
     this.arms = new Armament(this.loadout.weapon);
     this.vault = null;      // 넘어가는 중인 상대 { enemy, dir, flying, from, spin }
@@ -37,8 +44,9 @@ class PlayerEngine {
     this.turn = 1;          // 그림의 방향. facing을 부드럽게 따라간다
     this.state = new StateMachine(this.states, 'idle');
     this.abilities = new AbilitySet(this.character.abilities);
-    this.dodge = null;      // 마지막 회피 { from 출발할 때의 몸, passed 성공했는지, chain 몇 번째 연속 회피인지 }
-    this.jumpWait = this.dodgeWait = this.attackWait = this.parryWait = 0; // 미리 누른 키를 기억하는 시간
+    this.dodge = null;      // 마지막 위빙 { dir 움직이는 방향, clip 동작, chain 몇 번째 연속 위빙인지 }
+    this.safe = 0;          // 위빙 성공으로 얻은 남은 무적 시간
+    this.jumpWait = this.dashWait = this.weaveWait = this.attackWait = this.parryWait = 0; // 미리 누른 키를 기억하는 시간
     this.coyote = 0;
     this.jumping = false;   // 점프 키로 올라가는 중인지 (짧은 점프 판정용)
     this.action = null;     // 진행 중인 검 공격
@@ -53,10 +61,16 @@ class PlayerEngine {
   get deadTime() { return this.dead ? this.state.time : 0; }
   get parrying() { return this.state.is('parry') && this.state.time <= this.character.parry.window; }
   get swingMomentum() { return this.action ? WeaponPhysics.momentum(this.action.attack, this.arms.held) : 0; }
-  get dodging() { return this.state.is('dodge'); }
-  get weaving() { return this.state.is('weaving') || (this.dodging && this.dodge.chain > 0); } // 잔상이 남는 동안
-  get dodgeProgress() { return Math.min(1, this.state.time / this.character.evade.time); }
-  get weaveClip() { const { clips } = this.character.evade.weave; return clips[this.dodge.chain % clips.length]; }
+  get dashing() { return this.state.is('dash'); }
+  get evading() { return this.state.is('dodge') && this.state.time <= this.character.weave.window; } // 지금 닿는 공격은 흘린다
+  get weaving() { return this.state.is('weaving') || (this.state.is('dodge') && this.dodge.chain > 0); } // 잔상이 남는 동안
+  get invincible() { return this.safe > 0; } // 위빙에 성공한 직후만
+  get broken() { return this.state.is('broken'); } // 자세가 무너져 무방비인지
+  get twist() { // 몸을 비틀면 옆모습이 좁아졌다가 돌아온다
+    const { window, hold } = this.character.weave, { time } = this.state;
+    const p = this.state.is('dodge') ? Math.min(1, time / window) * 0.5 : 0.5 + Math.min(1, time / hold) * 0.5;
+    return this.facing * (1 - 0.55 * Math.sin(Math.PI * p));
+  }
   get loadout() { // 다친 부위가 콤보를 바꿀 수 있다
     const { weapon, moveset } = this.character.weapons[this.weaponIndex];
     return { weapon, moveset: this.survival.moveset ?? moveset };
@@ -67,13 +81,8 @@ class PlayerEngine {
     return { ...moveset.rest, length: moveset.rest.length * (weapon.reach ?? 1) };
   }
   // 슈퍼아머로 버티는 중인지. 공격이 끊기지 않을 뿐, 피해는 똑같이 받는다
-  get armored() { return !!this.action && !!this.character.armor?.phases.includes(this.action.phase); }
-  get grip() { return this.character.body.grip * (this.armored ? this.character.armor.grip : 1); }
-  // 실제로 맞는 영역. 회피하며 몸을 낮추면 함께 낮아진다
-  get hurtbox() {
-    const low = this.state.current.low && this.character.evade.bodyHeight || this.h;
-    return { x: this.x, y: this.y + this.h - low, w: this.w, h: low };
-  }
+  get armored() { return !!this.action?.armored; }
+  get grip() { return this.character.body.grip * (this.armored ? this.character.combat.armorGrip : 1); }
   emit(name, extra) { Events.emit(name, { ...this.origin, facing: this.facing, ...extra }); }
 
   update(dt, world) {
@@ -82,8 +91,9 @@ class PlayerEngine {
 
     if (this.can('swap')) this.trySwap();
     if (this.can('skill')) this.trySkills();
-    if (this.can('dodge')) this.tryDodge();
     if (this.can('parry')) this.tryParry();
+    if (this.can('weave')) this.tryWeave();
+    if (this.can('dash')) this.tryDash();
     if (this.can('attack')) this.tryAttack();
     this.state.update(this, dt);
     if (this.can('move')) this.move(dt);
@@ -98,14 +108,17 @@ class PlayerEngine {
     this.animate(dt);
   }
   readTimers(dt) {
-    const { jump, evade, combat, parry } = this.character;
+    const { jump, dash, weave, combat, parry } = this.character;
     const wait = (keys, time, left) => Input.wasPressed(...keys) ? time : left - dt;
     this.jumpWait = wait(this.keys.jump, jump.buffer, this.jumpWait);
-    this.dodgeWait = wait(this.keys.dodge, evade.buffer, this.dodgeWait);
+    this.dashWait = wait(this.keys.dash, dash.buffer, this.dashWait);
+    this.weaveWait = wait(this.keys.weave, weave?.buffer ?? 0, this.weaveWait);
     this.attackWait = wait(this.keys.attack, combat.buffer, this.attackWait);
     this.parryWait = wait(this.keys.parry, parry.buffer, this.parryWait);
     this.coyote = this.grounded ? jump.coyote : this.coyote - dt;
     this.comboLeft -= dt;
+    this.posture.update(dt);
+    this.safe = Math.max(0, this.safe - dt);
     this.abilities.update(dt, this);
   }
   fall(dt, world) {
@@ -122,23 +135,28 @@ class PlayerEngine {
     this.emit(impact > 0.6 ? 'landHeavy' : 'land', { impact });
   }
 
+  tryDash() {
+    if (this.dashWait <= 0 || !this.abilities.ready('dash', this)) return;
+    this.abilities.use('dash');
+    this.dashWait = 0;
+    this.state.change(this, 'dash');
+  }
   // 위빙 상태에서는 재사용 시간과 횟수를 따지지 않고 바로 이어진다
-  tryDodge() {
-    if (this.dodgeWait <= 0) return;
-    const chained = this.state.is('weaving');
-    if (chained ? !this.grounded : !this.abilities.ready('dodge', this)) return;
-    if (!chained) this.abilities.use('dodge');
-    this.dodgeWait = 0;
-    const { x, y, w, h } = this;
-    // 이어진 회피는 이미 성공한 흐름이라 맞기 전까지 계속 이어갈 수 있다
-    this.dodge = { from: { x, y, w, h }, passed: chained, chain: chained ? this.dodge.chain + 1 : 0 };
+  tryWeave() {
+    const { weave } = this.character, chained = this.state.is('weaving');
+    if (!weave || this.weaveWait <= 0 || !this.grounded || !(chained || this.abilities.ready('weave', this))) return;
+    if (!chained) this.abilities.use('weave');
+    this.weaveWait = 0;
+    const dir = this.inputDir, chain = chained ? this.dodge.chain + 1 : 0; // 바라보는 방향은 바뀌지 않는다
+    const clips = weave.clips[!dir ? 'still' : dir === this.facing ? 'front' : 'back'];
+    this.dodge = { dir, clip: clips[chain % clips.length], chain };
     this.state.change(this, 'dodge');
   }
-  // 공격이 스쳐 지나갔다. 회피가 끝나면 위빙 상태가 된다
-  evaded() {
-    const { weave } = this.character.evade;
-    if (!weave || this.dodge.passed) return;
-    this.dodge = { ...this.dodge, passed: true };
+  // 비트는 몸 옆으로 공격이 스쳐 지나갔다
+  evade() {
+    const { weave } = this.character;
+    this.safe = weave.invincible;
+    this.state.change(this, 'weaving');
     this.emit('evade', { slow: weave.slow, color: weave.ghost.color });
   }
   trySkills() {
@@ -167,12 +185,12 @@ class PlayerEngine {
     this.jumping = true;
     this.emit('jump');
   }
-  leap(speed) { // 위로 튀어 오른다. 공중에서 베던 동작은 이어진다
+  leap(speed) { // 위로 튀어 오른다. 베던 중이면 공격을 캔슬한다
     this.vy = -speed;
     this.grounded = false;
     this.jumpWait = this.coyote = 0;
     this.jumping = false;
-    if (!this.action) this.state.change(this, 'jump');
+    this.state.change(this, 'jump');
   }
   stepOnAttack(enemy) { // 적의 공격을 밟았다: 무기를 누르고 상대를 넘어간다
     const dir = Math.sign(enemy.origin.x - this.origin.x) || -enemy.facing;
@@ -187,11 +205,14 @@ class PlayerEngine {
     this.state.change(this, 'parry');
   }
   // 패링 성공: 받은 운동량만큼 뒤로 밀리지만 바로 움직일 수 있다
-  parried(dir, momentum) {
+  parried(dir, momentum, posture = 0) {
     const load = WeaponPhysics.load({ momentum: 0, hardness: this.arms.held.hardness, grip: this.character.parry.brace }, { momentum, hardness: 1 });
     Body.push(this, dir * momentum * 0.7 * Math.min(load, 1.5));
     this.state.change(this, 'idle');
+    this.loosen(posture * this.character.parry.strain);
   }
+  // 자세를 깎는다. 0이 되면 하던 행동이 무엇이든 무너진다
+  loosen(amount) { if (this.posture.hit(amount)) this.state.change(this, 'broken'); }
   // 무기끼리 부딪혀 졌다
   loseClash(outcome, dir, momentum) {
     this.state.change(this, 'recoil');
@@ -215,15 +236,17 @@ class PlayerEngine {
     this.attackWait = 0;
   }
   // 공격에 맞았다. 결과는 캐릭터의 생존 방식이 정한다. 쓰러졌으면 true
-  takeHit(dir, momentum, damage = 1) {
-    const { fatal, text } = this.survival.hit(damage);
+  takeHit(dir, momentum, attack = {}) {
+    const { fatal, text } = this.survival.hit(attackValue(attack, 'damage'));
     if (fatal) { this.die(dir, momentum); return true; }
-    if (!(this.armored && this.character.armor.keepOnHit)) {
+    if (!this.armored) {
+      this.stunTime = HIT_STUN[attackValue(attack, 'stun')] * this.character.combat.stunScale;
       this.state.change(this, 'hurt');
       Body.push(this, dir * momentum);
     }
     this.combo %= this.combos.length; // 콤보가 짧은 것으로 바뀌었을 수 있다
-    this.emit('hurt', { dir, text });
+    this.emit('hurt', { dir, text, hitStop: attackValue(attack, 'hitStop') });
+    this.loosen(attackValue(attack, 'posture'));
     return false;
   }
   die(dir, momentum = 12000) { // dir: 밀려나는 방향, momentum: 맞은 무기의 운동량
@@ -241,7 +264,7 @@ class PlayerEngine {
   }
   countSteps(dt) {
     const speed = Math.abs(this.vx), fast = speed > this.character.move.speed + 20;
-    if (!this.grounded || speed < 60 || this.dodging || this.dead) return;
+    if (!this.grounded || speed < 60 || this.dashing || this.dead) return;
     this.stride += speed * dt;
     if (this.stride < (fast ? 100 : 80)) return;
     this.stride = 0;

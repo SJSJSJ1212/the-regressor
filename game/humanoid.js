@@ -63,13 +63,13 @@ const HUMANOID_CLIPS = {
     pose({ lean: -0.22, head: 0.12, hipF: 0.55, kneeF: 0.15, hipB: 0.15, kneeB: 0.75, armF: -0.6, armB: 0.9, elbowB: 0.5, sword: -1.1 })] },
   dash: { duration: 1, loop: false, keys: [
     pose({ lean: 0.75, head: -0.5, hipF: 0.75, kneeF: 0.95, hipB: -0.75, kneeB: 0.3, armF: -1.2, elbowF: 0.1, armB: -0.9, elbowB: 0.2, sword: -1.75 })] },
-  // 흘리기와 위빙: 피격 판정이 낮아지므로 몸도 그만큼 낮춘다
-  slip: { duration: 1, loop: false, keys: [ // 앞으로 파고들며 무기 아래로
-    pose({ lean: 1.4, head: 0.7, hipF: 1.05, kneeF: 2.1, hipB: -0.75, kneeB: 0.75, armF: -0.9, elbowF: 0.1, armB: -0.5, elbowB: 0.6, sword: -1.6 })] },
-  weaveUnder: { duration: 1, loop: false, keys: [ // 어깨를 말아 넣으며 비튼다
-    pose({ lean: 1.4, head: 0.75, hipF: 1.15, kneeF: 2.2, hipB: 1.3, kneeB: 2.1, armF: -1.3, elbowF: 0.3, armB: 0.9, elbowB: 0.9, sword: -1.8 })] },
-  weaveBack: { duration: 1, loop: false, keys: [ // 뒤로 젖혀 코앞으로 흘려보낸다
-    pose({ lean: -1.4, head: -0.7, hipF: 1.3, kneeF: 2.2, hipB: 1.25, kneeB: 2.1, armF: -1.2, elbowF: 0.2, armB: -0.6, elbowB: 0.3, sword: -1.5 })] },
+  // 위빙: 발은 거의 그대로 두고 윗몸만 비튼다
+  weaveFront: { duration: 1, loop: false, keys: [ // 어깨를 말아 넣으며 앞으로 숙인다
+    pose({ lean: 0.95, head: 0.35, hipF: -0.35, kneeF: 0.5, hipB: 0.75, kneeB: 1.2, armF: -0.7, elbowF: 0.4, armB: -0.4, elbowB: 1.2, sword: -1.5 })] },
+  weaveBack: { duration: 1, loop: false, keys: [ // 윗몸을 뒤로 젖혀 코앞으로 흘려보낸다
+    pose({ lean: -0.95, head: -0.25, hipF: 0.75, kneeF: 0.85, hipB: -0.15, kneeB: 0.75, armF: -1.0, elbowF: 0.4, armB: 0.7, elbowB: 0.7, sword: -1.4 })] },
+  weaveSide: { duration: 1, loop: false, keys: [ // 어깨를 빼며 옆으로 비튼다
+    pose({ lean: -0.45, head: 0.45, hipF: 0.35, kneeF: 0.6, hipB: 0.3, kneeB: 0.95, armF: -1.2, elbowF: 0.6, armB: 1.3, elbowB: 1.5, sword: -1.7 })] },
   // 연타 동작. 검의 각도는 movesets.js의 궤적을 그대로 따르므로 여기서는 몸만 정한다
   cut1Ready: { duration: 1, loop: false, keys: [
     pose({ lean: -0.08, hipF: -0.25, hipB: 0.35, armF: 2.4, elbowF: 0.4, armB: 0.7, elbowB: 0.8 })] },

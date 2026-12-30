@@ -18,9 +18,12 @@ const SOUNDS = {
   resetStart: [layer('triangle', 1500, 2300, 0.16, 0.2), layer('triangle', 620, 640, 0.07, 0.16, 0.2)],
   resetStrike: [layer('sine', 95, 32, 0.4, 0.9), layer('triangle', 1320, 330, 0.4, 0.2)],
   regressionReset: [layer('sine', 60, 50, 0.1, 0.2)],
-  dodge: [layer('noise', 600, 3200, 0.2, 0.45)],
+  dash: [layer('noise', 600, 3200, 0.2, 0.45)],
   weave: [layer('noise', 1100, 4200, 0.15, 0.4), layer('sine', 620, 980, 0.12, 0.1)],
   evade: [layer('noise', 5200, 1500, 0.22, 0.35), layer('sine', 1180, 1560, 0.2, 0.14)], // 날이 스쳐 가는 소리
+  postureBreak: [layer('triangle', 1900, 260, 0.5, 0.45), layer('noise', 2600, 180, 0.35, 0.9), layer('sine', 120, 34, 0.5, 0.9)],
+  menuMove: [layer('triangle', 520, 560, 0.05, 0.14)],
+  menuSelect: [layer('triangle', 560, 1120, 0.14, 0.22), layer('sine', 280, 560, 0.2, 0.18)],
   armor: [layer('sine', 105, 38, 0.3, 0.9), layer('noise', 700, 120, 0.2, 0.7)],
   swap: [layer('triangle', 640, 980, 0.09, 0.22), layer('noise', 2600, 1200, 0.07, 0.25)],
   swing: [layer('noise', 1300, 3400, 0.12, 0.35)],

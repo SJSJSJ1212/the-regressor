@@ -8,30 +8,55 @@ const markPoint = mark => { const t = level.find(mark); return { x: (t.col + 0.5
 const deathTime = () => player.has('regression') ? 1.1 : 2.6; // 쓰러진 뒤 다시 시작할 때까지(초)
 let resetting = false; // 회귀 리셋이 끝나 이번 계산이 끝나면 회귀한다
 const world = new CollisionWorld([level], level.height + 120); // 이동 발판 같은 지형은 world.add()로 추가한다
-// 플레이할 캐릭터. 선택 화면이 생기기 전까지는 주소 뒤에 ?character=juggernaut 를 붙여 바꾼다
 const STARTER = 'regressor';
-const character = Characters.get(new URLSearchParams(location.search).get('character')) ?? Characters.get(STARTER);
-const player = new PlayerEngine(markPoint('P'), character, KEYS);
-const enemies = [new Enemy(ENEMY_TYPES.clockKnight, markPoint('E'))];
 let storage = null;
 try { storage = window.localStorage; } catch { /* 저장소가 막힌 브라우저: 이번 실행 동안만 기억 */ }
-const memory = new AttackMemory(storage, `${character.id}.attacks`);
-const regression = new Regression(player, enemies, memory);
+const player = new PlayerEngine(markPoint('P'), firstCharacter(), KEYS);
+const enemies = [new Enemy(ENEMY_TYPES.clockKnight, markPoint('E'))];
 const camera = new Camera(VIEW_W, VIEW_H);
 const sound = new SoundPlayer(SOUNDS, storage);
-const slow = new SlowMotion();
-Feedback.init(sound, slow);
-const learning = new AttackLearning(character.traits.learning ? storage : null, `${character.id}.learning`, LEARNING_STAGES);
-const learningSystem = new LearningSystem(learning, slow, ENEMY_TYPES, () => player.has('learning'));
+const slow = new SlowMotion(), hitStop = new HitStop();
+Feedback.init(sound, slow, hitStop);
+let memory, regression, learning, learningSystem; // 캐릭터마다 따로 기억한다. startGame이 만든다
 Events.on((name, data) => { if (name === 'death') Hud.say(learningSystem.onDeath(data.enemyType, data.attack)); });
 Events.on(name => { if (name === 'regressionReset') resetting = true; });
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)'); // 화면 흔들림을 원하지 않는 사용자
 const PANELS = ['menu', 'inventory'];
+const title = new Menu(TITLE_SCREENS, { character: player.character, start: startGame, exit: () => window.close() }, what => {
+  TitleView.render($('title'), title);
+  Events.emit({ move: 'menuMove', locked: 'deny' }[what] ?? 'menuSelect');
+});
 const isPaused = () => PANELS.some(id => !$(id).hidden);
 let showHitbox = false;
 
+// 처음 고를 캐릭터: 주소의 ?character=아이디 → 마지막에 한 캐릭터 → 기본 캐릭터
+function firstCharacter() {
+  let last = null;
+  try { last = storage.getItem('last-character'); } catch { /* 저장소를 못 쓰면 기본 캐릭터 */ }
+  return Characters.get(new URLSearchParams(location.search).get('character')) ?? Characters.get(last) ?? Characters.get(STARTER);
+}
+// 고른 캐릭터 데이터를 Player Engine에 넘기고 게임을 시작한다
+function startGame(character) {
+  player.become(character);
+  memory = new AttackMemory(storage, `${character.id}.attacks`);
+  learning = new AttackLearning(character.traits.learning ? storage : null, `${character.id}.learning`, LEARNING_STAGES);
+  learningSystem = new LearningSystem(learning, slow, ENEMY_TYPES, () => player.has('learning'));
+  regression = new Regression(player, enemies, memory);
+  title.ctx.character = character;
+  try { storage.setItem('last-character', character.id); } catch { /* 이번 실행 동안만 */ }
+  Hud.reset();
+  restart();
+  title.close();
+  Input.clear();
+}
+function toTitle() {
+  openPanel(null);
+  restart();
+  title.open('title');
+}
 function restart() {
   slow.clear();
+  hitStop.clear();
   regression.restart();
   Effects.clear();
   camera.snap(player, level);
@@ -45,6 +70,7 @@ function regress() {
   Hud.rewind = player.has('regression') ? 0.5 : 0;
   Hud.comboTime = 0;
   slow.clear();
+  hitStop.clear();
   if (player.has('regression')) Events.emit('rewind');
 }
 function trySave() {
@@ -67,8 +93,14 @@ function toggleMute() {
 }
 
 function update(dt) {
+  if (title.isOpen) { // 타이틀에서는 메뉴만 움직인다
+    if (Input.wasPressed('KeyM')) toggleMute();
+    TitleView.control(title);
+    Input.endStep();
+    return;
+  }
   const realTime = isPaused() ? 0 : slow.tick(dt);
-  if (Effects.freeze > 0 && !isPaused()) { Effects.freeze -= realTime; return; } // 타격 순간 정지 (누른 키는 지우지 않고 보관)
+  if (hitStop.active && !isPaused()) { hitStop.tick(realTime); return; } // 히트스톱 (누른 키는 지우지 않고 보관)
   if (Input.wasPressed('KeyM')) toggleMute();
   if (Input.wasPressed('Escape')) openPanel(isPaused() ? null : 'menu');
   else if (Input.wasPressed('KeyI') && $('menu').hidden) openPanel(isPaused() ? null : 'inventory');
@@ -91,8 +123,14 @@ function update(dt) {
   Input.endStep();
 }
 
+// 타이틀 뒤의 배경
+function renderTitle() {
+  ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
+  Scenery.drawBackground(ctx, performance.now() / 60, level.height - VIEW_H, level);
+}
 function render(alpha) {
-  if (isPaused() || Effects.freeze > 0) alpha = 1; // 멈춘 동안 화면이 떨리지 않게
+  if (title.isOpen) { renderTitle(); return; }
+  if (isPaused() || hitStop.active) alpha = 1; // 멈춘 동안 화면이 떨리지 않게
   const shake = isPaused() || calmMotion.matches ? 0 : Effects.shake;
   const camX = clamp(lerp(camera.prevX, camera.x, alpha) + (Math.random() - 0.5) * shake, 0, level.width - VIEW_W);
   const camY = clamp(lerp(camera.prevY, camera.y, alpha) + (Math.random() - 0.5) * shake, 0, level.height - VIEW_H);
@@ -116,8 +154,9 @@ function render(alpha) {
   if (showHitbox) {
     ctx.strokeStyle = '#ff5c5c'; ctx.lineWidth = 2;
     [player, ...enemies].forEach(b => {
-      const hurt = b.hurtbox ?? b;
-      ctx.strokeRect(hurt.x, hurt.y, hurt.w, hurt.h);
+      if (b.invincible) ctx.strokeStyle = '#a9dcff'; // 위빙 무적
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+      ctx.strokeStyle = '#ff5c5c';
       const top = b === player ? null : AttackStep.surface(b.action, b.origin, b.facing);
       if (top) { // 밟을 수 있는 윗면
         ctx.save(); ctx.strokeStyle = '#6ff0ff'; ctx.lineWidth = 5;
@@ -134,6 +173,7 @@ function render(alpha) {
   Hud.drawDeathFade(ctx, VIEW_W, VIEW_H, Math.max((player.deadTime - 0.6) / 0.5, player.state.current.darkness?.(player) ?? 0, Hud.fadeIn / 0.3));
   if (!player.has('regression')) Hud.drawGameOver(ctx, VIEW_W, VIEW_H, (player.deadTime - 0.8) / 0.4);
   Hud.drawSurvival(ctx, player);
+  Hud.drawPosture(ctx, 88, 52, 120, player.posture);
   Hud.drawStatus(ctx, VIEW_W, player.has('regression') ? `회귀 ${regression.count}회` : player.character.name);
 }
 
@@ -149,6 +189,7 @@ $('resume').onclick = $('close').onclick = () => openPanel(null);
 $('bag').onclick = () => openPanel('inventory');
 $('mute').onclick = toggleMute;
 $('restart').onclick = () => { restart(); openPanel(null); };
+$('to-title').onclick = toTitle;
 $('forget').onclick = () => { memory.forget(); learning.forget(); openPanel(null); Hud.say('공격의 기억과 학습도를 지웠습니다'); };
 addEventListener('resize', resize);
 ['keydown', 'pointerdown'].forEach(type => addEventListener(type, () => sound.unlock()));
@@ -156,5 +197,5 @@ addEventListener('resize', resize);
 Input.attach(window);
 Scenery.init(VIEW_W, VIEW_H);
 resize();
-restart();
+title.open('title');
 new GameLoop(update, render, () => slow.scale).start();

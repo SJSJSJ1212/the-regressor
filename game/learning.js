@@ -30,14 +30,14 @@ class LearningSystem {
 
   // 지금 움직임대로라면 몇 초 뒤에 맞는지. limit 안에 맞지 않으면 null
   timeToHit(enemy, player, limit) {
-    const { action } = enemy, hurt = player.hurtbox, { windup, active, radius } = action.attack, step = 1 / 120;
+    const { action } = enemy, { windup, active, radius } = action.attack, step = 1 / 120;
     for (let t = 0; t <= limit; t += step) {
       const p = (action.time + t - windup) / active;
       if (p < 0) continue;
       if (p >= 1) return null;
       const fall = player.grounded ? 0 : player.vy * t + Physics.gravity * player.gravityScale * t * t / 2;
-      const box = { x: player.x + player.vx * t, w: player.w, h: hurt.h,
-        y: hurt.y - player.y + Math.min(player.y + fall, Math.max(player.y, enemy.origin.y - player.h)) }; // 바닥 아래로는 떨어지지 않는다
+      const box = { x: player.x + player.vx * t, w: player.w, h: player.h,
+        y: Math.min(player.y + fall, Math.max(player.y, enemy.origin.y - player.h)) }; // 바닥 아래로는 떨어지지 않는다
       if (Combat.hits(Combat.segment(Combat.pathAt(action.attack, p), enemy.origin, enemy.facing), radius, box)) return t;
     }
     return null;

@@ -72,6 +72,10 @@ class AttackAction {
     this.landed = false;   // 한 번 휘두를 때 한 번만 맞는다
   }
   update(dt) { this.time += dt; }
+  // 지금이 어느 단계의 어디쯤인지: 준비 0~1, 휘두르기 1~2, 빈틈 2~3
+  get mark() { return { windup: 0, active: 1, recovery: 2, done: 3 }[this.phase] + (this.phase === 'done' ? 0 : this.progress); }
+  cancelable(action) { return (attackValue(this.attack, 'cancel')[action] ?? []).some(([from, to]) => this.mark >= from && this.mark <= to); }
+  get armored() { return attackValue(this.attack, 'superArmor') && this.mark < 2; }
   clone() { return Object.assign(Object.create(Object.getPrototypeOf(this)), this); }
   get phase() {
     const { windup, active, recovery } = this.attack;

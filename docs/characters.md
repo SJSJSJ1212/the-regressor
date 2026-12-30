@@ -5,7 +5,7 @@
 ## 순서
 1. `game/characters/`에 파일을 만들고 `Characters.define({ ... })`을 적습니다.
 2. `index.html`의 캐릭터 목록에 그 파일을 한 줄 추가합니다.
-3. `index.html?character=아이디`로 플레이합니다. (선택 화면을 만들 때는 `Characters.all`이 목록입니다)
+3. 타이틀의 Character Select에 저절로 나옵니다. `summary`는 한 줄 설명, `features`는 특징 목록이고, `locked: ctx => '이유'`를 적으면 잠긴 캐릭터가 됩니다.
 
 필수는 `id`, `name`, `weapons`, `look`뿐이고 나머지는 기본값을 씁니다. 빠뜨린 것이 있으면 시작할 때 이유를 알려줍니다.
 
@@ -18,10 +18,12 @@
 | 점프력 | `jump` (`speed`, `gravity`) |
 | 기본 무기, 콤보 | `weapons: [{ weapon, moveset }]`. 첫 번째가 기본, 여러 개면 Q로 바꿉니다 |
 | 공격 모션 | `game/movesets.js`의 `clips` 이름과 `look.clips`의 동작 |
-| 회피 방식 | `evade` (`distance`, `time`, `curve`, `bodyHeight`, `weave`) |
+| 대시 | `dash` (`distance`, `time`, `curve`, `charges`, `cooldown`, `recharge`) |
+| 위빙 | `weave` (`window`, `invincible`, `hold`, `cooldown`, `clips`, `ghost`, `slow`). `null`이면 못 합니다 |
+| 자세 | `posture` (`max`, `delay`, `recover`, `breakTime`) |
 | 패링 성능 | `parry` (`window`, `recovery`, `brace`, `stun`) |
 | 생존 방식 | `survival` (아래 표) |
-| 고유 능력 | `armor`, `traits` (`learning`, `foresight`), `vault` |
+| 고유 능력 | `combat.armorGrip`, `traits` (`learning`, `foresight`), `vault` |
 | 스킬 | `skills`와 같은 이름의 `states` |
 
 모든 값의 설명과 기본값은 `engine/character.js` 위쪽에 있습니다.
@@ -52,7 +54,7 @@ Characters.define({
   body: { mass: 70 },
   move: { speed: 320 },
   weapons: [{ weapon: WEAPONS.spear, moveset: MOVESETS.spear }], // 두 데이터는 새로 추가
-  evade: { distance: 170, time: 0.2 },
+  dash: { distance: 170, time: 0.2 },
   skills: { rush: { name: '돌진', keys: ['KeyU'], charges: 1, cooldown: 3, where: 'ground' } },
   states: { rush: { allow: [], clip: () => ['sprint', 0.05],
     update(p) { p.vx = p.facing * 900; },

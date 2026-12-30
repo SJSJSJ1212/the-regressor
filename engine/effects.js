@@ -2,14 +2,12 @@
 const Effects = {
   sparks: [],
   items: [],   // 잠깐 보였다 사라지는 그림 { life, max, draw(ctx, 남은 비율 1~0) }
-  freeze: 0,   // 타격감을 위해 아주 잠깐 멈추는 시간(초)
   shake: 0,    // 화면 흔들림 세기(px)
-  clear() { this.sparks = []; this.items = []; this.freeze = this.shake = 0; },
+  clear() { this.sparks = []; this.items = []; this.shake = 0; },
 
   add(life, draw) { this.items.push({ life, max: life, draw }); },
   // power: 1 보통, 2 이상 강한 타격
   hit(x, y, dir, color, power) {
-    this.freeze = 0.035 + power * 0.02;
     this.shake = Math.max(this.shake, power * 4);
     for (let i = 0; i < 8 + power * 6; i++) {
       const a = (Math.random() - 0.5) * 2.2, v = 180 + Math.random() * 380 * Math.sqrt(power);
