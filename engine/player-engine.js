@@ -49,6 +49,7 @@ class PlayerEngine {
     this.sinceDodge = Infinity; // 회피를 마지막으로 누른 뒤 지난 시간
     this.mashed = false;    // 회피를 연달아 눌러 위빙할 수 없는 상태
     this.parryRest = 0;     // 다시 패링할 수 있을 때까지
+    this.remembers = false; // 돌아갈 전투 스냅샷이 있는지 (game/regression.js)
     this.ledge = null;      // 붙잡은 벽 끝 { dir, from, to }
     this.safe = 0;          // 위빙 성공으로 얻은 남은 무적 시간
     this.jumpWait = this.dodgeWait = this.attackWait = this.parryWait = 0; // 미리 누른 키를 기억하는 시간
@@ -75,6 +76,7 @@ class PlayerEngine {
   get evading() { return this.state.is('dodge') && this.state.time <= this.weaveWindow; } // 지금 닿는 공격은 흘린다
   get weaving() { return this.state.is('weaving') || (this.state.is('dodge') && this.dodge.chain > 0); } // 잔상이 남는 동안
   get invincible() { return this.safe > 0; } // 위빙에 성공한 직후만
+  get handless() { const { leftArm, rightArm } = this.anatomy.parts; return leftArm.severed && rightArm.severed; }
   get broken() { return this.state.is('broken'); } // 자세가 무너져 무방비인지
   get twist() { // 몸을 비틀면 옆모습이 좁아졌다가 돌아온다
     const { window, hold } = this.character.weave, { time } = this.state;
@@ -100,7 +102,7 @@ class PlayerEngine {
     this.readTimers(dt);
     if (!this.dead && this.anatomy.update(dt)) this.bleedOut();
 
-    if (this.can('skill')) this.trySkills();
+    this.trySkills();
     if (this.can('parry')) this.tryParry();
     this.tryDodge();
     if (this.can('attack')) this.tryAttack();
@@ -112,7 +114,7 @@ class PlayerEngine {
     if (this.can('climb')) this.tryClimb(world);
     this.state.settle(this);
     this.turn = this.state.current.turn?.(this) ?? lerp(this.turn, this.facing, damp(24, dt));
-    if (this.arms.update(dt, world, this, !this.dead)) this.emit('pickUp');
+    if (this.arms.update(dt, world, this, !this.dead && !this.handless)) this.emit('pickUp');
     Body.updateSway(this, dt);
     this.countSteps(dt);
     this.animate(dt);
@@ -176,8 +178,10 @@ class PlayerEngine {
     this.state.change(this, 'weaving');
     this.emit('evade', { slow: weave.slow, color: weave.ghost.color });
   }
-  trySkills() {
+  trySkills() { // anytime: 동작 중에도 쓸 수 있는 스킬, when(player): 쓸 수 있는 조건
+    const free = this.can('skill');
     for (const [id, skill] of Object.entries(this.character.skills)) {
+      if (this.dead || this.state.current.noSave || !(free || skill.anytime) || (skill.when && !skill.when(this))) continue;
       if (!Input.wasPressed(...this.keys[skill.button]) || !this.abilities.ready(id, this)) continue;
       this.abilities.use(id);
       if (skill.run) skill.run(this); else this.state.change(this, id);
@@ -213,7 +217,7 @@ class PlayerEngine {
   }
   stepOnAttack(enemy) { // 적의 공격을 밟았다: 무기를 누르고 상대를 넘어간다
     const dir = Math.sign(enemy.origin.x - this.origin.x) || -enemy.facing;
-    this.vault = { enemy, dir, flying: false, from: 0, spin: 0 };
+    this.vault = { enemy, dir, flying: false, from: 0, spin: 0, clone() { return { ...this }; } };
     this.jumping = false;
     this.state.change(this, 'vault');
   }
@@ -283,6 +287,10 @@ class PlayerEngine {
     const { dir, momentum, attack } = blow, { guard } = this.character;
     const blocked = this.guarding && dir !== this.facing && attack.canGuard !== false; // 앞에서 온 공격만 막는다
     const wound = this.anatomy.receive(blow, blocked ? guard : guardOf(this));
+    if (wound.severed) {
+      this.emit('sever', { part: wound.part, dir, height: this.h });
+      if (this.handless && this.arms.held) this.arms.drop(this.origin.x, this.origin.y - 50, dir, momentum);
+    }
     if (wound.fatal) { this.die(dir, momentum); return true; }
     if (blocked) {
       Body.push(this, dir * momentum * 0.5);
@@ -353,7 +361,7 @@ class PlayerEngine {
     const y = lerp(this.prevY, this.y, alpha) + this.h;
     this.character.look.draw(ctx, x, y, this.turn, Body.leaned(this.anim.pose, this), this.drawing);
   }
-  get drawing() { return { look: this.character.look, weapon: this.state.current.prop ?? this.arms.held, spin: this.vault ? this.vault.spin : 0,
+  get drawing() { return { look: this.character.look, weapon: this.state.current.prop ?? this.arms.held, spin: this.vault ? this.vault.spin : 0, missing: this.anatomy.missing,
     flow: { x: this.lagVx * this.facing, y: this.grounded ? 0 : this.vy, time: this.anim.time } }; } // flow: 옷자락과 머리카락이 날리는 방향(px/s)
   // 지금 모습을 기억해 두었다가 잔상으로 그리는 함수. tint: 한 가지 색으로 칠할 때
   afterimage(tint) {

@@ -10,10 +10,15 @@ class Projectile {
     this.type = shooter.type;                 // 경험은 쏜 적의 공격으로 쌓인다
     this.arms = { held: WEAPONS.arrow };
     this.anatomy = shooter.anatomy;           // 다친 궁수의 화살은 약하다
-    this.action = { attack, phase: 'active', progress: 0.5, time: attack.windup, landed: false, force: 1,
-      contact: (origin, facing, box) => this.contact(box), hits: (origin, facing, box) => !!this.contact(box) };
+    this.arm({ attack, phase: 'active', progress: 0.5, time: attack.windup, landed: false, force: 1 });
     this.angle = Math.atan2(this.vx, this.vy);
     this.spin = 0; this.age = 0; this.rest = 0; this.gone = false;
+  }
+  arm(action) { this.action = { ...action, contact: (origin, facing, box) => this.contact(box), hits: (origin, facing, box) => !!this.contact(box) }; }
+  clone() { // 스냅샷에 담을 복사본
+    const c = Object.assign(Object.create(Object.getPrototypeOf(this)), this);
+    c.arm(this.action);
+    return c;
   }
   get tip() { return { x: this.x + 2, y: this.y + 2 }; }
   get flying() { return !this.action.landed && !this.stuck && !this.gone; }

@@ -41,6 +41,15 @@ const Feedback = {
     Effects.hit(p.x, p.y - 60, p.dir, '#ff6b57', 2);
     if (p.text) Hud.say(p.text);
   },
+  sever(p) { // 팔다리가 잘렸다: 붉은 선이 스치고 화면이 크게 흔들린다
+    const y = p.y - p.height * (p.part.endsWith('Arm') ? 0.6 : 0.3);
+    Effects.hit(p.x, y, p.dir, '#d8483f', 3);
+    Effects.shake = Math.max(Effects.shake, 12);
+    this.slow.start({ scale: 0.3, seconds: 0.25 });
+  },
+  save(p) { Effects.ring(p.x, p.y - 45, 90, '#9fdcff'); },
+  recalled() { Effects.ring(player.origin.x, player.origin.y - 45, 220, '#9fdcff'); },
+  momentLost(p) { Effects.hit(p.x, p.y - 45, 0, '#9fdcff', 1.6); },
   resetStart(p) { Effects.ring(p.x, p.y - 58, 80, '#ffe2a8'); },
   resetStrike(p) { Effects.ring(p.x, p.y - 58, 240, '#ffe2a8'); }, // 시계의 빛이 퍼지며 암전된다
   swap(p) { Hud.say(p.weapon.name); },

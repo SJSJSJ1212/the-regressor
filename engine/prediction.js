@@ -39,17 +39,26 @@ const Prediction = {
     ctx.restore();
   },
 
-  // 공격의 미래: 무기의 푸른 잔상이 실제와 같은 궤적을 미리 휘두른다. 준비 동작 동안 되풀이된다
-  drawEcho(ctx, who, rgb) {
-    const { attack, time } = who.action, wave = time / 0.42 % 1.25, appear = Math.min(1, time / 0.12);
+  // 휘두르기의 미래를 한눈에: 지나갈 자리에 남은 푸른 칼날들과, 날 끝이 가는 길, 베는 방향의 화살촉
+  drawSlash(ctx, who, rgb, strength) {
+    const { attack } = who.action, N = 14, from = who.action.phase === 'active' ? who.action.progress : 0, tips = [];
     ctx.save();
-    ctx.lineCap = 'round';
-    for (let i = 7; i >= 0; i--) {
-      const p = wave - i * 0.035;
-      if (p < 0 || p > 1) continue;
-      const s = Combat.future(who, p);
-      ctx.strokeStyle = `rgba(${rgb},${appear * (0.5 - i * 0.06)})`; ctx.lineWidth = attack.radius * (1.3 - i * 0.1);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (let i = 0; i <= N; i++) {
+      const s = Combat.future(who, lerp(from, 1, i / N));
+      tips.push([s.x2, s.y2]);
+      if (i % 2) continue;
+      ctx.strokeStyle = `rgba(${rgb},${strength * (0.1 + 0.3 * i / N)})`; ctx.lineWidth = attack.radius * 0.8;
       ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+    }
+    ctx.strokeStyle = `rgba(225,245,255,${0.9 * strength})`; ctx.lineWidth = 3.5;
+    ctx.beginPath(); tips.forEach(([x, y]) => ctx.lineTo(x, y)); ctx.stroke();
+    const [x, y] = tips[N], back = tips.findLast(([a, b]) => Math.hypot(x - a, y - b) > 14);
+    if (back) { // 화살촉
+      const angle = Math.atan2(y - back[1], x - back[0]);
+      ctx.beginPath();
+      for (const turn of [2.5, 0, -2.5]) ctx.lineTo(x + (turn ? Math.cos(angle + turn) * 22 : 0), y + (turn ? Math.sin(angle + turn) * 22 : 0));
+      ctx.stroke();
     }
     ctx.restore();
   },
@@ -69,6 +78,10 @@ const Prediction = {
   },
   drawFlight(ctx, body, world, rgb, strength = 1) {
     const points = this.flight(body, world);
+    if (strength > 1 && points.length > 1) { // 또렷한 미래는 한 줄기 빛으로 이어진다
+      ctx.strokeStyle = `rgba(${rgb},${0.5 * (strength - 1)})`; ctx.lineWidth = 7; ctx.lineCap = 'round';
+      ctx.beginPath(); points.forEach(p => ctx.lineTo(p.x, p.y)); ctx.stroke();
+    }
     points.forEach((p, i) => {
       ctx.fillStyle = `rgba(${rgb},${0.6 * strength * (1 - i / points.length)})`;
       ctx.beginPath(); ctx.arc(p.x, p.y, 2.6, 0, 7); ctx.fill();

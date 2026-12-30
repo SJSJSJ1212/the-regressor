@@ -29,6 +29,10 @@ const SOUNDS = {
   guard: [layer('triangle', 980, 520, 0.18, 0.3), layer('noise', 1900, 400, 0.14, 0.7), layer('sine', 130, 60, 0.16, 0.5)],
   grab: [layer('noise', 700, 260, 0.08, 0.5)],
   experienced: [], // 소리 없이 기억만 남는다
+  recall: [],
+  recalled: [layer('sine', 1040, 210, 0.22, 0.3), layer('noise', 4200, 300, 0.24, 0.3), layer('triangle', 1560, 1560, 0.4, 0.16, 0.16)], // 기억한 순간으로 돌아왔다
+  momentLost: [layer('triangle', 2100, 700, 0.22, 0.22), layer('noise', 5200, 2600, 0.12, 0.3)], // 기억이 깨졌다
+  sever: [layer('noise', 3400, 300, 0.2, 0.9), layer('sine', 130, 40, 0.3, 0.7)],
   timeAnchor: [],  // 결과에 따라 save나 deny가 울린다
   swap: [layer('triangle', 640, 980, 0.09, 0.22), layer('noise', 2600, 1200, 0.07, 0.25)],
   swing: [layer('noise', 1300, 3400, 0.12, 0.35)],

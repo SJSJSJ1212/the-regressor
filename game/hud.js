@@ -2,6 +2,7 @@
 const Hud = {
   message: '', messageTime: 0, // 잠깐 떴다 사라지는 안내
   rewind: 0,                   // 회귀 연출이 남은 시간
+  recall: 0,                   // 전투 회귀의 암전이 걷히는 남은 시간
   fadeIn: 0,                   // 암전에서 돌아오는 남은 시간
   combo: 0, comboTime: 0,      // 연속으로 맞힌 횟수
   addCombo() { this.combo = this.comboTime > 0 ? this.combo + 1 : 1; this.comboTime = 1.2; },
@@ -9,11 +10,12 @@ const Hud = {
   told: '', key: '', toldTime: 0, // 화면 아래의 이야기와 조작 안내
   tell(text = '', key = '') { this.told = text; this.key = key; this.toldTime = 6.5; },
   bossShown: 1,                // 보스 생명 표시가 천천히 줄어드는 자국
-  reset() { this.bossShown = 1; this.toldTime = this.messageTime = this.fadeIn = this.rewind = this.comboTime = 0; },
+  reset() { this.bossShown = 1; this.toldTime = this.messageTime = this.fadeIn = this.recall = this.rewind = this.comboTime = 0; },
   update(dt) {
     this.messageTime = Math.max(0, this.messageTime - dt);
     this.toldTime = Math.max(0, this.toldTime - dt);
     this.fadeIn = Math.max(0, this.fadeIn - dt);
+    this.recall = Math.max(0, this.recall - dt);
     this.rewind = Math.max(0, this.rewind - dt);
     this.comboTime = Math.max(0, this.comboTime - dt);
   },
@@ -26,6 +28,24 @@ const Hud = {
     ctx.fillStyle = '#1d3142'; ctx.beginPath(); ctx.arc(0, -36, 11, 0, 7); ctx.fill(); ctx.stroke();
     ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -43); ctx.lineTo(0, -36); ctx.lineTo(-5, -33); ctx.stroke();
     ctx.restore();
+  },
+  // 전투 스냅샷을 남긴 자리: 푸른 사람 그림자와 멈춘 초침
+  drawMoment(ctx, { x, y }, h) {
+    ctx.save(); ctx.translate(x, y);
+    const g = ctx.createLinearGradient(0, -h, 0, 0); g.addColorStop(0, 'rgba(127,208,255,0)'); g.addColorStop(1, 'rgba(127,208,255,.3)');
+    ctx.fillStyle = g; ctx.fillRect(-15, -h, 30, h);
+    ctx.strokeStyle = 'rgba(175,228,255,.85)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.ellipse(0, 0, 26, 6, 0, 0, 7); ctx.moveTo(0, 0); ctx.lineTo(12, -4); ctx.stroke();
+    ctx.restore();
+  },
+  // 전투 회귀: 완전히 어두워졌다가 푸른 빛으로 걷힌다
+  drawRecall(ctx, w, h) {
+    if (!this.recall) return;
+    const t = Math.min(1, this.recall / 0.32);
+    ctx.fillStyle = `rgba(6,14,24,${t ** 1.5})`; ctx.fillRect(0, 0, w, h);
+    const g = ctx.createRadialGradient(w / 2, h / 2, h * 0.1, w / 2, h / 2, w * 0.62), blue = Math.sin(Math.PI * Math.min(1, t * 0.95 + 0.05));
+    g.addColorStop(0, `rgba(127,208,255,${0.1 * blue})`); g.addColorStop(1, `rgba(127,208,255,${0.6 * blue})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   },
   // 회귀 순간: 시계 고리가 플레이어에게 모여든다
   drawRewind(ctx, { x, y }) {

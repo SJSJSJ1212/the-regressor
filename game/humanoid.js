@@ -136,7 +136,7 @@ const HUMANOID_COLORS = {
 };
 // (x, y)는 두 발 사이의 바닥. look: { colors, scale 크기, bulk 몸의 굵기 }
 // weapon: 손에 든 무기(맨손이면 null), spin: 공중제비 각도, tint: 전부 한 색으로 (잔상)
-function drawHumanoid(ctx, x, y, facing, p, { look = {}, weapon = null, spin = 0, tint = null } = {}) {
+function drawHumanoid(ctx, x, y, facing, p, { look = {}, weapon = null, spin = 0, tint = null, missing = {} } = {}) {
   const C = { ...HUMANOID_COLORS, ...look.colors }, scale = look.scale ?? 1, bulk = look.bulk ?? 1;
   const joints = humanoidJoints(p), { hip, neck } = joints;
   const limb = (a, b, width, color) => {
@@ -162,8 +162,8 @@ function drawHumanoid(ctx, x, y, facing, p, { look = {}, weapon = null, spin = 0
     shape(C.hand, () => ctx.arc(hand.x, hand.y, 4, 0, 7));
   };
 
-  arm(joints.armB, C.sleeveB);
-  leg(joints.legB, C.legB, C.shoeB);
+  if (!missing.leftArm && !missing.rightArm) arm(joints.armB, C.sleeveB);
+  if (!missing.leftLeg) leg(joints.legB, C.legB, C.shoeB);
 
   // 몸통: 셔츠와 넥타이가 보이는 남색 재킷
   ctx.save();
@@ -176,7 +176,7 @@ function drawHumanoid(ctx, x, y, facing, p, { look = {}, weapon = null, spin = 0
   shape(C.button, () => ctx.arc(6.5, -8, 1.3, 0, 7));     // 단추
   ctx.restore();
 
-  leg(joints.legF, C.legF, C.shoeF);
+  if (!missing.rightLeg) leg(joints.legF, C.legF, C.shoeF);
 
   // 머리
   ctx.save();
@@ -191,6 +191,6 @@ function drawHumanoid(ctx, x, y, facing, p, { look = {}, weapon = null, spin = 0
   ctx.restore();
 
   if (weapon) drawHeldSword(limb, joints.armF.hand, p, weapon, scale); // 검을 팔 뒤에 그린다
-  arm(joints.armF, C.sleeveF);
+  if (!missing.leftArm || !missing.rightArm) arm(joints.armF, C.sleeveF);
   ctx.restore();
 }

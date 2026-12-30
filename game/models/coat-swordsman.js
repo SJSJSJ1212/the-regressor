@@ -6,7 +6,7 @@ const COAT_COLORS = {
   coat: '#15171f', coatBack: '#0c0d13', edge: '#4d5a70', sleeve: '#1b1e29', sleeveB: '#0e1016', inner: '#5b2530',
   leg: '#22252f', legB: '#13151c', shoe: '#0a0b10', skin: '#e8cdb8', glove: '#2b2f3c', hair: '#0b0c12', hairLight: '#39445a', belt: '#8b6a3a'
 };
-function drawCoatSwordsman(ctx, x, y, facing, p, { look = {}, weapon = null, spin = 0, tint = null, flow = { x: 0, y: 0, time: 0 } } = {}) {
+function drawCoatSwordsman(ctx, x, y, facing, p, { look = {}, weapon = null, spin = 0, tint = null, missing = {}, flow = { x: 0, y: 0, time: 0 } } = {}) {
   const C = { ...COAT_COLORS, ...look.colors }, scale = look.scale ?? 1;
   const { hip, neck, shoulder, legF, legB, armF, armB } = humanoidJoints(p);
   const limb = (a, b, width, color) => {
@@ -33,6 +33,12 @@ function drawCoatSwordsman(ctx, x, y, facing, p, { look = {}, weapon = null, spi
     limb(shoulder, elbow, 9, color); limb(elbow, hand, 8, color);
     shape(C.glove, () => ctx.arc(hand.x, hand.y, 4, 0, 7));
   };
+  // 잘린 자리: 뿌리만 남고 끝이 붉다
+  const stump = (root, joint, width, color) => {
+    const end = { x: lerp(root.x, joint.x, 0.55), y: lerp(root.y, joint.y, 0.55) };
+    limb(root, end, width, color); if (!tint) shape('#a3262b', () => ctx.arc(end.x, end.y, width * 0.52, 0, 7));
+  };
+  const oneArm = missing.leftArm || missing.rightArm, noArms = missing.leftArm && missing.rightArm; // 하나만 남았으면 남은 팔로 검을 든다
   const ground = -3; // 옷자락은 땅 아래로 내려가지 않는다
   // 코트 자락 한 장. from~to 허리의 양 끝, swing 다리를 따라 벌어지는 각도
   const tail = (color, from, to, length, swing, phase) => {
@@ -45,11 +51,11 @@ function drawCoatSwordsman(ctx, x, y, facing, p, { look = {}, weapon = null, spi
   };
   const waist = side => ({ x: hip.x + Math.cos(p.lean) * side + Math.sin(p.lean) * 3, y: hip.y + Math.sin(p.lean) * side - 4 });
 
-  arm(armB, C.sleeveB);
+  if (oneArm) stump(shoulder, armB.elbow, 9, C.sleeveB); else arm(armB, C.sleeveB);
   tail(C.coatBack, waist(-9), waist(5), 42, Math.min(p.hipF, p.hipB) * 0.6 - 0.12, 0);
   if (!tint) tail(C.inner, waist(-3), waist(5), 34, Math.min(p.hipF, p.hipB) * 0.4, 0.4);
-  leg(legB, C.legB);
-  leg(legF, C.leg);
+  if (missing.leftLeg) stump(hip, legB.knee, 10, C.legB); else leg(legB, C.legB);
+  if (missing.rightLeg) stump(hip, legF.knee, 10, C.leg); else leg(legF, C.leg);
 
   // 몸통
   ctx.save();
@@ -81,6 +87,6 @@ function drawCoatSwordsman(ctx, x, y, facing, p, { look = {}, weapon = null, spi
   ctx.restore();
 
   if (weapon) drawHeldSword(limb, armF.hand, p, weapon, scale);
-  arm(armF, C.sleeve);
+  if (noArms) stump(shoulder, armF.elbow, 9, C.sleeve); else arm(armF, C.sleeve);
   ctx.restore();
 }

@@ -6,9 +6,11 @@ const canvas = $('screen'), ctx = canvas.getContext('2d');
 const level = buildLevel();
 const markPoint = mark => { const t = level.find(mark); return { x: (t.col + 0.5) * TILE, y: (t.row + 1) * TILE }; };
 const deathTime = () => player.has('regression') ? 1.1 : 2.6; // 쓰러진 뒤 다시 시작할 때까지(초)
-let anchoring = false; // 이번 계산이 끝나면 세이브한다
+let anchoring = false; // 이번 계산이 끝나면 전투 스냅샷을 남긴다
+let recalling = false; // 이번 계산이 끝나면 전투 스냅샷으로 돌아간다
 let resetting = false; // 회귀 리셋이 끝나 이번 계산이 끝나면 회귀한다
 const world = new CollisionWorld([level], level.height + 120); // 이동 발판 같은 지형은 world.add()로 추가한다
+const RECALL = { hold: 0.16, fade: 0.32 }; // 전투 회귀: 어두운 채 멈춰 있는 시간, 다시 밝아지는 시간(초)
 const STARTER = 'regressor';
 let storage = null;
 try { storage = window.localStorage; } catch { /* 저장소가 막힌 브라우저: 이번 실행 동안만 기억 */ }
@@ -41,6 +43,7 @@ Events.on((name, data) => {
   if (name === 'shoot') shots.push(new Projectile(data));
   if (name === 'regressionReset') resetting = true;
   if (name === 'timeAnchor') anchoring = true;
+  if (name === 'recall') recalling = true;
 });
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)'); // 화면 흔들림을 원하지 않는 사용자
 const PANELS = ['menu', 'inventory', 'result'];
@@ -85,6 +88,17 @@ function restart() {
   Effects.clear();
   camera.snap(player, level);
 }
+// 전투 회귀: 저장한 순간의 값을 그대로 다시 넣는다. 화면만 짧게 어두워졌다가 푸르게 밝아진다
+function recall() {
+  shots = regression.recall();
+  Effects.clear();
+  slow.clear();
+  hitStop.clear();
+  hitStop.start(RECALL.hold); // 돌아온 장면을 알아볼 틈
+  camera.snap(player, level);
+  Hud.recall = RECALL.fade; Hud.comboTime = 0;
+  Events.emit('recalled');
+}
 function regress() {
   Hud.fadeIn = resetting ? 0.3 : 0;
   resetting = false;
@@ -101,9 +115,9 @@ function regress() {
 }
 function trySave() {
   const reason = regression.blocked;
-  if (!reason) regression.save();
-  Events.emit(reason ? 'deny' : 'save');
-  Hud.say(reason || '이 순간으로 회귀합니다');
+  if (!reason) regression.keep(shots);
+  Events.emit(reason ? 'deny' : 'save', player.origin);
+  Hud.say(reason || '이 순간을 기억했습니다');
 }
 // 창을 하나만 연다. null이면 모두 닫고 게임으로 돌아간다
 function openPanel(name) {
@@ -134,9 +148,11 @@ function update(dt) {
     shots = shots.filter(s => !s.gone);
     record.update(dt, stage.locked);
     if (stage.update(dt, player) && player.has('regression')) regression.save();
-    if (anchoring) { anchoring = false; trySave(); }
     learningSystem.update([...enemies, ...shots], player);
     resolveBattle(player, enemies, shots);
+    if (regression.watch() && !player.dead) Events.emit('momentLost', player.origin); // 다치는 순간 기억이 깨진다
+    if (recalling && regression.moment) recall(); else if (anchoring) trySave();
+    recalling = anchoring = false;
     if (stage.cleared && !ended && !player.dead) finish();
     Feedback.update(player, dt);
     Feedback.bleed([player, ...enemies], dt);
@@ -174,7 +190,10 @@ function render(alpha) {
   ctx.translate(-camX, -camY);
   Scenery.drawTiles(ctx, level, camX, camY);
   stage.draw(ctx, performance.now() / 1000);
-  if (player.has('regression')) Hud.drawSavePoint(ctx, regression.point);
+  if (player.has('regression')) {
+    Hud.drawSavePoint(ctx, regression.rest.point);
+    if (regression.moment) Hud.drawMoment(ctx, regression.moment.point, player.h);
+  }
   const near = enemies.filter(e => Math.abs(e.x - camX - VIEW_W / 2) < VIEW_W); // 화면 근처의 적만 그린다
   near.forEach(e => learningSystem.draw(ctx, e, world)); // 회귀자의 눈에 보이는 미래
   learningSystem.drawFlights(ctx, [...near.map(e => e.arms.loose), ...shots], world);
@@ -211,6 +230,7 @@ function render(alpha) {
   Hud.drawBlur(ctx, VIEW_W, VIEW_H, player.dead ? 0 : player.anatomy.blur, calmMotion.matches);
   Hud.drawDeathFade(ctx, VIEW_W, VIEW_H, Math.max((player.deadTime - 0.6) / 0.5, player.state.current.darkness?.(player) ?? 0, Hud.fadeIn / 0.3));
   if (!player.has('regression')) Hud.drawGameOver(ctx, VIEW_W, VIEW_H, (player.deadTime - 0.8) / 0.4);
+  Hud.drawRecall(ctx, VIEW_W, VIEW_H);
   Hud.drawBody(ctx, player.anatomy);
   Hud.drawPosture(ctx, 88, 52, 120, player.posture);
   if (stage.fighting) Hud.drawBoss(ctx, VIEW_W, VIEW_H, stage.boss);

@@ -19,7 +19,7 @@ Characters.define({
   features: ['대검', '어깨 돌진', '단단한 신체', '회귀 불가'],
   body: { w: 36, h: 94, strength: 10, grip: 14000 },
   // 뼈와 근육이 사람의 한계를 넘었다. 같은 공격을 받아도 훨씬 잘 버티고, 피도 빨리 멎는다
-  physique: { health: 140, durability: { head: 40, torso: 62, arm: 44, leg: 48 }, boneStrength: 2.2, cutResistance: 1.6,
+  physique: { health: 140, durability: { head: 40, torso: 62, arm: 44, leg: 48 }, boneStrength: 2.2, severResistance: 3, cutResistance: 1.6,
     bleedingResistance: 2.2, impactResistance: 1.6, weight: 125, agility: 0.82, recoverySpeed: 1.2 },
   move: { attack: 0.2, force: { drive: 100000, brake: 95000, turn: 120000, air: 52000, glide: 14000 } },
   jump: { speed: 965, gravity: { fall: 2.2 } },

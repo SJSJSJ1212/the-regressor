@@ -256,13 +256,61 @@ const tests = {
       assert.equal(JSON.stringify([p, e]), saved); assert.equal(r.count, n); assert(!p.dead);
     }
   },
-  '공중과 적의 공격 중에는 세이브할 수 없다'() {
+  '전투 스냅샷은 공중에서도 적의 공격 중에도 남기지만, 다친 몸으로는 남길 수 없다'() {
     const { p, e, r } = newWorld();
     assert.equal(r.blocked, null);
-    p.grounded = false; assert(r.blocked); p.grounded = true;
-    e.startAttack(ATTACKS.slam); assert(r.blocked); e.action.time = 0.75; assert(r.blocked);
-    e.action.time = 1; assert.equal(r.blocked, null);
+    p.grounded = false; assert.equal(r.blocked, null); p.grounded = true;
+    e.startAttack(ATTACKS.slam); e.action.time = 0.75; assert.equal(r.blocked, null);
+    p.anatomy.parts.leftArm.bleeding = 1; assert(/피/.test(r.blocked)); p.anatomy.parts.leftArm.bleeding = 0;
+    p.anatomy.parts.leftArm.left = 1; assert(/다친/.test(r.blocked)); p.anatomy.parts.leftArm.left = p.anatomy.parts.leftArm.max;
+    p.state.change(p, 'hurt'); assert(r.blocked); p.state.change(p, 'idle'); assert.equal(r.blocked, null);
     p.die(1); assert(r.blocked);
+  },
+  '다치는 순간 스냅샷은 사라지고, 다치지 않는 한 몇 번이든 돌아간다'() {
+    const { p, e, r } = newWorld(), names = [], listen = n => names.push(n); Events.on(listen);
+    const u = () => { names.length = 0; press('KeyU'); p.update(DT, arena); Input.clear(); return names.includes('recall'); };
+    assert(!u(), '저장한 것이 없으면 시간의 틈으로'); assert(p.state.is('regressionReset')); p.state.change(p, 'idle');
+    r.keep([]); e.startAttack(ATTACKS.slam); assert(!r.watch() && u());
+    for (let i = 0; i < 3; i++) { p.x += 90; r.recall(); assert(Math.abs(p.origin.x - r.moment.point.x) < 1); assert(!e.action && !r.watch()); }
+    assert.equal(r.count, 3);
+    press('Space'); p.update(DT, arena); Input.clear(); assert(!p.grounded && u(), '공중에서도'); press('KeyJ'); r.recall(); p.update(DT, arena); assert(p.action && u(), '공격 중에도');
+    r.recall(); p.takeHit(blow('leftArm')); assert(r.watch()); assert(!r.moment && !p.remembers && !r.watch()); assert(!u());
+    r.regress(); assert(p.anatomy.unhurt, '시간의 틈에서는 멀쩡하다'); r.keep([]); p.die(1); assert(r.watch(), '쓰러져도 사라진다');
+    Events.handlers.splice(Events.handlers.indexOf(listen), 1);
+    const h = make(1200, 432, HEAVY); assert(new Regression(h, []).blocked); assert(!h.character.skills.battleRecall);
+  },
+  '전투 스냅샷은 적의 공격, 화살, 보스까지 그대로 되돌려서 그 뒤가 똑같이 흘러간다'() {
+    const codes = ['KeyA', 'KeyD', 'Space', 'KeyJ', 'KeyK', 'KeyL']; let shotsSaved = 0, attacksSaved = 0, runs = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      let n = seed * 7919; const random = () => (n = n * 16807 % 2147483647) / 2147483647;
+      const p = make(900), foes = [ENEMY_TYPES[['swordsman', 'spearman', 'gatekeeper', 'clockKnight'][seed % 4]], ENEMY_TYPES.archer].map((t, i) => new Enemy(t, { x: 1150 + i * 320, y: 432 }, seed * 31 + i));
+      const r = new Regression(p, foes), l = new AttackLearning(null, 'L', LEARNING_STAGES), s = new LearningSystem(l, new SlowMotion(), ENEMY_TYPES); let shots = [];
+      for (const id of Object.keys(ENEMY_TYPES)) for (const a of ENEMY_TYPES[id].attacks) l.levels[`${id}_${a.id}`] = 10;
+      const listen = (name, d) => { if (name === 'shoot') shots.push(new Projectile(d)); }; Events.on(listen);
+      const step = keys => {
+        for (const c of codes) { if (keys[c] && !Input.down[c]) Input.pressed[c] = true; Input.down[c] = keys[c]; }
+        p.update(DT, arena); updateEnemies(DT, arena, p, foes); shots.forEach(q => q.update(DT, arena)); shots = shots.filter(q => !q.gone); s.update([...foes, ...shots], p); resolveBattle(p, foes, shots); Input.endStep();
+      };
+      const plan = Array.from({ length: 40 }, () => Object.fromEntries(codes.map(c => [c, random() < 0.25]))), state = () => JSON.stringify([p, foes, shots]);
+      const start = 30 + Math.floor(random() * 170); for (let i = 0; i < start && !p.dead; i++) step(plan[Math.floor(i / 12) % 40]);
+      if (!r.blocked) {
+        Input.clear(); r.keep(shots); runs++; shotsSaved += shots.length; attacksSaved += foes.filter(e => e.action).length;
+        const once = () => { Input.clear(); const seen = [state()]; for (let i = 0; i < 200; i++) { step(plan[(i >> 3) % 40]); seen.push(state()); } return seen; };
+        const first = once(); shots = r.recall(); const second = once(); assert.equal(second.findIndex((x, i) => x !== first[i]), -1, `씨앗 ${seed}`);
+        shots = r.recall(); assert.equal(state(), first[0]);
+      }
+      Events.handlers.splice(Events.handlers.indexOf(listen), 1);
+    }
+    assert(runs >= 8 && shotsSaved >= 2 && attacksSaved >= 4, `${runs}번, 화살 ${shotsSaved}, 공격 ${attacksSaved}`);
+  },
+  '회귀자는 강한 베기에 팔다리가 잘리고, 약한 베기나 신체 강화형은 버틴다'() {
+    const cut = (c, a, part, w = WEAPONS.sabre, strength = 5) => { const p = make(200, 432, c), f = WeaponPhysics.fit(a, w, strength); p.takeHit({ weapon: w, attack: f, speed: WeaponPhysics.speed(f), part, dir: 1, momentum: 0 }); return p; };
+    for (const part of ['leftArm', 'rightArm', 'leftLeg', 'rightLeg']) {
+      const p = cut(HERO, ATTACKS.chop, part); assert(p.anatomy.parts[part].severed && !p.dead && p.anatomy.bleeding > 2.5, part); assert.equal(Object.keys(p.anatomy.missing).join(), part);
+      assert(!cut(HERO, ATTACKS.doubleCut, part).anatomy.parts[part].severed, '약한 베기'); for (const a of ENEMY_TYPES.gatekeeper.attacks) assert(!cut(HEAVY, a, part, WEAPONS.hourHand, 14).anatomy.parts[part].severed, a.id);
+    }
+    assert(cut(HERO, ATTACKS.chop, 'leftLeg').anatomy.scale('move') < 0.5); const p = cut(HERO, ATTACKS.chop, 'leftArm'); assert(p.arms.held && p.parryWindow < make().parryWindow / 2);
+    p.anatomy.parts.rightArm.severed = true; p.anatomy.parts.rightArm.left = 0; p.takeHit({ ...blow('leftLeg') }); assert(p.handless);
   },
   '공격을 이어 누르면 4연타가 나오고, 마지막은 2배로 아프다'() {
     const used = [];
@@ -296,7 +344,7 @@ const tests = {
     assert(names.size >= 14); names.forEach(n => assert(SOUNDS[n], n));
     Object.values(SOUNDS).flat().forEach(l => assert(l.from > 0 && l.to > 0 && l.time > 0 && l.gain > 0));
   },
-  '10회 학습하면 닿기 직전에만 느려지고, 그때 뛰면 피할 수 있다'() {
+  '닿기 0.5초, 0.3초, 0.1초 전에 겪은 만큼 느려지고, 보고 나서 뛰면 피할 수 있다'() {
     const play = (level, distance, react, a = ATTACKS.sweep) => {
       const l = new AttackLearning(null, 'L', LEARNING_STAGES), slow = new SlowMotion(), s = new LearningSystem(l, slow, ENEMY_TYPES);
       l.levels['clockKnight_' + a.id] = level;
@@ -309,9 +357,10 @@ const tests = {
     };
     for (const a of KNIGHT) {
       const r = play(10, 120, false, a);
-      assert(r.dead && r.real > 0.18 && r.real < 0.34, `${a.id} ${r.real}초`);
+      assert(r.dead && r.real > 0.25 && r.real < 0.6, `${a.id} ${r.real}초`); const five = play(5, 120, false, a), three = play(3, 120, false, a);
+      assert(r.real > five.real && five.real > three.real && three.real > 0, '겪을수록 여러 번'); assert(r.started < five.started && five.started < three.started, '겪을수록 일찍');
     }
-    assert.equal(play(9, 150, false).started, null); assert.equal(play(10, 400, false).started, null, '닿지 않으면 안 느려짐');
+    assert.equal(play(2, 150, false).started, null); assert.equal(play(10, 400, false).started, null, '닿지 않으면 안 느려짐');
     assert(!play(10, 150, true).dead, '횡베기'); assert(!play(10, 150, true, ATTACKS.thrust).dead, '찌르기');
   },
   '느려지면 같은 실제 시간에 게임이 덜 진행되고, 끝나면 돌아온다'() {
@@ -738,9 +787,11 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
   },
   '미래의 모습은 실제 공격과 같은 궤적이고, 던진 물체의 경로도 실제와 같다'() {
     const drawn = [], ctx = new Proxy({ createRadialGradient: () => ({ addColorStop() {} }), moveTo: (x, y) => drawn.push([x, y]) }, { get: (o, k) => o[k] ?? (() => {}), set: () => true });
-    const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 500, y: 432 }), l = new AttackLearning(null, 'L', LEARNING_STAGES), s = new LearningSystem(l, new SlowMotion(), ENEMY_TYPES); e.startAttack(ATTACKS.slam); e.action.time = 0.4;
-    const count = level => { l.levels.clockKnight_slam = level; drawn.length = 0; s.draw(ctx, e); return drawn.length; }; assert.equal(count(0), 0); assert(count(1) > 0); assert(count(3) > count(1)); assert(count(10) > count(5));
-    drawn.length = 0; Prediction.drawEcho(ctx, e, '1,1,1'); const path = Array.from({ length: 201 }, (_, i) => Combat.segment(Combat.pathAt(e.action.attack, i / 200), e.origin, -1)); drawn.forEach(([x, y]) => assert(path.some(g => Math.hypot(g.x1 - x, g.y1 - y) < 2)));
+    const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 500, y: 432 }), l = new AttackLearning(null, 'L', LEARNING_STAGES), s = new LearningSystem(l, new SlowMotion(), ENEMY_TYPES); e.startAttack(ATTACKS.slam); e.action.time = 0.4; const p = make(420);
+    const count = level => { l.levels.clockKnight_slam = level; drawn.length = 0; delete e.action.seen; delete e.action.seenAt; let most = 0; for (e.action.time = 0.4; e.action.phase !== 'recovery'; e.action.time += DT) { drawn.length = 0; s.update([e], p); s.draw(ctx, e); most = Math.max(most, drawn.length); } return most; }; assert.equal(count(0), 0); assert(count(1) > 0); assert(count(3) > count(1)); for (const [level, before] of [[3, 0.1], [5, 0.3], [10, 0.5]]) {
+      const seen = []; l.levels.clockKnight_slam = level; e.startAttack(ATTACKS.slam); while (e.action.phase !== 'recovery') { const was = e.action.seen; s.update([e], p); if (e.action.seen !== was) seen.push(e.action.seen); e.action.time += DT; } assert.equal(seen[0], before); assert.equal(seen.length, { 3: 1, 5: 2, 10: 3 }[level]); }
+    e.startAttack(ATTACKS.slam); drawn.length = 0; e.action.time = 0.1; s.draw(ctx, e); const calm = drawn.length; e.action.seenAt = 0.1; s.draw(ctx, e); assert(drawn.length > calm * 2 + 5, '스치는 순간에만'); drawn.length = 0; e.action.time = 0.1 + LEARNING.fade; s.draw(ctx, e); assert.equal(drawn.length, calm, '곧 사라진다');
+    drawn.length = 0; Prediction.drawSlash(ctx, e, '1,1,1', 1); const path = Array.from({ length: 201 }, (_, i) => Combat.segment(Combat.pathAt(e.action.attack, i / 200), e.origin, -1)); drawn.forEach(([x, y]) => assert(path.some(g => Math.hypot(g.x1 - x, g.y1 - y) < 2)));
     const w = new LooseWeapon(WEAPONS.longsword, 300, 100, 300, -200), guess = Prediction.flight(w, flat); let t = 0; while (!w.grounded && t < 1) { w.update(DT, flat); t += DT; } const end = guess.at(-1); assert(Math.abs(end.x - w.x - 6) < 25 && Math.abs(end.y - w.y - 6) < 40, `${end.x - w.x} ${end.y - w.y}`);
   },
   'Shift는 캐릭터마다 다른 고유 스킬이다'() {
@@ -773,11 +824,11 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     const block = duel(() => { Input.down.KeyK = true; }); assert(block.log.includes('guard') && lost(block.p.anatomy ? block.p : hit.p) < lost(hit.p));
     assert(duel((p, d, e) => { if (e.action?.phase === 'recovery') Input.down.KeyD = true; else if (e.action && e.action.time > 0.85) Input.down.Space = Input.pressed.Space = true; }).p.anatomy.hits <= 1);
   },
-  '화살의 예상 궤적은 실제로 날아간 길과 같고, 3회 겪은 뒤부터 보인다'() {
+  '화살의 예상 궤적은 실제로 날아간 길과 같고, 미래가 스치는 순간에 보인다'() {
     const e = new Enemy(ENEMY_TYPES.archer, { x: 1400, y: 432 }), p = make(900), dots = [], ctx = new Proxy({ arc: (x, y, r) => { if (r === 2.6) dots.push([x, y]); } }, { get: (o, k) => o[k] ?? (() => {}), set: () => true });
     const l = new AttackLearning(null, 'L', LEARNING_STAGES), s = new LearningSystem(l, new SlowMotion(), ENEMY_TYPES); let shot = null; const listen = (n, d) => { if (n === 'shoot') shot = new Projectile(d); }; Events.on(listen);
     e.startAttack(ATTACKS.shoot); while (e.action.attack.windup - e.action.time > 0.1) e.update(DT, arena, p);
-    s.draw(ctx, e, arena); assert.equal(dots.length, 0, '처음 보는 화살'); l.levels.archer_shoot = 3; s.draw(ctx, e, arena); assert(dots.length > 5);
+    s.draw(ctx, e, arena); assert.equal(dots.length, 0, '처음 보는 화살'); l.levels.archer_shoot = 10; s.update([e], make(1180)); assert(e.action.seen); s.draw(ctx, e, arena); assert(dots.length > 5);
     while (!shot) e.update(DT, arena, p); Events.handlers.pop(); const guess = [...dots], real = []; while (!shot.stuck && real.length < 400) { shot.update(DT, arena); real.push([shot.tip.x, shot.tip.y]); }
     for (const [x, y] of guess) assert(Math.min(...real.map(q => Math.hypot(q[0] - x, q[1] - y))) < 16, `${x},${y}`);
   },

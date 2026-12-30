@@ -1,5 +1,5 @@
 // 플레이 기록. 재미를 검증하기 위해 무엇을 얼마나 썼는지 센다. 게임의 규칙에는 영향을 주지 않는다.
-const PLAY_COUNTS = { parry: '패링 성공', evade: '위빙 성공', guard: '방어', dash: '대시', attackStep: '공격 밟기', grab: '파쿠르', hurt: '맞음', death: '죽음', enemyDown: '쓰러뜨린 적', focus: '미래를 봄' };
+const PLAY_COUNTS = { parry: '패링 성공', evade: '위빙 성공', guard: '방어', dash: '대시', attackStep: '공격 밟기', grab: '파쿠르', hurt: '맞음', death: '죽음', enemyDown: '쓰러뜨린 적', focus: '미래를 봄', sever: '절단', recalled: '전투 회귀' };
 class PlayRecord {
   constructor(boss = null) { this.boss = boss; this.reset(); }
   reset() { this.time = 0; this.counts = {}; this.bossTries = 0; this.bossTime = 0; }

@@ -15,6 +15,7 @@ const BODY_PARTS = {
 const PHYSIQUE_DEFAULTS = {
   health: 100,                                       // 피의 양. 출혈로 모두 잃으면 전투 불능
   durability: { head: 20, torso: 32, arm: 24, leg: 26 }, // 부위 내구도. leftArm처럼 한쪽만 따로 적어도 된다
+  severResistance: 1,                                // 팔다리가 잘리지 않고 버티는 정도. 작을수록 강한 베기 한 번에 잘린다
   boneStrength: 1, cutResistance: 1, bleedingResistance: 1, impactResistance: 1,
   weight: 60,                                        // 몸무게. 무거울수록 늦게 움직이고 덜 밀린다
   agility: 1,                                        // 이동 속도의 배율
@@ -25,14 +26,14 @@ const PHYSIQUE_DEFAULTS = {
 // 기능 저하. 다친 부위 → 능력. 적지 않은 능력은 그대로다.
 //   배율: move 이동, jump 점프, dash 대시, attackSpeed 공격 속도, power 공격의 힘, parry 패링 시간, grip 쥐는 힘, posture 자세 회복
 //   그 밖에: blocks 못 하는 행동 목록, clips { 원래 동작: 바꿀 동작 }, moveset 바꿀 콤보
-// impaired 크게 다침(골절 포함), disabled 못 쓰게 됨. 캐릭터의 injuries로 덮어쓸 수 있다
+// impaired 크게 다침(골절 포함), disabled 못 쓰게 됨, severed 잘림(생략하면 disabled와 같다). 캐릭터의 injuries로 덮어쓸 수 있다
 const INJURIES = {
   head: { impaired: { parry: 0.85, posture: 0.7 } },
   torso: { impaired: { posture: 0.6, attackSpeed: 0.92 } },
-  leftArm: { impaired: { attackSpeed: 0.88, parry: 0.75 }, disabled: { attackSpeed: 0.75, parry: 0.55, grip: 0.7 } },
-  rightArm: { impaired: { attackSpeed: 0.85, power: 0.85, grip: 0.7 }, disabled: { attackSpeed: 0.7, power: 0.65, grip: 0.45 } },
-  leftLeg: { impaired: { move: 0.8, jump: 0.9, dash: 0.85 }, disabled: { move: 0.62, jump: 0.75, dash: 0.6 } },
-  rightLeg: { impaired: { move: 0.8, jump: 0.9, dash: 0.85 }, disabled: { move: 0.62, jump: 0.75, dash: 0.6 } }
+  leftArm: { impaired: { attackSpeed: 0.88, parry: 0.75 }, disabled: { attackSpeed: 0.75, parry: 0.55, grip: 0.7 }, severed: { attackSpeed: 0.7, parry: 0.45, grip: 0.5, power: 0.8 } },
+  rightArm: { impaired: { attackSpeed: 0.85, power: 0.85, grip: 0.7 }, disabled: { attackSpeed: 0.7, power: 0.65, grip: 0.45 }, severed: { attackSpeed: 0.65, power: 0.6, grip: 0.4, parry: 0.5 } },
+  leftLeg: { impaired: { move: 0.8, jump: 0.9, dash: 0.85 }, disabled: { move: 0.62, jump: 0.75, dash: 0.6 }, severed: { move: 0.4, jump: 0.6, dash: 0.45 } },
+  rightLeg: { impaired: { move: 0.8, jump: 0.9, dash: 0.85 }, disabled: { move: 0.62, jump: 0.75, dash: 0.6 }, severed: { move: 0.4, jump: 0.6, dash: 0.45 } }
 };
 // 피를 잃은 정도. 남은 비율이 under 아래면 적용된다 (가장 심한 것 하나)
 const BLOOD_LOSS = [
@@ -78,14 +79,16 @@ class Anatomy {
   get vitality() { // 쓰러지기까지 남은 정도 0~1. 급소와 피 중 가장 위태로운 쪽
     return Math.min(this.bloodRatio, ...Object.keys(BODY_PARTS).filter(id => BODY_PARTS[id].vital).map(id => this.parts[id].left / this.parts[id].max));
   }
+  get damaged() { return Object.keys(this.parts).some(id => this.level(id) !== 'fine'); } // 제 기능을 못 하는 부위가 있는지
+  get missing() { return Object.fromEntries(Object.entries(this.parts).filter(([, p]) => p.severed).map(([id]) => [id, true])); } // 잘린 부위
   get unhurt() { return this.blood === this.physique.health && Object.values(this.parts).every(p => p.left === p.max && p.bone === 1); }
   get blur() { return Math.max(0, ...Object.entries(this.statuses).map(([id, left]) => (STATUSES[id].blur ?? 0) * Math.min(1, left * 2))); }
 
   // 지금 몸 상태가 주는 영향 목록
   get effects() {
     const found = Object.keys(this.parts).map(id => {
-      const level = this.level(id);
-      return level === 'fine' ? null : this.injuries[id]?.[level] ?? INJURIES[id][level];
+      const level = this.level(id), find = name => this.injuries[id]?.[name] ?? INJURIES[id][name];
+      return level === 'fine' ? null : (this.parts[id].severed && find('severed')) || find(level);
     });
     return [...found, this.bloodLoss?.effects, ...Object.keys(this.statuses).map(id => STATUSES[id].effects)].filter(Boolean);
   }
@@ -119,13 +122,15 @@ class Anatomy {
     if (wound.total <= 0) return { ...wound, part: id, fatal: false, fractured: false, text: '' };
     this.cause = blow;
     const over = wound.total - part.left, fractured = part.bone > 0 && part.bone <= wound.stress;
-    part.left = Math.max(0, -over);
+    // 절단: 팔다리에 내구도의 sever만큼 깊은 베기를 한 번에 맞았다
+    const severed = !part.severed && !!spill && wound.cut >= part.max * DAMAGE.sever * this.physique.severResistance;
+    part.left = severed ? 0 : Math.max(0, -over);
     part.bone = Math.max(0, part.bone - wound.stress);
-    if (over >= 0 && spill && wound.cut >= part.max * DAMAGE.sever) part.severed = true;
-    part.bleeding += wound.bleed * (part.severed ? 1.5 : 1);
+    if (severed) part.severed = true;
+    part.bleeding += wound.bleed * (part.severed ? DAMAGE.severBleed : 1);
     if (over > 0 && spill) this.parts.torso.left = Math.max(0, this.parts.torso.left - over * spill); // 못 쓰는 팔다리로는 막지 못한다
     if (id === 'head' && wound.blunt >= DAMAGE.dizzy) this.afflict('dizzy');
-    return { ...wound, part: id, fatal: this.fatal, fractured, text: `${name} ${this.describe(wound, part, fractured)}` };
+    return { ...wound, part: id, fatal: this.fatal, fractured, severed, text: `${name} ${this.describe(wound, part, fractured)}` };
   }
   describe(wound, part, fractured) {
     if (part.severed) return '절단상';
@@ -156,7 +161,7 @@ class Anatomy {
     return { ...PHYSIQUE_DEFAULTS, ...data, durability: { ...PHYSIQUE_DEFAULTS.durability, ...data.durability } };
   }
   static problem(physique, injuries) { // 데이터가 잘못됐으면 이유
-    for (const key of ['health', 'boneStrength', 'cutResistance', 'bleedingResistance', 'impactResistance', 'weight', 'agility', 'recoverySpeed'])
+    for (const key of ['health', 'boneStrength', 'cutResistance', 'bleedingResistance', 'impactResistance', 'severResistance', 'weight', 'agility', 'recoverySpeed'])
       if (!(physique[key] > 0)) return `신체 특성 physique.${key}는 0보다 커야 합니다`;
     for (const [id, { kind }] of Object.entries(BODY_PARTS))
       if (!((physique.durability[id] ?? physique.durability[kind]) > 0)) return `부위 내구도 physique.durability.${kind}가 필요합니다`;
