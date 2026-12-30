@@ -49,9 +49,6 @@ const Feedback = {
   },
   save(p) { Effects.ring(p.x, p.y - 45, 90, '#9fdcff'); },
   recalled() { Effects.ring(player.origin.x, player.origin.y - 45, 220, '#9fdcff'); },
-  momentLost(p) { Effects.hit(p.x, p.y - 45, 0, '#9fdcff', 1.6); },
-  resetStart(p) { Effects.ring(p.x, p.y - 58, 80, '#ffe2a8'); },
-  resetStrike(p) { Effects.ring(p.x, p.y - 58, 240, '#ffe2a8'); }, // 시계의 빛이 퍼지며 암전된다
   swap(p) { Hud.say(p.weapon.name); },
   hit(h) { Effects.hit(h.x, h.y, h.dir, '#fff1c9', 1); Hud.addCombo(); },
   deflect(h) { Effects.hit(h.x - h.dir * 14, h.y, -h.dir, '#aeb9c4', 0.5); },

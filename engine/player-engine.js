@@ -49,7 +49,6 @@ class PlayerEngine {
     this.sinceDodge = Infinity; // 회피를 마지막으로 누른 뒤 지난 시간
     this.mashed = false;    // 회피를 연달아 눌러 위빙할 수 없는 상태
     this.parryRest = 0;     // 다시 패링할 수 있을 때까지
-    this.remembers = false; // 돌아갈 전투 스냅샷이 있는지 (game/regression.js)
     this.ledge = null;      // 붙잡은 벽 끝 { dir, from, to }
     this.safe = 0;          // 위빙 성공으로 얻은 남은 무적 시간
     this.jumpWait = this.dodgeWait = this.attackWait = this.parryWait = 0; // 미리 누른 키를 기억하는 시간
@@ -178,10 +177,10 @@ class PlayerEngine {
     this.state.change(this, 'weaving');
     this.emit('evade', { slow: weave.slow, color: weave.ghost.color });
   }
-  trySkills() { // anytime: 동작 중에도 쓸 수 있는 스킬, when(player): 쓸 수 있는 조건
+  trySkills() { // anytime: 동작 중에도 쓸 수 있는 스킬
     const free = this.can('skill');
     for (const [id, skill] of Object.entries(this.character.skills)) {
-      if (this.dead || this.state.current.noSave || !(free || skill.anytime) || (skill.when && !skill.when(this))) continue;
+      if (this.dead || !(free || skill.anytime)) continue;
       if (!Input.wasPressed(...this.keys[skill.button]) || !this.abilities.ready(id, this)) continue;
       this.abilities.use(id);
       if (skill.run) skill.run(this); else this.state.change(this, id);
@@ -361,7 +360,7 @@ class PlayerEngine {
     const y = lerp(this.prevY, this.y, alpha) + this.h;
     this.character.look.draw(ctx, x, y, this.turn, Body.leaned(this.anim.pose, this), this.drawing);
   }
-  get drawing() { return { look: this.character.look, weapon: this.state.current.prop ?? this.arms.held, spin: this.vault ? this.vault.spin : 0, missing: this.anatomy.missing,
+  get drawing() { return { look: this.character.look, weapon: this.arms.held, spin: this.vault ? this.vault.spin : 0, missing: this.anatomy.missing,
     flow: { x: this.lagVx * this.facing, y: this.grounded ? 0 : this.vy, time: this.anim.time } }; } // flow: 옷자락과 머리카락이 날리는 방향(px/s)
   // 지금 모습을 기억해 두었다가 잔상으로 그리는 함수. tint: 한 가지 색으로 칠할 때
   afterimage(tint) {

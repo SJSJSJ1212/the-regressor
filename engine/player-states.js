@@ -4,9 +4,6 @@
 //   clip       보여줄 동작 [이름, 전환 시간]
 //   moveScale  이동 속도 비율 (생략하면 1)
 //   gravity    공중에서의 중력 배율을 직접 정할 때
-//   prop       손에 든 무기 대신 그릴 물건
-//   noSave     true면 이 상태에서 세이브할 수 없다
-//   darkness   화면이 어두워지는 정도 0~1
 //   lockFacing true면 움직여도 바라보는 방향이 바뀌지 않는다
 //   turn       그림의 방향을 직접 정할 때 (몸을 비트는 동작)
 const FREE = ['move', 'jump', 'dash', 'weave', 'attack', 'parry', 'skill'];

@@ -16,9 +16,6 @@ const SOUNDS = {
   vault: [layer('noise', 500, 2300, 0.26, 0.4), layer('sine', 130, 70, 0.12, 0.4)],
   fracture: [layer('noise', 2600, 500, 0.07, 0.9), layer('square', 210, 60, 0.09, 0.3)], // 뼈가 부러지는 소리
   hurt: [layer('noise', 1300, 200, 0.22, 0.8), layer('sine', 170, 50, 0.3, 0.6)],
-  resetStart: [layer('triangle', 1500, 2300, 0.16, 0.2), layer('triangle', 620, 640, 0.07, 0.16, 0.2)],
-  resetStrike: [layer('sine', 95, 32, 0.4, 0.9), layer('triangle', 1320, 330, 0.4, 0.2)],
-  regressionReset: [layer('sine', 60, 50, 0.1, 0.2)],
   dash: [layer('noise', 600, 3200, 0.2, 0.45)],
   weave: [layer('noise', 1100, 4200, 0.15, 0.4), layer('sine', 620, 980, 0.12, 0.1)],
   evade: [layer('noise', 5200, 1500, 0.22, 0.35), layer('sine', 1180, 1560, 0.2, 0.14)], // 날이 스쳐 가는 소리
@@ -31,7 +28,6 @@ const SOUNDS = {
   experienced: [], // 소리 없이 기억만 남는다
   recall: [],
   recalled: [layer('sine', 1040, 210, 0.22, 0.3), layer('noise', 4200, 300, 0.24, 0.3), layer('triangle', 1560, 1560, 0.4, 0.16, 0.16)], // 기억한 순간으로 돌아왔다
-  momentLost: [layer('triangle', 2100, 700, 0.22, 0.22), layer('noise', 5200, 2600, 0.12, 0.3)], // 기억이 깨졌다
   sever: [layer('noise', 3400, 300, 0.2, 0.9), layer('sine', 130, 40, 0.3, 0.7)],
   timeAnchor: [],  // 결과에 따라 save나 deny가 울린다
   swap: [layer('triangle', 640, 980, 0.09, 0.22), layer('noise', 2600, 1200, 0.07, 0.25)],

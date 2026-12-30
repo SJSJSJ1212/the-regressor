@@ -10,9 +10,6 @@ const WEAPONS = {
   longsword: { name: '롱소드', mass: 4.5, hardness: 1.2, reach: 1.18,
     power: 10, impact: 0.8, sharpness: 1, penetration: 0.8, bleeding: 1, cutting: 1,
     length: 62, look: { blade: '#e3edf2', edge: '#74899a', grip: '#8b6a3a', wide: 5 } },
-  dagger: { name: '단검', mass: 0.6, hardness: 0.8,
-    power: 6, impact: 0.2, sharpness: 1.1, penetration: 1, bleeding: 1.1, cutting: 0.5,
-    length: 32, look: { blade: '#f4fafc', edge: '#9fb2bd', grip: '#ffe2a8', wide: 3.5 } }, // 회귀 리셋에 쓴다
   greatsword: { name: '대검', mass: 11, hardness: 1.4,
     power: 11.5, impact: 1.5, sharpness: 0.8, penetration: 0.7, bleeding: 0.9, cutting: 1.4,
     length: 104, look: { blade: '#c6ced2', edge: '#5d676e', grip: '#6e4a2c', wide: 11 } },

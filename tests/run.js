@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 const world = vm.createContext({ console });
 for (const f of ['engine/loop', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
   'engine/animation', 'engine/combat', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
-  'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/skills/regression-reset', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut',
+  'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut',
   'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/scenery', 'game/title'])
   vm.runInContext(fs.readFileSync(path.join(root, f + '.js'), 'utf8'), world, { filename: f });
 const { GameLoop, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS,
@@ -266,18 +266,25 @@ const tests = {
     p.state.change(p, 'hurt'); assert(r.blocked); p.state.change(p, 'idle'); assert.equal(r.blocked, null);
     p.die(1); assert(r.blocked);
   },
-  '다치는 순간 스냅샷은 사라지고, 다치지 않는 한 몇 번이든 돌아간다'() {
+  'U를 누르면 다쳤어도, 어떤 동작 중이어도 저장한 순간의 멀쩡한 몸으로 돌아간다'() {
     const { p, e, r } = newWorld(), names = [], listen = n => names.push(n); Events.on(listen);
     const u = () => { names.length = 0; press('KeyU'); p.update(DT, arena); Input.clear(); return names.includes('recall'); };
-    assert(!u(), '저장한 것이 없으면 시간의 틈으로'); assert(p.state.is('regressionReset')); p.state.change(p, 'idle');
-    r.keep([]); e.startAttack(ATTACKS.slam); assert(!r.watch() && u());
-    for (let i = 0; i < 3; i++) { p.x += 90; r.recall(); assert(Math.abs(p.origin.x - r.moment.point.x) < 1); assert(!e.action && !r.watch()); }
-    assert.equal(r.count, 3);
-    press('Space'); p.update(DT, arena); Input.clear(); assert(!p.grounded && u(), '공중에서도'); press('KeyJ'); r.recall(); p.update(DT, arena); assert(p.action && u(), '공격 중에도');
-    r.recall(); p.takeHit(blow('leftArm')); assert(r.watch()); assert(!r.moment && !p.remembers && !r.watch()); assert(!u());
-    r.regress(); assert(p.anatomy.unhurt, '시간의 틈에서는 멀쩡하다'); r.keep([]); p.die(1); assert(r.watch(), '쓰러져도 사라진다');
+    r.keep([]); const x = p.x;
+    for (const part of ['leftArm', 'rightLeg', 'leftArm']) {
+      p.x += 90; p.takeHit(blow(part)); e.takeHit(tap()); assert(!p.anatomy.unhurt && p.state.is('hurt')); assert(r.blocked, '다친 채로는 새로 저장할 수 없다'); assert(u(), '맞은 순간에도');
+      r.recall(); assert(p.anatomy.unhurt && e.anatomy.unhurt && p.x === x && !p.state.is('hurt')); assert(!r.blocked);
+    }
+    assert.equal(r.count, 3); press('Space'); p.update(DT, arena); Input.clear(); assert(!p.grounded && u(), '공중에서도'); r.recall(); press('KeyJ'); p.update(DT, arena); assert(p.action && u(), '공격 중에도');
+    names.length = 0; const h = make(1200, 432, HEAVY); press('KeyU'); run(h, flat, 0.2); assert(!names.includes('recall') && new Regression(h, []).blocked, '회귀자만');
     Events.handlers.splice(Events.handlers.indexOf(listen), 1);
-    const h = make(1200, 432, HEAVY); assert(new Regression(h, []).blocked); assert(!h.character.skills.battleRecall);
+  },
+  '죽으면 Shift로 저장한 순간으로 돌아가고, 저장한 뒤 시간의 틈을 지났으면 그곳으로 돌아간다'() {
+    const { p, r } = newWorld(), die = (alive = 5) => { r.update(alive); p.die(1); r.update(9); r.regress(); assert(!p.dead && p.anatomy.unhurt); return p.x; };
+    p.x = 500; r.save(); p.x = 600; assert.equal(die(), 500, '저장한 적이 없으면 시간의 틈');
+    p.x = 700; r.keep([]); p.x = 800; for (let i = 0; i < 8; i++) assert.equal(die(), 700);
+    p.x = 900; r.save(); assert.equal(die(), 900, '더 나중에 지난 시간의 틈'); r.recall(); assert.equal(p.x, 700, 'U는 언제나 저장한 순간'); assert.equal(die(), 700);
+    for (let i = 0; i < 4; i++) assert.equal(die(0.3), 700); assert.equal(die(0.3), 900, '빠져나올 수 없는 순간에는 갇히지 않는다'); assert(!r.moment);
+    r.keep([]); r.restart(); assert(!r.moment && r.count === 0);
   },
   '전투 스냅샷은 적의 공격, 화살, 보스까지 그대로 되돌려서 그 뒤가 똑같이 흘러간다'() {
     const codes = ['KeyA', 'KeyD', 'Space', 'KeyJ', 'KeyK', 'KeyL']; let shotsSaved = 0, attacksSaved = 0, runs = 0;
@@ -339,7 +346,7 @@ const tests = {
     assert(fight(230, (p, e, t) => { if (Math.abs(t - a.windup + 0.1) < DT / 2) press('KeyL'); }, { force: a, seconds: a.windup + a.active }).p.anatomy.hits);
   },
   '게임에서 알리는 모든 일에 효과음이 있다'() {
-    const names = new Set(), src = ['../engine/player-engine', '../engine/player-states', '../engine/weapon', 'enemy', 'battle', 'main', 'learning', 'skills/regression-reset'].map(f => fs.readFileSync(path.join(root, 'game', f + '.js'), 'utf8')).join();
+    const names = new Set(), src = ['../engine/player-engine', '../engine/player-states', '../engine/weapon', 'enemy', 'battle', 'main', 'learning', 'skills/time-anchor'].map(f => fs.readFileSync(path.join(root, 'game', f + '.js'), 'utf8')).join();
     for (const m of src.matchAll(/emit\(([^{;]*)/g)) for (const s of m[1].matchAll(/'(\w+)'/g)) names.add(s[1]);
     assert(names.size >= 14); names.forEach(n => assert(SOUNDS[n], n));
     Object.values(SOUNDS).flat().forEach(l => assert(l.from > 0 && l.to > 0 && l.time > 0 && l.gain > 0));
@@ -561,16 +568,6 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     const p = make(200, 432, HEAVY); p.takeHit(tap()); assert(p.state.is('hurt')); p.takeHit(tap()); assert.equal(p.anatomy.hits, 2);
     press('KeyJ'); run(p, flat, 0.1); assert(p.state.is('hurt')); Input.clear(); run(p, flat, 0.5); assert(p.state.is('idle'));
   },
-  'U를 누르면 회귀자만 회귀 리셋을 하고, 도중에는 세이브할 수 없다'() {
-    const { p, e, r } = newWorld(), names = [], listen = n => names.push(n); Events.on(listen);
-    p.x = 1000; r.save(); p.x = 700; e.takeHit(tap());
-    press('KeyU'); let time = 0; while (!names.includes('regressionReset') && time < 2) { p.update(DT, arena); Input.endStep(); time += DT; if (time < DT * 2) assert(r.blocked); }
-    assert(time > 0.6 && time < 0.9, `${time}초`); assert.equal(p.state.current.darkness(p), 1); r.regress();
-    assert.equal(p.x, 1000); assert(e.anatomy.unhurt); assert.equal(r.count, 1); assert(p.state.is('idle') && p.arms.held);
-    names.length = 0; const q = make(200, 432, HEAVY); press('KeyU'); run(q, flat, 1); assert.equal(q.state.name, 'idle'); assert.equal(names.length, 0);
-    const a = make(); press('Space'); run(a, flat, 0.1); press('KeyU'); run(a, flat, DT); assert(!a.state.is('regressionReset'), '공중에서는 안 된다');
-    Events.handlers.splice(Events.handlers.indexOf(listen), 1);
-  },
   '매 프레임 이전 화면을 지우고, 사라진 배경은 다시 그린다'() {
     const calls = [], ctx = { fillRect: (...a) => calls.push(a.join()), drawImage: () => calls.push('image') }; let restored = null, painted = 0;
     world.document = { createElement: () => ({ getContext: () => ({}), addEventListener: (n, f) => { if (n === 'contextrestored') restored = f; } }) };
@@ -709,7 +706,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
       const q = hurtPart('leftArm', c); tapKey('KeyK'); run(q, flat, DT); assert(!q.parrying); assert.equal(q.combos.length, 1);
       STATUSES.poison = { name: '독', seconds: 1, drain: 10, effects: { move: 0.9 } }; const a = new Anatomy(c.physique); a.afflict('poison'); for (let t = 0; t < 2; t += DT) a.update(DT); assert(Math.abs(a.blood - 90) < 0.5); delete STATUSES.poison;
       for (const [extra, why] of [[{ physique: { health: 0 } }, /health/], [{ physique: { durability: { arm: 0 } } }, /arm/], [{ injuries: { tail: {} } }, /tail/], [{ physique: { armor: { wing: {} } } }, /wing/]]) assert.throws(() => define('t2', extra), e => why.test(e.message), String(why));
-      const { regressionReset } = HERO.skills; assert.throws(() => define('t3', { skills: { regressionReset }, states: HERO.states }), /regression/);
+      const { battleRecall } = HERO.skills; assert.throws(() => define('t3', { skills: { battleRecall } }), /regression/);
     } finally { made.forEach(id => delete Characters.all[id]); }
   },
   '출혈은 시간이 지날수록 능력을 떨어뜨리고, 심하면 쓰러뜨리고, 원인을 남긴다'() {

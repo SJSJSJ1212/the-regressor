@@ -8,7 +8,6 @@ const markPoint = mark => { const t = level.find(mark); return { x: (t.col + 0.5
 const deathTime = () => player.has('regression') ? 1.1 : 2.6; // 쓰러진 뒤 다시 시작할 때까지(초)
 let anchoring = false; // 이번 계산이 끝나면 전투 스냅샷을 남긴다
 let recalling = false; // 이번 계산이 끝나면 전투 스냅샷으로 돌아간다
-let resetting = false; // 회귀 리셋이 끝나 이번 계산이 끝나면 회귀한다
 const world = new CollisionWorld([level], level.height + 120); // 이동 발판 같은 지형은 world.add()로 추가한다
 const RECALL = { hold: 0.16, fade: 0.32 }; // 전투 회귀: 어두운 채 멈춰 있는 시간, 다시 밝아지는 시간(초)
 const STARTER = 'regressor';
@@ -41,7 +40,6 @@ Events.on((name, data) => {
 Events.on((name, data) => {
   record.note(name);
   if (name === 'shoot') shots.push(new Projectile(data));
-  if (name === 'regressionReset') resetting = true;
   if (name === 'timeAnchor') anchoring = true;
   if (name === 'recall') recalling = true;
 });
@@ -90,7 +88,11 @@ function restart() {
 }
 // 전투 회귀: 저장한 순간의 값을 그대로 다시 넣는다. 화면만 짧게 어두워졌다가 푸르게 밝아진다
 function recall() {
+  if (!regression.moment) { Events.emit('deny'); Hud.say('저장한 순간이 없습니다. 먼저 Shift로 저장하세요'); return; }
   shots = regression.recall();
+  showMoment();
+}
+function showMoment() {
   Effects.clear();
   slow.clear();
   hitStop.clear();
@@ -100,11 +102,11 @@ function recall() {
   Events.emit('recalled');
 }
 function regress() {
-  Hud.fadeIn = resetting ? 0.3 : 0;
-  resetting = false;
   if (!player.has('regression')) { stage.told = []; record.bossTries = 0; }
-  regression.regress();
-  shots = [];
+  const had = regression.moment;
+  shots = regression.regress();
+  if (had && !regression.moment) Hud.say('벗어날 수 없는 순간이라 시간의 틈으로 돌아왔습니다');
+  if (had && regression.latest === regression.moment) { showMoment(); return; } // 저장한 순간으로
   Effects.clear();
   camera.snap(player, level);
   Hud.rewind = player.has('regression') ? 0.5 : 0;
@@ -150,8 +152,8 @@ function update(dt) {
     if (stage.update(dt, player) && player.has('regression')) regression.save();
     learningSystem.update([...enemies, ...shots], player);
     resolveBattle(player, enemies, shots);
-    if (regression.watch() && !player.dead) Events.emit('momentLost', player.origin); // 다치는 순간 기억이 깨진다
-    if (recalling && regression.moment) recall(); else if (anchoring) trySave();
+    regression.update(dt);
+    if (recalling) recall(); else if (anchoring) trySave();
     recalling = anchoring = false;
     if (stage.cleared && !ended && !player.dead) finish();
     Feedback.update(player, dt);
@@ -160,7 +162,8 @@ function update(dt) {
     Hud.update(dt);
     const fallen = player.y > world.bottom;
     if (fallen && !player.dead && !player.has('regression')) player.die(1);
-    if (resetting || (fallen && player.has('regression')) || player.deadTime > deathTime()) regress();
+    const hurry = player.dead && player.has('regression') && Input.wasPressed(...KEYS.regress); // 쓰러진 뒤 U: 기다리지 않는다
+    if ((fallen && player.has('regression')) || hurry || player.deadTime > deathTime()) regress();
     else camera.update(player, level, dt);
   }
   Input.endStep();
@@ -228,7 +231,7 @@ function render(alpha) {
   ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
   if (slow.active) Hud.drawSlow(ctx, VIEW_W, VIEW_H);
   Hud.drawBlur(ctx, VIEW_W, VIEW_H, player.dead ? 0 : player.anatomy.blur, calmMotion.matches);
-  Hud.drawDeathFade(ctx, VIEW_W, VIEW_H, Math.max((player.deadTime - 0.6) / 0.5, player.state.current.darkness?.(player) ?? 0, Hud.fadeIn / 0.3));
+  Hud.drawDeathFade(ctx, VIEW_W, VIEW_H, Math.max((player.deadTime - 0.6) / 0.5, 0));
   if (!player.has('regression')) Hud.drawGameOver(ctx, VIEW_W, VIEW_H, (player.deadTime - 0.8) / 0.4);
   Hud.drawRecall(ctx, VIEW_W, VIEW_H);
   Hud.drawBody(ctx, player.anatomy);

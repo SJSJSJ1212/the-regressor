@@ -63,11 +63,6 @@ const HUMANOID_CLIPS = {
     pose({ lean: -0.4, head: -0.2, hipF: 0.45, kneeF: 0.2, hipB: 0.05, kneeB: 0.8, armF: 2.3, elbowF: 0.3, armB: 1.6, elbowB: 0.3, sword: 3.6 })] },
   hurt: { duration: 1, loop: false, keys: [ // 맞고도 버틴다
     pose({ lean: 0.55, head: 0.35, hipF: 0.35, kneeF: 0.9, hipB: 0.9, kneeB: 1.3, armF: -0.3, elbowF: 0.5, armB: 0.9, elbowB: 1.7, sword: -1.3 })] },
-  // 회귀 리셋 (game/skills/regression-reset.js)
-  resetRaise: { duration: 1, loop: false, keys: [ // 단검을 거꾸로 쥐고 높이 든다
-    pose({ lean: -0.04, head: 0.22, hipF: -0.16, hipB: 0.2, armF: 1.75, elbowF: 0.75, armB: 0.3, elbowB: 0.5, sword: -0.75 })] },
-  resetStrike: { duration: 1, loop: false, keys: [ // 가슴으로 당긴다. 이때 화면이 어두워진다
-    pose({ lean: 0.2, head: 0.35, hipF: -0.1, kneeF: 0.3, hipB: 0.25, kneeB: 0.45, armF: 1.0, elbowF: 1.2, armB: 0.8, elbowB: 1.6, sword: -1.0 })] },
   press: { duration: 1, loop: false, keys: [ // 무기를 밟고 누른다
     pose({ lean: 0.45, hipF: 0.9, kneeF: 1.9, hipB: 1.1, kneeB: 2.0, armF: -0.6, armB: 1.3, elbowB: 0.2, sword: -1.5 })] },
   vault: { duration: 1, loop: false, keys: [ // 몸을 말고 먼 쪽 손을 뻗어 상대를 짚는다

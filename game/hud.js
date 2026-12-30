@@ -3,18 +3,16 @@ const Hud = {
   message: '', messageTime: 0, // 잠깐 떴다 사라지는 안내
   rewind: 0,                   // 회귀 연출이 남은 시간
   recall: 0,                   // 전투 회귀의 암전이 걷히는 남은 시간
-  fadeIn: 0,                   // 암전에서 돌아오는 남은 시간
   combo: 0, comboTime: 0,      // 연속으로 맞힌 횟수
   addCombo() { this.combo = this.comboTime > 0 ? this.combo + 1 : 1; this.comboTime = 1.2; },
   say(text) { this.message = text; this.messageTime = 2.2; },
   told: '', key: '', toldTime: 0, // 화면 아래의 이야기와 조작 안내
   tell(text = '', key = '') { this.told = text; this.key = key; this.toldTime = 6.5; },
   bossShown: 1,                // 보스 생명 표시가 천천히 줄어드는 자국
-  reset() { this.bossShown = 1; this.toldTime = this.messageTime = this.fadeIn = this.recall = this.rewind = this.comboTime = 0; },
+  reset() { this.bossShown = 1; this.toldTime = this.messageTime = this.recall = this.rewind = this.comboTime = 0; },
   update(dt) {
     this.messageTime = Math.max(0, this.messageTime - dt);
     this.toldTime = Math.max(0, this.toldTime - dt);
-    this.fadeIn = Math.max(0, this.fadeIn - dt);
     this.recall = Math.max(0, this.recall - dt);
     this.rewind = Math.max(0, this.rewind - dt);
     this.comboTime = Math.max(0, this.comboTime - dt);

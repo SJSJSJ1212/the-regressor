@@ -57,9 +57,9 @@ injuries: {
 모든 캐릭터는 같은 키를 씁니다. 캐릭터마다 다른 것은 Shift에 넣습니다.
 - 공격 스킬: `states: { smash: attackSkill(공격 데이터) }`와 `skills: { smash: { name, button: 'skill', charges: 1, cooldown: 4, where: 'ground' } }` (예: `game/skills/shoulder-charge.js`)
 - 움직임이 없는 스킬: 상태 대신 `run(p)`를 적습니다 (예: `game/skills/time-anchor.js`)
-- 다른 동작 중에도 쓰는 스킬은 `anytime: true`, 조건이 있으면 `when: p => ...`를 적습니다.
+- 다른 동작 중에도 쓰는 스킬은 `anytime: true`를 적습니다.
 - 팔다리가 얼마나 쉽게 잘리는지는 `physique.severResistance`로 정합니다. 작을수록 쉽게 잘립니다.
-- 회귀 능력이 있으면 `regressionReset: REGRESSION_RESET.skill`(U)과 `battleRecall: BATTLE_RECALL`(U, 기억한 순간이 있을 때), `timeAnchor: TIME_ANCHOR`(Shift)를 넣습니다.
+- 회귀 능력이 있으면 `battleRecall: BATTLE_RECALL`(U)과 `timeAnchor: TIME_ANCHOR`(Shift)를 넣습니다.
 
 ## 예시
 ```js

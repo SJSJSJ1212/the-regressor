@@ -15,9 +15,7 @@ Characters.define({
   weave: { window: 0.22, cooldown: 0.45 }, // 약한 대신 흘리고 튕겨 내는 감각이 좋다
   parry: { window: 0.16, recovery: 0.38 },
   skills: { timeAnchor: TIME_ANCHOR,                    // Shift: 지금의 전투를 기억한다
-    battleRecall: BATTLE_RECALL,                        // U: 다치지 않았으면 기억한 순간으로 즉시 돌아간다
-    regressionReset: REGRESSION_RESET.skill },           // U: 기억이 없으면 시간의 틈으로 돌아간다
-  states: { regressionReset: REGRESSION_RESET.state },
+    battleRecall: BATTLE_RECALL },                      // U: 기억한 순간으로 즉시 돌아간다. 다쳤어도 된다
   specialAbility: {
     regression: true, // 쓰러지면 세이브 포인트로 회귀한다
     learning: true    // 겪은 공격을 기억해 미래를 본다 (game/learning.js)
