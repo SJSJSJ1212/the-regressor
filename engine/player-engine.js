@@ -1,0 +1,260 @@
+// Player Engine: 모든 플레이어 캐릭터가 함께 쓰는 조작·이동·전투의 몸통.
+// 입력을 받아 상태(player-states.js)가 허락한 행동을 하고, 수치는 전부 character(character.js)에서 읽는다.
+// 특정 캐릭터를 위한 if문을 여기에 넣지 않는다. 다른 점은 Character Data에 적는다.
+class PlayerEngine {
+  // keys: { left, right, jump, sprint, dodge, attack, parry, swap } 행동마다 키 목록
+  constructor(spawn, character, keys) {
+    this.spawn = spawn;       // 시작할 때 발이 놓이는 위치
+    this.keys = keys;
+    this.become(character);
+  }
+  // 이 캐릭터가 되어 처음 상태로 시작한다
+  become(character) {
+    this.character = character;
+    this.w = character.body.w; this.h = character.body.h; // 충돌 상자 (그림보다 조금 작음)
+    this.mass = character.body.mass;
+    this.states = { ...PLAYER_STATES, ...character.states };
+    this.reset();
+  }
+  has(trait) { return !!this.character.traits[trait]; }
+  reset() {
+    this.x = this.prevX = this.spawn.x - this.w / 2;
+    this.y = this.prevY = this.spawn.y - this.h;
+    this.vx = this.vy = 0;
+    this.gravityScale = 1;
+    this.contacts = Collision.noContacts();
+    this.grounded = true;
+    this.landImpact = this.landLag = 0; // 마지막 착지의 충격(0~1)과 웅크리는 시간
+    this.lagVx = this.sway = 0;         // 관성으로 상체가 쏠리는 정도
+    this.weaponIndex = 0;
+    this.arms = new Armament(this.loadout.weapon);
+    this.vault = null;      // 넘어가는 중인 상대 { enemy, dir, flying, from, spin }
+    this.facing = 1;
+    this.turn = 1;          // 그림의 방향. facing을 부드럽게 따라간다
+    this.state = new StateMachine(this.states, 'idle');
+    this.abilities = new AbilitySet(this.character.abilities);
+    this.dodge = null;      // 마지막 회피 { from 출발할 때의 몸, passed 성공했는지, chain 몇 번째 연속 회피인지 }
+    this.jumpWait = this.dodgeWait = this.attackWait = this.parryWait = 0; // 미리 누른 키를 기억하는 시간
+    this.coyote = 0;
+    this.jumping = false;   // 점프 키로 올라가는 중인지 (짧은 점프 판정용)
+    this.action = null;     // 진행 중인 검 공격
+    this.combo = 0;         // 몇 번째 연타인지
+    this.comboLeft = 0;     // 연타가 이어지는 남은 시간
+    this.stride = 0;        // 발소리를 내기 위한 이동 거리
+    this.anim = new Animator(this.character.look.clips, 'idle');
+  }
+  get origin() { return { x: this.x + this.w / 2, y: this.y + this.h }; } // 두 발 사이
+  get inputDir() { return Input.isDown(...this.keys.right) - Input.isDown(...this.keys.left); }
+  get dead() { return this.state.is('dead'); }
+  get deadTime() { return this.dead ? this.state.time : 0; }
+  get parrying() { return this.state.is('parry') && this.state.time <= this.character.parry.window; }
+  get swingMomentum() { return this.action ? WeaponPhysics.momentum(this.action.attack, this.arms.held) : 0; }
+  get dodging() { return this.state.is('dodge'); }
+  get weaving() { return this.state.is('weaving') || (this.dodging && this.dodge.chain > 0); } // 잔상이 남는 동안
+  get dodgeProgress() { return Math.min(1, this.state.time / this.character.evade.time); }
+  get weaveClip() { const { clips } = this.character.evade.weave; return clips[this.dodge.chain % clips.length]; }
+  get loadout() { return this.character.weapons[this.weaponIndex]; } // 지금 쓰는 무기와 콤보
+  get combos() { return this.loadout.moveset.combo; }
+  get rest() { // 평소 무기를 든 위치. 긴 무기는 그만큼 길다
+    const { moveset, weapon } = this.loadout;
+    return { ...moveset.rest, length: moveset.rest.length * (weapon.reach ?? 1) };
+  }
+  // 슈퍼아머로 버티는 중인지. 무기 충돌에만 쓰이고, 몸에 맞으면 똑같이 죽는다
+  get armored() { return !!this.action && !!this.character.armor?.phases.includes(this.action.phase); }
+  get grip() { return this.character.body.grip * (this.armored ? this.character.armor.grip : 1); }
+  // 실제로 맞는 영역. 회피하며 몸을 낮추면 함께 낮아진다
+  get hurtbox() {
+    const low = this.state.current.low && this.character.evade.bodyHeight || this.h;
+    return { x: this.x, y: this.y + this.h - low, w: this.w, h: low };
+  }
+  emit(name, extra) { Events.emit(name, { ...this.origin, facing: this.facing, ...extra }); }
+
+  update(dt, world) {
+    this.prevX = this.x; this.prevY = this.y;
+    this.readTimers(dt);
+
+    if (this.state.allows('swap')) this.trySwap();
+    if (this.state.allows('skill')) this.trySkills();
+    if (this.state.allows('dodge')) this.tryDodge();
+    if (this.state.allows('parry')) this.tryParry();
+    if (this.state.allows('attack')) this.tryAttack();
+    this.state.update(this, dt);
+    if (this.state.allows('move')) this.move(dt);
+    if (this.state.allows('jump')) this.tryJump();
+
+    this.fall(dt, world);
+    this.state.settle(this);
+    this.turn = this.state.current.turn?.(this) ?? lerp(this.turn, this.facing, damp(24, dt));
+    if (this.arms.update(dt, world, this, !this.dead)) this.emit('pickUp');
+    Body.updateSway(this, dt);
+    this.countSteps(dt);
+    this.animate(dt);
+  }
+  readTimers(dt) {
+    const { jump, evade, combat, parry } = this.character;
+    const wait = (keys, time, left) => Input.wasPressed(...keys) ? time : left - dt;
+    this.jumpWait = wait(this.keys.jump, jump.buffer, this.jumpWait);
+    this.dodgeWait = wait(this.keys.dodge, evade.buffer, this.dodgeWait);
+    this.attackWait = wait(this.keys.attack, combat.buffer, this.attackWait);
+    this.parryWait = wait(this.keys.parry, parry.buffer, this.parryWait);
+    this.coyote = this.grounded ? jump.coyote : this.coyote - dt;
+    this.comboLeft -= dt;
+    this.abilities.update(dt, this);
+  }
+  fall(dt, world) {
+    if (this.vy >= 0) this.jumping = false;
+    const holding = !this.jumping || Input.isDown(...this.keys.jump);
+    this.gravityScale = this.grounded ? 1
+      : this.state.current.gravity?.(this) ?? Physics.airGravity(this.vy, this.character.jump.gravity, holding);
+    const wasGrounded = this.grounded, speed = this.vy;
+    Physics.step(this, world, dt);
+    if (!this.grounded || wasGrounded) return;
+    const { landing } = this.character, impact = Body.impact(speed, landing);
+    this.landImpact = impact;
+    this.landLag = landing.lag + landing.heavyLag * impact * impact;
+    this.emit(impact > 0.6 ? 'landHeavy' : 'land', { impact });
+  }
+
+  // 위빙 상태에서는 재사용 시간과 횟수를 따지지 않고 바로 이어진다
+  tryDodge() {
+    if (this.dodgeWait <= 0) return;
+    const chained = this.state.is('weaving');
+    if (chained ? !this.grounded : !this.abilities.ready('dodge', this)) return;
+    if (!chained) this.abilities.use('dodge');
+    this.dodgeWait = 0;
+    const { x, y, w, h } = this;
+    // 이어진 회피는 이미 성공한 흐름이라 맞기 전까지 계속 이어갈 수 있다
+    this.dodge = { from: { x, y, w, h }, passed: chained, chain: chained ? this.dodge.chain + 1 : 0 };
+    this.state.change(this, 'dodge');
+  }
+  // 공격이 스쳐 지나갔다. 회피가 끝나면 위빙 상태가 된다
+  evaded() {
+    const { weave } = this.character.evade;
+    if (!weave || this.dodge.passed) return;
+    this.dodge = { ...this.dodge, passed: true };
+    this.emit('evade', { slow: weave.slow, color: weave.ghost.color });
+  }
+  trySkills() {
+    for (const [id, skill] of Object.entries(this.character.skills)) {
+      if (!Input.wasPressed(...skill.keys) || !this.abilities.ready(id, this)) continue;
+      this.abilities.use(id);
+      this.state.change(this, id);
+      return;
+    }
+  }
+  trySwap() {
+    const { weapons } = this.character;
+    if (!Input.wasPressed(...this.keys.swap) || weapons.length < 2 || !this.arms.held) return;
+    this.weaponIndex = (this.weaponIndex + 1) % weapons.length;
+    this.arms = new Armament(this.loadout.weapon);
+    this.comboLeft = 0; // 다른 무기의 콤보는 1타부터
+    this.emit('swap', { weapon: this.loadout.weapon });
+  }
+  tryJump() {
+    if (this.jumpWait <= 0) return;
+    if (this.coyote <= 0) {
+      if (!this.abilities.ready('airJump', this)) return;
+      this.abilities.use('airJump');
+    }
+    this.leap(this.character.jump.speed);
+    this.jumping = true;
+    this.emit('jump');
+  }
+  leap(speed) { // 위로 튀어 오른다. 공중에서 베던 동작은 이어진다
+    this.vy = -speed;
+    this.grounded = false;
+    this.jumpWait = this.coyote = 0;
+    this.jumping = false;
+    if (!this.action) this.state.change(this, 'jump');
+  }
+  stepOnAttack(enemy) { // 적의 공격을 밟았다: 무기를 누르고 상대를 넘어간다
+    const dir = Math.sign(enemy.origin.x - this.origin.x) || -enemy.facing;
+    this.vault = { enemy, dir, flying: false, from: 0, spin: 0 };
+    this.jumping = false;
+    this.state.change(this, 'vault');
+  }
+  tryParry() {
+    if (this.parryWait <= 0 || !this.grounded || !this.arms.held) return;
+    this.parryWait = 0;
+    this.facing = this.inputDir || this.facing;
+    this.state.change(this, 'parry');
+  }
+  // 패링 성공: 받은 운동량만큼 뒤로 밀리지만 바로 움직일 수 있다
+  parried(dir, momentum) {
+    const load = WeaponPhysics.load({ momentum: 0, hardness: this.arms.held.hardness, grip: this.character.parry.brace }, { momentum, hardness: 1 });
+    Body.push(this, dir * momentum * 0.7 * Math.min(load, 1.5));
+    this.state.change(this, 'idle');
+  }
+  // 무기끼리 부딪혀 졌다
+  loseClash(outcome, dir, momentum) {
+    this.state.change(this, 'recoil');
+    Body.push(this, dir * momentum);
+    if (outcome !== 'drop') return;
+    this.arms.drop(this.origin.x, this.origin.y - 66, dir, momentum);
+    this.emit('disarm');
+  }
+  tryAttack() {
+    if (this.attackWait <= 0 || !this.arms.held) return;
+    const { combos } = this, { chainAt, comboTime } = this.character.combat;
+    const last = this.combo === combos.length - 1; // 마지막 일격은 빈틈이 끝나야 한다
+    const chain = this.action && this.action.phase === 'recovery' && this.action.progress >= chainAt && !last;
+    if (this.action && !chain) return;
+    this.combo = this.comboLeft > 0 ? (this.combo + 1) % combos.length : 0;
+    this.facing = this.inputDir || this.facing;
+    this.state.change(this, 'attack');
+    const attack = WeaponPhysics.fit(combos[this.combo], this.arms.held, this.character.body.strength), pose = this.anim.pose;
+    this.action = new AttackAction(attack, { ...attack.ready, angle: pose.sword, length: pose.blade * this.rest.length });
+    this.comboLeft = this.action.remaining + comboTime;
+    this.attackWait = 0;
+  }
+  die(dir, momentum = 12000) { // dir: 밀려나는 방향, momentum: 맞은 무기의 운동량
+    this.state.change(this, 'dead');
+    this.facing = -dir;
+    this.vx = dir * momentum / Body.mass(this); this.vy = -260;
+    this.jumping = false;
+  }
+  move(dt) {
+    const dir = this.inputDir, a = this.action, m = this.character.move;
+    if (dir && !a) this.facing = dir; // 베는 동안에는 방향 고정
+    const speed = a && this.grounded ? m.speed * m.attack
+      : Input.isDown(...this.keys.sprint) ? m.sprint : m.speed;
+    Body.drive(this, dir * speed * (this.state.current.moveScale ?? 1), m.force, dt);
+  }
+  countSteps(dt) {
+    const speed = Math.abs(this.vx), fast = speed > this.character.move.speed + 20;
+    if (!this.grounded || speed < 60 || this.dodging || this.dead) return;
+    this.stride += speed * dt;
+    if (this.stride < (fast ? 100 : 80)) return;
+    this.stride = 0;
+    this.emit('step', { fast });
+  }
+
+  animate(dt) {
+    if (this.action) { this.animateAttack(dt); return; }
+    const a = this.anim, m = this.character.move;
+    a.play(...this.state.current.clip(this));
+    // 발이 미끄러져 보이지 않게 달리는 속도에 맞춰 재생
+    const pace = { run: m.speed, sprint: m.sprint }[a.name];
+    a.update(dt, pace ? Math.max(0.4, Math.abs(this.vx) / pace) : 1);
+  }
+  animateAttack(dt) {
+    const { phase, progress, attack } = this.action;
+    if (phase === 'windup') this.anim.play(attack.clips.ready, attack.windup);
+    else if (phase === 'active') this.anim.play(attack.clips.strike, attack.active * 0.8);
+    else if (progress > 0.5) this.anim.play('idle', attack.recovery * 0.5);
+    this.anim.update(dt);
+    const { rest } = this, w = this.action.weapon(rest); // 검은 실제 판정과 같은 각도로 그린다
+    this.anim.pose = { ...this.anim.pose, sword: w.angle, blade: w.length / rest.length };
+  }
+  draw(ctx, alpha) {
+    const x = lerp(this.prevX, this.x, alpha) + this.w / 2;
+    const y = lerp(this.prevY, this.y, alpha) + this.h;
+    this.character.look.draw(ctx, x, y, this.turn, Body.leaned(this.anim.pose, this), this.drawing);
+  }
+  get drawing() { return { look: this.character.look, weapon: this.arms.held, spin: this.vault ? this.vault.spin : 0 }; }
+  // 지금 모습을 기억해 두었다가 잔상으로 그리는 함수. tint: 한 가지 색으로 칠할 때
+  afterimage(tint) {
+    const { x, y } = this.origin, { turn, drawing, character } = this, { pose } = this.anim;
+    return ctx => character.look.draw(ctx, x, y, turn, pose, { ...drawing, tint });
+  }
+}

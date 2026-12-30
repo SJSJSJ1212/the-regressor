@@ -1,0 +1,94 @@
+// 시침의 기사: 시계 얼굴에 찢어진 외투, 거대한 시곗바늘을 든 적의 그림과 몸동작
+// lean 몸 기울기, crouch 몸 낮춤, foot 앞뒤 발 벌림, step 걸음 높이, tilt 머리 기울기
+const KNIGHT_STAND = { lean: 0.05, crouch: 0, foot: 13, step: 0, tilt: 0 };
+const knight = changes => ({ ...KNIGHT_STAND, ...changes });
+
+const CLOCK_KNIGHT_CLIPS = {
+  idle: { duration: 3, loop: true, keys: [knight({}), knight({ crouch: 3, tilt: 0.06 })] },
+  walk: { duration: 0.9, loop: true, keys: [
+    knight({ lean: 0.12, foot: 20 }), knight({ lean: 0.14, foot: 0, step: 7, crouch: -2 }),
+    knight({ lean: 0.12, foot: -20 }), knight({ lean: 0.14, foot: 0, step: -7, crouch: -2 })] },
+  thrustReady: { duration: 1, loop: false, keys: [knight({ lean: -0.2, crouch: 12, foot: 22, tilt: 0.15 })] },
+  thrustStrike: { duration: 1, loop: false, keys: [knight({ lean: 0.42, crouch: 14, foot: 32, tilt: -0.2 })] },
+  slamReady: { duration: 1, loop: false, keys: [knight({ lean: -0.22, crouch: -4, foot: 16, tilt: -0.15 })] },
+  slamStrike: { duration: 1, loop: false, keys: [knight({ lean: 0.5, crouch: 18, foot: 28, tilt: -0.1 })] },
+  sweepReady: { duration: 1, loop: false, keys: [knight({ lean: 0.3, crouch: 26, foot: 26, tilt: -0.25 })] },
+  sweepStrike: { duration: 1, loop: false, keys: [knight({ lean: 0.2, crouch: 24, foot: 32, tilt: -0.1 })] },
+  stagger: { duration: 1, loop: false, keys: [knight({ lean: -0.38, crouch: 12, foot: 20, tilt: -0.35 })] },
+  dead: { duration: 0.5, loop: false, keys: [knight({ lean: -0.2, crouch: 20 }), knight({ lean: 0.9, crouch: 50, foot: 24, tilt: 0.5 })] }
+};
+
+function drawClockKnight(ctx, x, y, e) {
+  const p = Body.leaned(e.anim.pose, e), armed = !e.arms || !!e.arms.held, paint = c => e.flash > 0 ? '#fff6e0' : c; // 맞은 순간 하얗게
+  const shape = (color, draw) => { ctx.fillStyle = paint(color); ctx.beginPath(); draw(); ctx.fill(); };
+  const line = (points, width, color) => {
+    ctx.strokeStyle = paint(color); ctx.lineWidth = width; ctx.beginPath();
+    points.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.stroke();
+  };
+  ctx.save();
+  if (e.state === 'dead') ctx.globalAlpha = clamp(1.4 - e.timer, 0, 1);
+  ctx.translate(x, y);
+  ctx.scale(e.facing, 1);
+  ctx.lineCap = ctx.lineJoin = 'round';
+
+  const hip = { x: 0, y: -62 + p.crouch };
+  const up = d => ({ x: hip.x + Math.sin(p.lean) * d, y: hip.y - Math.cos(p.lean) * d });
+  const shoulder = up(44), neck = up(52);
+
+  // 다리
+  [[-p.foot, Math.max(0, -p.step), '#231a26'], [p.foot, Math.max(0, p.step), '#30232f']].forEach(([fx, lift, c]) => {
+    line([hip, { x: fx * 0.7 + 5, y: (hip.y - lift) / 2 }, { x: fx, y: -6 - lift }], 12, c);
+    line([{ x: fx, y: -4 - lift }, { x: fx + 9, y: -4 - lift }], 8, c);
+  });
+
+  // 두 마디 팔: 손이 시곗바늘을 잡도록 팔꿈치 위치를 계산
+  const arm = (hand, color) => {
+    const dx = hand.x - shoulder.x, dy = hand.y - shoulder.y, d = Math.max(1, Math.hypot(dx, dy));
+    const bone = Math.max(30, d / 2 + 0.1), h = Math.sqrt(bone * bone - d * d / 4);
+    const elbow = { x: shoulder.x + dx / 2 - dy / d * h, y: shoulder.y + dy / 2 + dx / d * h };
+    line([shoulder, elbow, hand], 11, color);
+    shape('#b88d45', () => ctx.arc(hand.x, hand.y, 6, 0, 7));
+  };
+  const w = e.weapon, dir = { x: Math.sin(w.angle), y: Math.cos(w.angle) };
+  const along = d => ({ x: w.x + dir.x * d, y: w.y + dir.y * d });
+  arm(along(-w.length * 0.15), '#3b1c2d');
+
+  // 찢어진 외투
+  shape('#56273d', () => {
+    const l = up(48), r = up(46);
+    ctx.moveTo(l.x - 17, l.y + 4); ctx.quadraticCurveTo(neck.x, neck.y - 8, r.x + 17, r.y + 5);
+    ctx.lineTo(hip.x + 16, hip.y);
+    [[24, 34], [13, 27], [7, 41], [-5, 29], [-15, 45], [-23, 31], [-33, 38]] // 찢어진 밑단 (땅 아래로는 안 내려감)
+      .forEach(([hx, hy]) => ctx.lineTo(hx, Math.min(-2, hip.y + hy)));
+    ctx.lineTo(hip.x - 15, hip.y - 4);
+  });
+  line([up(40), up(2)], 3, '#b88d45');
+  line([{ x: hip.x - 14, y: hip.y }, { x: hip.x + 15, y: hip.y }], 5, '#2d1521');
+
+  // 시계 얼굴
+  ctx.save();
+  ctx.translate(neck.x + 3, neck.y - 16); ctx.rotate(p.lean * 0.4 + p.tilt);
+  shape('#b88d45', () => ctx.arc(0, 0, 19, 0, 7));
+  shape('#f0e6cd', () => ctx.arc(0, 0, 15, 0, 7));
+  for (let i = 0; i < 12; i += 3) {
+    const a = i * Math.PI / 6;
+    line([{ x: Math.sin(a) * 11, y: Math.cos(a) * 11 }, { x: Math.sin(a) * 13, y: Math.cos(a) * 13 }], 2, '#4a2338');
+  }
+  line([{ x: 0, y: 0 }, { x: 7, y: -4 }], 3, '#4a2338');
+  line([{ x: 0, y: 0 }, { x: -2, y: 10 }], 2, '#4a2338');
+  line([{ x: -12, y: -8 }, { x: -6, y: -5 }, { x: -7, y: 1 }], 1.2, '#8d7a63'); // 금
+  ctx.restore();
+
+  // 시곗바늘 무기: 날 끝은 실제 판정의 끝과 같다
+  if (armed) {
+  const s = Math.sign(w.length) || 1, side = { x: dir.y, y: -dir.x };
+  const blade = Math.min(70, Math.abs(w.length) * 0.45) * s, neckAt = w.length - blade, wide = 11;
+  line([along(-w.length * 0.35), along(neckAt)], 6, '#2a2029');
+  const at = (d, off) => { const q = along(d); return [q.x + side.x * off, q.y + side.y * off]; };
+  shape('#e2d3ac', () => { ctx.moveTo(...at(w.length, 0)); ctx.lineTo(...at(neckAt + blade * 0.25, wide));
+    ctx.lineTo(...at(neckAt, 0)); ctx.lineTo(...at(neckAt + blade * 0.25, -wide)); });
+  line([along(neckAt), along(w.length - 6 * s)], 1.5, '#8a6a34');
+  }
+  arm(along(w.length * 0.08), '#6b3049');
+  ctx.restore();
+}

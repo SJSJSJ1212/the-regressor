@@ -1,0 +1,25 @@
+// 무기 데이터. 새 무기는 여기에 추가하고 캐릭터의 weapons나 ENEMY_TYPES의 weapon에 넣는다.
+//   mass     무거울수록 느리고 강하다     hardness  충돌에서 버티는 강도
+//   reach    공격 궤적 길이 배율(생략하면 1)   length, look  그림 (edge는 날의 어두운 쪽)
+const WEAPONS = {
+  schoolSword: { name: '한손검', mass: 3, hardness: 1, length: 58, look: { blade: '#eef6fa', edge: '#8fa6b8', grip: '#c9a14f', wide: 4 } },
+  longsword: { name: '롱소드', mass: 4.5, hardness: 1.2, reach: 1.18, length: 62, look: { blade: '#e3edf2', edge: '#74899a', grip: '#8b6a3a', wide: 5 } },
+  greatsword: { name: '대검', mass: 11, hardness: 1.4, length: 104, look: { blade: '#c6ced2', edge: '#5d676e', grip: '#6e4a2c', wide: 11 } },
+  clockHand: { name: '시곗바늘', mass: 12, hardness: 1, length: 150, look: { blade: '#e2d3ac', grip: '#2a2029', wide: 9 } }
+};
+
+function drawLooseWeapon(ctx, loose) {
+  if (!loose) return;
+  const { length, look } = loose.weapon;
+  // 세워진 만큼 들어 올려 그려야 구를 때 바닥에 파묻히지 않는다
+  const lift = loose.stuck ? 0 : Math.max(0, Math.abs(Math.cos(loose.angle)) * length / 2 - loose.h / 2);
+  ctx.save();
+  ctx.translate(loose.x + loose.w / 2, loose.y + loose.h / 2 - lift);
+  ctx.rotate(-loose.angle);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = look.grip; ctx.lineWidth = look.wide + 1;
+  ctx.beginPath(); ctx.moveTo(0, -length * 0.5); ctx.lineTo(0, -length * 0.25); ctx.moveTo(-6, -length * 0.25); ctx.lineTo(6, -length * 0.25); ctx.stroke();
+  ctx.strokeStyle = look.blade; ctx.lineWidth = look.wide;
+  ctx.beginPath(); ctx.moveTo(0, -length * 0.25); ctx.lineTo(0, length * 0.5); ctx.stroke();
+  ctx.restore();
+}

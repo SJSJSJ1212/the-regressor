@@ -1,0 +1,65 @@
+// 게임에서 일어난 일 → 소리와 이펙트. 느낌을 바꾸고 싶으면 이 파일을 수정한다.
+const PARRY_SLOW = { scale: 0.25, seconds: 0.18 }; // 패링 성공 순간의 슬로우모션 (모든 적 공통)
+const STEP_SLOW = { scale: 0.3, seconds: 0.12 };   // 공격을 밟은 순간
+
+const Feedback = {
+  ghostWait: 0,
+  init(sound, slow) {
+    this.slow = slow;
+    Events.on((name, data) => {
+      sound.play(name);
+      if (this[name]) this[name](data);
+    });
+  },
+  jump(p) { Effects.dust(p.x, p.y, 0, 5); },
+  land(p) { Effects.dust(p.x, p.y, 0, 5 + p.impact * 10); Effects.shake = Math.max(Effects.shake, p.impact * 6); },
+  landHeavy(p) { // 높은 곳에서 떨어질수록 크게 울린다
+    Effects.dust(p.x, p.y, 0, 18);
+    Effects.ring(p.x, p.y, 60 + p.impact * 50, '#c3d3c4');
+    Effects.shake = Math.max(Effects.shake, 6 + p.impact * 12);
+  },
+  heavyStep(p) { Effects.dust(p.x, p.y, 0, 3); Effects.shake = Math.max(Effects.shake, 1.5); },
+  clash(h) { Effects.hit(h.x, h.y, h.dir, '#ffd27a', 1.8); },
+  disarm() { Hud.say('검을 놓쳤습니다! 다가가면 줍습니다'); },
+  weaponStick(p) { Effects.hit(p.x, p.y, 0, '#c3d3c4', 0.5); },
+  dodge(p) { Effects.dust(p.x, p.y, -p.facing, 9); this.ghostWait = 0; },
+  weave(p) { Effects.dust(p.x, p.y, -p.facing, 5); this.ghostWait = 0; },
+  evade(p) { // 공격이 스쳐 간 순간
+    Effects.ring(p.x, p.y - 45, 60, p.color);
+    if (p.slow) this.slow.start(p.slow);
+  },
+  armor(h) { Effects.ring(h.x, h.y, 110, '#ffb27a'); },
+  swap(p) { Hud.say(p.weapon.name); },
+  step(p) { if (p.fast) Effects.dust(p.x, p.y, -p.facing, 3); },
+  hit(h) { Effects.hit(h.x, h.y, h.dir, '#fff1c9', 1); Hud.addCombo(); },
+  hitHeavy(h) { Effects.hit(h.x, h.y, h.dir, '#ffe2a8', 2.2); Hud.addCombo(); },
+  death(h) { Effects.hit(h.x, h.y, h.dir, '#ff6b57', 2.5); },
+  parry(h) {
+    Effects.hit(h.x, h.y, h.dir, '#bff4ff', 2.6);
+    Effects.ring(h.x, h.y, 130, '#ffffff');
+    this.slow.start(PARRY_SLOW);
+  },
+  attackStep(p) {
+    Effects.ring(p.x, p.y, 70, '#bff4ff');
+    Effects.dust(p.x, p.y, 0, 8);
+    this.slow.start(STEP_SLOW);
+  },
+  enemyDown(h) { Effects.ring(h.x, h.y, 150, '#ffe2a8'); },
+
+  // 한 가지 색의 잔상. 팔다리가 겹친 곳이 진해지지 않게 따로 그려 두고 통째로 옅게 한다
+  silhouette(player, color) {
+    const { x, y } = player.origin, image = document.createElement('canvas'), draw = player.afterimage(color);
+    image.width = 440; image.height = 300;
+    const ctx = image.getContext('2d');
+    ctx.translate(220 - x, 240 - y);
+    draw(ctx);
+    return target => target.drawImage(image, x - 220, y - 240);
+  },
+  update(player, dt) { // 회피와 위빙의 잔상
+    if ((!player.dodging && !player.weaving) || (this.ghostWait -= dt) > 0) return;
+    const ghost = player.weaving ? player.character.evade.weave.ghost : { color: null, life: 0.22, every: 0.03 };
+    const draw = ghost.color ? this.silhouette(player, ghost.color) : player.afterimage(), alpha = ghost.color ? 0.5 : 0.3;
+    this.ghostWait = ghost.every;
+    Effects.add(ghost.life, (ctx, t) => { ctx.globalAlpha = alpha * t; draw(ctx); });
+  }
+};

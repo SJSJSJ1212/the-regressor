@@ -1,0 +1,102 @@
+// 배경과 지형 그림: 새벽 도시 위에 멈춘 거대한 시계가 떠 있는 세계
+const Scenery = {
+  // 배경은 시작할 때 한 번만 그려 두고 매 프레임 복사한다 (성능)
+  init(viewW, viewH) {
+    this.w = viewW; this.h = viewH;
+    this.sky = this.layer(viewW, viewH, c => this.paintSky(c));
+    this.far = this.layer(1600, viewH, c => this.paintCity(c, 7, '#638999', 300, 210, null));
+    this.near = this.layer(1600, viewH, c => this.paintCity(c, 23, '#3f6478', 190, 180, '#f3c98b'));
+  },
+  layer(w, h, paint) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    paint(canvas.getContext('2d'));
+    return canvas;
+  },
+  // 같은 씨앗이면 항상 같은 무작위 수열
+  random(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; },
+
+  paintSky(c) {
+    const g = c.createLinearGradient(0, 0, 0, this.h);
+    g.addColorStop(0, '#1f3f57'); g.addColorStop(0.5, '#6b99a3'); g.addColorStop(0.85, '#e9c9a6');
+    c.fillStyle = g; c.fillRect(0, 0, this.w, this.h);
+    // 깨진 시계
+    c.save();
+    c.translate(890, 235);
+    c.strokeStyle = 'rgba(240,247,240,.5)'; c.lineCap = 'round';
+    c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 165, -0.9, 4.6); c.stroke();
+    c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 146, -0.6, 4.4); c.stroke();
+    for (let i = 0; i < 12; i++) {
+      if (i === 1) continue; // 떨어져 나간 눈금
+      const a = i * Math.PI / 6 - Math.PI / 2, r = i % 3 ? 130 : 118;
+      c.lineWidth = i % 3 ? 3 : 6;
+      c.beginPath(); c.moveTo(Math.cos(a) * r, Math.sin(a) * r); c.lineTo(Math.cos(a) * 138, Math.sin(a) * 138); c.stroke();
+    }
+    c.lineWidth = 6; c.beginPath(); c.moveTo(0, 0); c.lineTo(-52, -48); c.stroke();
+    c.lineWidth = 3; c.beginPath(); c.moveTo(0, 0); c.lineTo(38, -102); c.stroke();
+    c.fillStyle = 'rgba(240,247,240,.5)'; // 떨어진 조각
+    [[128, -132, 9], [160, -112, 6], [149, -158, 5], [186, -146, 4]].forEach(([x, y, r]) => {
+      c.beginPath(); c.moveTo(x - r, y); c.lineTo(x, y - r * 1.5); c.lineTo(x + r, y + r * 0.4); c.fill();
+    });
+    c.restore();
+  },
+  paintCity(c, seed, color, minH, extraH, windowColor) {
+    const rnd = this.random(seed);
+    for (let x = 0; x < 1600;) {
+      const w = Math.min(60 + rnd() * 90, 1600 - x), h = minH + rnd() * extraH, y = this.h - h;
+      c.fillStyle = color; c.fillRect(x, y, w + 1, h);
+      if (rnd() < 0.4) c.fillRect(x + w * 0.4, y - 26, 3, 26);               // 안테나
+      else if (rnd() < 0.4) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + w / 2, y - 42); c.lineTo(x + w, y); c.fill(); } // 첨탑
+      for (let wy = y + 16; windowColor && wy < this.h - 20; wy += 22) {
+        for (let wx = x + 12; wx < x + w - 14; wx += 18) {
+          if (rnd() > 0.16) continue;
+          c.fillStyle = windowColor; c.fillRect(wx, wy, 7, 10);
+        }
+      }
+      x += w;
+    }
+  },
+  drawBackground(ctx, camX, camY, map) {
+    ctx.drawImage(this.sky, 0, 0);
+    const drop = map.height - this.h - camY; // 카메라가 올라간 만큼 건물이 내려간다
+    this.repeat(ctx, this.far, camX * 0.12, drop * 0.12);
+    this.repeat(ctx, this.near, camX * 0.3, drop * 0.3);
+  },
+  repeat(ctx, image, scroll, y) {
+    for (let x = -(scroll % image.width); x < this.w; x += image.width) ctx.drawImage(image, x, y);
+  },
+
+  // 화면에 보이는 타일만 그린다
+  drawTiles(ctx, map, camX, camY) {
+    const s = map.size;
+    const c0 = Math.max(0, Math.floor(camX / s)), c1 = Math.min(map.cols - 1, Math.floor((camX + this.w) / s));
+    const r0 = Math.max(0, Math.floor(camY / s)), r1 = Math.min(map.rows.length - 1, Math.floor((camY + this.h) / s));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      const x = c * s, y = r * s;
+      if (map.isPlatform(c, r)) this.drawPlatform(ctx, x, y, s);
+      else if (map.isSolid(c, r)) this.drawBlock(ctx, map, c, r, x, y, s);
+    }
+  },
+  drawPlatform(ctx, x, y, s) {
+    ctx.fillStyle = '#1b2c3b'; ctx.fillRect(x, y + 9, s, 5);
+    ctx.fillRect(x + s / 2 - 2, y + 12, 4, 9);
+    ctx.fillStyle = '#b98a5c'; ctx.fillRect(x, y, s, 10);
+    ctx.fillStyle = '#e6bd8b'; ctx.fillRect(x, y, s, 3);
+  },
+  drawBlock(ctx, map, c, r, x, y, s) {
+    ctx.fillStyle = '#1d3142'; ctx.fillRect(x, y, s + 0.5, s + 0.5); // 타일 사이 틈 방지
+    ctx.fillStyle = '#273e50';                                      // 벽돌 무늬
+    const shift = r % 2 ? 0 : s / 2;
+    ctx.fillRect(x + 2, y + 3, s - 4, s / 2 - 4);
+    ctx.fillRect(x + 2, y + s / 2 + 2, s / 2 - 4 + shift / 4, s / 2 - 4);
+    if (!map.isSolid(c, r - 1)) { // 윗면
+      ctx.fillStyle = '#7f9a94'; ctx.fillRect(x, y, s + 0.5, 11);
+      ctx.fillStyle = '#c3d3c4'; ctx.fillRect(x, y, s + 0.5, 4);
+      if ((c * 7 + r * 3) % 5 === 0) { // 틈새에 자란 풀
+        ctx.strokeStyle = '#8fb58c'; ctx.lineWidth = 2; ctx.beginPath();
+        [[-6, -9], [0, -13], [5, -8]].forEach(([dx, dy]) => { ctx.moveTo(x + 22, y + 1); ctx.lineTo(x + 22 + dx, y + dy); });
+        ctx.stroke();
+      }
+    }
+  }
+};
