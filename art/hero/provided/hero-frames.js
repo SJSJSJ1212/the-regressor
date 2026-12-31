@@ -20,5 +20,15 @@ const HERO_FRAMES = {
     "fps": 6,
     "matchScale": 1
   },
-  "facing": "right"
+  "facing": "right",
+  "breath": {
+    "image": "breath.png",
+    "frames": 16,
+    "cellW": 72,
+    "cellH": 118,
+    "anchorX": 31,
+    "bodyH": 115,
+    "fps": 10,
+    "matchScale": 0.643
+  }
 };

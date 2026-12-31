@@ -20,6 +20,7 @@
 <div class="bar"><span>← → 또는 A D : 걷기 &nbsp; Shift : 빠르게</span>
   <span>확대 <button data-zoom="2">2×</button><button data-zoom="3" aria-pressed="true">3×</button><button data-zoom="4">4×</button></span>
   <button id="match" aria-pressed="true">걷기 크기를 대기에 맞추기</button>
+  <button id="breath" aria-pressed="true">대기: 숨쉬기 시트</button>
   <label>이동 속도 <input id="speed" type="range" min="20" max="140" value="60"> <b id="speedLabel"></b></label></div>
 <canvas id="view" width="960" height="400"></canvas>
 <div class="bar"><span id="info"></span></div>
@@ -32,11 +33,11 @@ const canvas = document.getElementById('view'), ctx = canvas.getContext('2d');
 const $ = id => document.getElementById(id);
 const GROUND = 340;            // 발바닥이 닿는 화면 y
 const sheets = {};
-for (const name of ['idle', 'walk']) { sheets[name] = new Image(); sheets[name].src = 'art/hero/provided/' + HERO_FRAMES[name].image; }
+for (const name of ['idle', 'walk', 'breath']) { sheets[name] = new Image(); sheets[name].src = 'art/hero/provided/' + HERO_FRAMES[name].image; }
 
 const hero = { x: 0, facing: 1, anim: 'idle', time: 0 };   // x는 월드 좌표(스프라이트 픽셀), time은 현재 동작의 경과 초
 const keys = {};
-const setup = { zoom: 3, match: true, speed: 60 };
+const setup = { zoom: 3, match: true, speed: 60, breath: true }; // breath: 가만히 있을 때 숨쉬기 시트(16프레임)를 쓴다
 
 addEventListener('keydown', e => { keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -45,6 +46,7 @@ document.querySelectorAll('[data-zoom]').forEach(b => b.onclick = () => {
   setup.zoom = +b.dataset.zoom;
   document.querySelectorAll('[data-zoom]').forEach(o => o.setAttribute('aria-pressed', o === b));
 });
+$('breath').onclick = () => { setup.breath = !setup.breath; $('breath').setAttribute('aria-pressed', setup.breath); };
 $('match').onclick = () => { setup.match = !setup.match; $('match').setAttribute('aria-pressed', setup.match); };
 $('speed').oninput = () => { setup.speed = +$('speed').value; $('speedLabel').textContent = setup.speed + ' px/초'; };
 $('speedLabel').textContent = setup.speed + ' px/초';
@@ -52,7 +54,7 @@ $('speedLabel').textContent = setup.speed + ' px/초';
 function update(dt) {
   const dir = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
   const run = keys.ShiftLeft || keys.ShiftRight ? 1.8 : 1;
-  const next = dir ? 'walk' : 'idle';
+  const next = dir ? 'walk' : (setup.breath ? 'breath' : 'idle');
   if (next !== hero.anim) { hero.anim = next; hero.time = 0; } // 동작이 바뀌면 첫 프레임부터
   if (dir) { hero.facing = dir; hero.x += dir * setup.speed * run * dt; }
   hero.time += dt * (dir ? run : 1);
@@ -79,7 +81,7 @@ function draw() {
   ctx.scale(hero.facing, 1);                                // 왼쪽을 볼 때는 좌우 반전 (원본은 오른쪽을 본다)
   ctx.drawImage(img, frame * meta.cellW, 0, meta.cellW, meta.cellH, -meta.anchorX * s, -meta.cellH * s, meta.cellW * s, meta.cellH * s);
   ctx.restore();
-  $('info').textContent = `${hero.anim === 'walk' ? (hero.run > 1 ? '달리기(걷기 시트)' : '걷기') : '대기'} · 프레임 ${frame + 1}/${meta.frames} · 위치 ${hero.x.toFixed(0)}`;
+  $('info').textContent = `${hero.anim === 'walk' ? (hero.run > 1 ? '달리기(걷기 시트)' : '걷기') : (hero.anim === 'breath' ? '대기(숨쉬기)' : '대기')} · 프레임 ${frame + 1}/${meta.frames} · 위치 ${hero.x.toFixed(0)}`;
 }
 
 let last = 0;

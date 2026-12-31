@@ -69,6 +69,20 @@ def pack(frames, name, fps):
     body = int(np.median([f.shape[0] for f in frames]))  # 머리 꼭대기에서 발바닥까지(대략)
     return {'image': name + '.png', 'frames': len(frames), 'cellW': cw, 'cellH': ch, 'anchorX': ax, 'bodyH': body, 'fps': fps}
 
+def pack_grid(path, name, cols, rows, cw, ch, fps, idle_body):
+    im = np.array(Image.open(path).convert('RGBA'))
+    cells = [im[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] for r in range(rows) for c in range(cols)]
+    solid = [c[:, :, 3] >= 250 for c in cells]
+    tops = [np.where(m.any(1))[0].min() for m in solid]; bottoms = [np.where(m.any(1))[0].max() for m in solid]
+    cell_h = int(max(bottoms)) + 1                      # 발바닥 아래의 빈 줄은 잘라낸다
+    heads = [head_center(np.dstack([c[:, :, :3], np.where(m, 255, 0).astype(np.uint8)])[tops[i]:]) for i, (c, m) in enumerate(zip(cells, solid))]
+    sheet = Image.new('RGBA', (cw * len(cells), cell_h), (0, 0, 0, 0))
+    for i, c in enumerate(cells): sheet.paste(Image.fromarray(c[:cell_h], 'RGBA'), (i * cw, 0))
+    sheet.save(os.path.join(HERE, name + '.png'))
+    body = int(np.median([b - t + 1 for t, b in zip(tops, bottoms)]))
+    return {'image': name + '.png', 'frames': len(cells), 'cellW': cw, 'cellH': cell_h, 'anchorX': int(round(float(np.median(heads)))),
+            'bodyH': body, 'fps': fps, 'matchScale': round(idle_body / body, 3)}
+
 def main():
     src = os.path.join(HERE, 'src')
     walk = frames_of(os.path.join(src, 'walk_sheet.png')); idle = frames_of(os.path.join(src, 'idle_sheet.png'))
@@ -77,6 +91,11 @@ def main():
     # 두 시트는 그린 크기가 달라서 걷기를 idle과 같은 키로 맞출 배율을 따로 알려 준다
     data['walk']['matchScale'] = round(data['idle']['bodyH'] / data['walk']['bodyH'], 3)
     data['idle']['matchScale'] = 1
+    # 숨쉬기: 4x4 칸이 일정한 시트(72x122). 그림은 건드리지 않고 가로 한 줄로만 옮긴다.
+    # 위치는 캐릭터(알파 255)로만 잰다. 배경과 워터마크는 알파가 낮다 (체험용 시트라 워터마크가 그대로 있다)
+    breath_src = os.path.join(src, 'breath_sheet.png')
+    if os.path.exists(breath_src):
+        data['breath'] = pack_grid(breath_src, 'breath', cols=4, rows=4, cw=72, ch=122, fps=10, idle_body=data['idle']['bodyH'])
     open(os.path.join(HERE, 'hero-frames.js'), 'w', encoding='utf8').write('// build.py가 만든 파일. 직접 고치지 마세요\nconst HERO_FRAMES = ' + json.dumps(data, indent=2) + ';\n')
     print(json.dumps(data))
 
