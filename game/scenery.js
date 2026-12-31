@@ -6,6 +6,7 @@ const Scenery = {
     this.sky = this.layer(viewW, viewH, c => this.paintSky(c));
     this.far = this.layer(1600, viewH, c => { this.paintBridge(c); this.paintCity(c, 7, '#638999', 190, 150, null); });
     this.near = this.layer(1600, viewH, c => this.paintCity(c, 23, '#3f6478', 190, 180, '#f3c98b'));
+    this.loadArt(); // 부산 폐허 배경 그림. 불러오기 전이나 실패하면 위에서 코드로 그린 배경을 쓴다
   },
   layer(w, h, paint) {
     const canvas = document.createElement('canvas');
@@ -77,12 +78,51 @@ const Scenery = {
       x += w;
     }
   },
+  // 부산 폐허 배경 그림 (tools/backgrounds/make_bg.py가 만든다). 한 화면은 320x180 픽셀이고 scale배로 그린다
+  // parallax: 카메라가 움직일 때 가로로 따라가는 비율, vertical: 카메라가 올라갈 때 내려가는 비율, y: 기준 세로 위치(px)
+  artConfig: {
+    scale: 4, dir: 'assets/backgrounds/busan_ruins/',
+    back: [
+      { file: '01_far_sky.png', parallax: 0.04, vertical: 0, y: 0 },
+      { file: '02_far_skyline.png', parallax: 0.12, vertical: 0.12, y: 0 },
+      { file: '03_mid.png', parallax: 0.3, vertical: 0.3, y: -32 } // 도로 윗선이 바닥 타일 윗면(화면 y 576)과 만나게 올린다
+    ],
+    front: { file: '04_foreground.png', parallax: 1.25, vertical: 1, y: 0 } // 바닥 타일 위에 얹히는 잔해. 캐릭터의 발보다 아래에 있다
+  },
+  art: null,
+  loadArt() {
+    if (typeof Image === 'undefined') return; // 브라우저가 아니면(자동 테스트) 건너뜀
+    const { dir, back, front } = this.artConfig, all = [...back, front];
+    Promise.all(all.map(l => new Promise((ok, fail) => { const img = new Image(); img.onload = () => ok(img); img.onerror = fail; img.src = dir + l.file; })))
+      .then(imgs => { this.art = { back: back.map((l, i) => ({ ...l, image: imgs[i] })), front: { ...front, image: imgs[imgs.length - 1] } }; })
+      .catch(() => { this.art = null; });
+  },
+  // 그림 한 장을 가로로 이어 붙여 그린다. 아트 픽셀(scale칸) 단위로 움직여서 번지거나 일렁이지 않는다
+  drawArtLayer(ctx, l, camX, drop) {
+    const s = this.artConfig.scale, w = l.image.width * s, h = l.image.height * s;
+    const y = Math.round((l.y + drop * l.vertical) / s) * s, scroll = Math.floor(camX * l.parallax / s) * s;
+    for (let x = -(scroll % w); x < this.w; x += w) ctx.drawImage(l.image, x, y, w, h);
+  },
   drawBackground(ctx, camX, camY, map) {
     ctx.fillStyle = '#6b99a3'; ctx.fillRect(0, 0, this.w, this.h); // 배경 그림이 없어도 이전 화면은 반드시 지운다
+    if (this.art) {
+      const drop = map.height - this.h - camY;
+      ctx.save(); ctx.imageSmoothingEnabled = false;
+      this.art.back.forEach(l => this.drawArtLayer(ctx, l, camX, drop));
+      ctx.restore();
+      return;
+    }
     ctx.drawImage(this.sky, 0, 0);
     const drop = map.height - this.h - camY; // 카메라가 올라간 만큼 건물이 내려간다
     this.repeat(ctx, this.far, camX * 0.12, drop * 0.12);
     this.repeat(ctx, this.near, camX * 0.3, drop * 0.3);
+  },
+  // 맨 앞 그림: 화면 맨 아래 바닥 쪽에만 있어서 캐릭터를 가리지 않는다
+  drawForeground(ctx, camX, camY, map) {
+    if (!this.art) return;
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    this.drawArtLayer(ctx, this.art.front, camX, map.height - this.h - camY);
+    ctx.restore();
   },
   repeat(ctx, image, scroll, y) {
     for (let x = -(scroll % image.width); x < this.w; x += image.width) ctx.drawImage(image, x, y);

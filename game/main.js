@@ -229,6 +229,7 @@ function render(alpha) {
     });
   }
   ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
+  Scenery.drawForeground(ctx, camX, camY, level);
   if (slow.active) Hud.drawSlow(ctx, VIEW_W, VIEW_H);
   Hud.drawBlur(ctx, VIEW_W, VIEW_H, player.dead ? 0 : player.anatomy.blur, calmMotion.matches);
   Hud.drawDeathFade(ctx, VIEW_W, VIEW_H, Math.max((player.deadTime - 0.6) / 0.5, 0));
