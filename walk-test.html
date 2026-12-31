@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>주인공 걷기 테스트</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; background: #14181f; color: #cfe3ea; font: 14px/1.5 system-ui, sans-serif; text-align: center; }
+  h1 { font-size: 16px; margin: 12px 0 4px; }
+  canvas { display: block; margin: 8px auto; width: min(960px, 100vw); image-rendering: pixelated; background: #1b2530; border: 1px solid #2c3a49; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: center; align-items: center; padding: 4px 12px; }
+  button { background: #22303f; color: inherit; border: 1px solid #3a4d61; padding: 3px 12px; cursor: pointer; }
+  button[aria-pressed="true"] { background: #2f6f8f; }
+  input[type=range] { vertical-align: middle; }
+  small { color: #8aa0ad; }
+</style>
+</head>
+<body>
+<h1>주인공 걷기 테스트 (게임과 따로 동작하는 확인용 페이지)</h1>
+<div class="bar"><span>← → 또는 A D : 걷기 &nbsp; Shift : 빠르게</span>
+  <span>확대 <button data-zoom="2">2×</button><button data-zoom="3" aria-pressed="true">3×</button><button data-zoom="4">4×</button></span>
+  <button id="match" aria-pressed="true">걷기 크기를 대기에 맞추기</button>
+  <label>이동 속도 <input id="speed" type="range" min="20" max="140" value="60"> <b id="speedLabel"></b></label></div>
+<canvas id="view" width="960" height="400"></canvas>
+<div class="bar"><span id="info"></span></div>
+<small>걷는 중 발이 미끄러져 보이면 이동 속도를 조절하세요. 칸이 서로 다른 크기로 그려진 시트라서 생기는 차이는 build.py가 정렬해 둔 상태입니다.</small>
+
+<script src="art/hero/provided/hero-frames.js"></script>
+<script>
+// MVP: 대기(6프레임)와 걷기(10프레임) 시트를 번갈아 재생하며 좌우로 움직인다. 게임 코드와는 연결하지 않았다.
+const canvas = document.getElementById('view'), ctx = canvas.getContext('2d');
+const $ = id => document.getElementById(id);
+const GROUND = 340;            // 발바닥이 닿는 화면 y
+const sheets = {};
+for (const name of ['idle', 'walk']) { sheets[name] = new Image(); sheets[name].src = 'art/hero/provided/' + HERO_FRAMES[name].image; }
+
+const hero = { x: 0, facing: 1, anim: 'idle', time: 0 };   // x는 월드 좌표(스프라이트 픽셀), time은 현재 동작의 경과 초
+const keys = {};
+const setup = { zoom: 3, match: true, speed: 60 };
+
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; }); // 창을 벗어나면 키 해제
+document.querySelectorAll('[data-zoom]').forEach(b => b.onclick = () => {
+  setup.zoom = +b.dataset.zoom;
+  document.querySelectorAll('[data-zoom]').forEach(o => o.setAttribute('aria-pressed', o === b));
+});
+$('match').onclick = () => { setup.match = !setup.match; $('match').setAttribute('aria-pressed', setup.match); };
+$('speed').oninput = () => { setup.speed = +$('speed').value; $('speedLabel').textContent = setup.speed + ' px/초'; };
+$('speedLabel').textContent = setup.speed + ' px/초';
+
+function update(dt) {
+  const dir = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
+  const run = keys.ShiftLeft || keys.ShiftRight ? 1.8 : 1;
+  const next = dir ? 'walk' : 'idle';
+  if (next !== hero.anim) { hero.anim = next; hero.time = 0; } // 동작이 바뀌면 첫 프레임부터
+  if (dir) { hero.facing = dir; hero.x += dir * setup.speed * run * dt; }
+  hero.time += dt * (dir ? run : 1);
+  hero.run = run; hero.dir = dir;
+}
+
+function draw() {
+  ctx.imageSmoothingEnabled = false;                      // 픽셀 경계를 선명하게
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const z = setup.zoom, cx = canvas.width / 2;
+  // 바닥과 눈금: 월드가 움직이는 것이 보이도록 일정 간격으로 표시한다
+  ctx.fillStyle = '#26384a'; ctx.fillRect(0, GROUND, canvas.width, canvas.height - GROUND);
+  ctx.fillStyle = '#3d556b'; ctx.fillRect(0, GROUND, canvas.width, 3);
+  const step = 40 * z, off = ((-hero.x * z) % step + step) % step;
+  ctx.fillStyle = '#4c6a85';
+  for (let x = off; x < canvas.width; x += step) ctx.fillRect(x, GROUND + 14, 4, 10);
+
+  const meta = HERO_FRAMES[hero.anim], img = sheets[hero.anim];
+  if (!img.complete || !img.naturalWidth) return;
+  const frame = Math.floor(hero.time * meta.fps * (hero.dir ? hero.run : 1)) % meta.frames;
+  const s = z * (setup.match ? meta.matchScale : 1);
+  ctx.save();
+  ctx.translate(cx, GROUND);
+  ctx.scale(hero.facing, 1);                                // 왼쪽을 볼 때는 좌우 반전 (원본은 오른쪽을 본다)
+  ctx.drawImage(img, frame * meta.cellW, 0, meta.cellW, meta.cellH, -meta.anchorX * s, -meta.cellH * s, meta.cellW * s, meta.cellH * s);
+  ctx.restore();
+  $('info').textContent = `${hero.anim === 'walk' ? (hero.run > 1 ? '달리기(걷기 시트)' : '걷기') : '대기'} · 프레임 ${frame + 1}/${meta.frames} · 위치 ${hero.x.toFixed(0)}`;
+}
+
+let last = 0;
+function frame(t) {
+  const dt = Math.min((t - last) / 1000 || 0, 0.1); last = t;  // 긴 멈춤 뒤 한 번에 움직이지 않게
+  update(dt); draw(); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
