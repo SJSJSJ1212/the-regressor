@@ -1,6 +1,8 @@
 // 캐릭터 정의(Character Data). PlayerEngine은 여기 적힌 값만 보고 움직인다.
 // 새 캐릭터 = Characters.define({ ... }) 하나. 적지 않은 값은 아래 기본값을 쓴다.
 const CHARACTER_DEFAULTS = {
+  secret: false,   // true면 비밀 코드로 얻기 전에는 캐릭터 선택에 나오지 않는다 (game/secret-codes.js)
+  timeSlip: null,  // { scale } 시간 감속 스킬이 세상을 느리게 하는 배율 (game/skills/time-slip.js). 없으면 null
   summary: '', features: [], // 캐릭터 선택 화면에 보여줄 한 줄 설명과 특징
   // 체형. w, h는 충돌 상자(px). strength는 근력(편하게 휘두르는 무기 질량), grip은 무기를 쥐는 힘
   body: { w: 30, h: 90, strength: 3, grip: 3000 },
@@ -23,7 +25,8 @@ const CHARACTER_DEFAULTS = {
   // 회피 버튼 하나로 대시와 위빙을 쓴다. 공격이 곧 닿을 때(위빙의 window 안)면 위빙, 아니면 대시가 나간다
   // 대시: 이동 기술. 무적은 없다. 다 쓰면 recharge초를 쉬어야 다시 차서 끝없이 이어 갈 수 없다
   dash: { distance: 130, time: 0.17, curve: 'burst', // 거리(px), 걸리는 시간(초), 속도 변화(DASH_CURVES)
-    charges: 2, cooldown: 0.35, recharge: 0.9 },
+    charges: 2, cooldown: 0.35, recharge: 0.9,
+    invincible: 0 }, // 대시하는 동안의 무적(초). 0이면 없다. 대시는 원래 무적이 아니다
   // 위빙: 회피 기술. 거의 제자리에서 몸을 비튼다. null이면 위빙하지 않는 캐릭터
   // 비트는 동안(window) 공격이 닿으면 성공이고, 성공하면 hold초 동안 바로 다음 위빙으로 이어진다 (횟수 제한 없음)
   weave: { window: 0.17, time: 0.3, linkTime: 0.26, distance: 14, hold: 0.15, // 판정 시간, 동작 전체 시간(새 위빙, 이어진 위빙), 움직이는 거리(px), 위빙 상태 시간

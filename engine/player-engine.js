@@ -51,6 +51,7 @@ class PlayerEngine {
     this.parryRest = 0;     // 다시 패링할 수 있을 때까지
     this.ledge = null;      // 붙잡은 벽 끝 { dir, from, to }
     this.safe = 0;          // 위빙 성공으로 얻은 남은 무적 시간
+    this.slip = false;      // 시간 감속을 켰는지 (game/skills/time-slip.js)
     this.jumpWait = this.dodgeWait = this.attackWait = this.parryWait = 0; // 미리 누른 키를 기억하는 시간
     this.coyote = 0;
     this.cornerSlack = this.character.jump.corner ?? 0; // 천장 모서리 보정 거리 (Physics.slip)
@@ -75,7 +76,9 @@ class PlayerEngine {
   get dashing() { return this.state.is('dash'); }
   get evading() { return this.state.is('dodge') && this.state.time <= this.weaveWindow; } // 지금 닿는 공격은 흘린다
   get weaving() { return this.state.is('weaving') || (this.state.is('dodge') && this.dodge.chain > 0); } // 잔상이 남는 동안
-  get invincible() { return this.safe > 0; } // 위빙에 성공한 직후만
+  get invincible() { return this.safe > 0 || (this.dashing && this.character.dash.invincible > 0); } // 위빙에 성공한 직후, 또는 무적 대시를 하는 동안
+  get timeSlip() { return this.slip && !this.dead && !!this.character.timeSlip; }
+  get worldScale() { return this.timeSlip ? this.character.timeSlip.scale : 1; } // 세상의 시간 배율. 적과 화살, 스테이지에 곱한다
   get handless() { const { leftArm, rightArm } = this.anatomy.parts; return leftArm.severed && rightArm.severed; }
   get broken() { return this.state.is('broken'); } // 자세가 무너져 무방비인지
   get twist() { // 몸을 비틀면 옆모습이 좁아졌다가 돌아온다

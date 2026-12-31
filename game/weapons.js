@@ -7,6 +7,10 @@ const WEAPONS = {
   schoolSword: { name: '한손검', mass: 3, hardness: 1,
     power: 9, impact: 0.6, sharpness: 1, penetration: 0.7, bleeding: 0.9, cutting: 0.8,
     length: 58, look: { blade: '#eef6fa', edge: '#8fa6b8', grip: '#c9a14f', wide: 4 } },
+  // 단검: 가볍고 빨라서 같은 연타가 훨씬 빠르게 나간다. 대신 닿는 거리가 짧다 (reach)
+  dagger: { name: '단검', mass: 0.8, hardness: 0.9, reach: 0.6,
+    power: 6.5, impact: 0.3, sharpness: 1.1, penetration: 1, bleeding: 0.8, cutting: 0.6,
+    length: 34, look: { blade: '#f8ecf4', edge: '#b88aa8', grip: '#e0438a', wide: 3 } },
   longsword: { name: '롱소드', mass: 4.5, hardness: 1.2, reach: 1.18,
     power: 10, impact: 0.8, sharpness: 1, penetration: 0.8, bleeding: 1, cutting: 1,
     length: 62, look: { blade: '#e3edf2', edge: '#74899a', grip: '#8b6a3a', wide: 5 } },

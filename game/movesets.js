@@ -62,3 +62,6 @@ const MOVESETS = {
     }
   ] }
 };
+
+// 단검 4연격: 검과 같은 4연타를 쓴다. 가벼운 무기라 엔진(WeaponPhysics.fit)이 알아서 더 빠르게 만든다
+MOVESETS.dagger = { ...MOVESETS.sword, rest: { x: 0, y: -50, angle: -0.75, length: 34 } };

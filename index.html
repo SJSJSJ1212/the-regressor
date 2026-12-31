@@ -21,6 +21,13 @@
       <button id="to-title">타이틀로</button>
       <button id="forget">공격 경험 지우기</button>
     </div>
+    <div id="code" class="panel" hidden>
+      <h1>코드 입력</h1>
+      <p id="code-note">비밀 코드를 입력하면 숨은 캐릭터를 얻습니다</p>
+      <input id="code-input" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="코드">
+      <button id="code-ok">확인</button>
+      <button id="code-close">닫기</button>
+    </div>
     <div id="inventory" class="panel" hidden>
       <h1>겪은 공격</h1>
       <ul id="memories"></ul>
@@ -75,9 +82,13 @@
   <script src="game/models/coat-swordsman.js"></script>
   <script src="game/skills/time-anchor.js"></script>
   <script src="game/skills/shoulder-charge.js"></script>
+  <script src="game/skills/time-slip.js"></script>
+  <script src="game/models/chaerin.js"></script>
   <!-- 캐릭터: 새 캐릭터 파일은 여기에 한 줄 추가 -->
   <script src="game/characters/regressor.js"></script>
   <script src="game/characters/juggernaut.js"></script>
+  <script src="game/characters/chaerin.js"></script>
+  <script src="game/secret-codes.js"></script>
   <script src="game/enemy-art.js"></script>
   <script src="game/enemy-ai.js"></script>
   <script src="game/models/foes.js"></script>

@@ -45,7 +45,7 @@ Events.on((name, data) => {
 });
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)'); // 화면 흔들림을 원하지 않는 사용자
 const PANELS = ['menu', 'inventory', 'result'];
-const title = new Menu(TITLE_SCREENS, { character: player.character, start: startGame, exit: () => window.close() }, what => {
+const title = new Menu(TITLE_SCREENS, { character: player.character, start: startGame, exit: () => window.close(), openCode: () => openCode(true) }, what => {
   TitleView.render($('title'), title);
   Events.emit({ move: 'menuMove', locked: 'deny' }[what] ?? 'menuSelect');
 });
@@ -62,9 +62,11 @@ let showHitbox = false;
 
 // 처음 고를 캐릭터: 주소의 ?character=아이디 → 마지막에 한 캐릭터 → 기본 캐릭터
 function firstCharacter() {
+  SecretCodes.load(storage);
   let last = null;
   try { last = storage.getItem('last-character'); } catch { /* 저장소를 못 쓰면 기본 캐릭터 */ }
-  return Characters.get(new URLSearchParams(location.search).get('character')) ?? Characters.get(last) ?? Characters.get(STARTER);
+  const open = c => c && (!c.secret || SecretCodes.has(c.id)) ? c : null; // 숨은 캐릭터는 코드로 얻은 뒤에만
+  return open(Characters.get(new URLSearchParams(location.search).get('character'))) ?? open(Characters.get(last)) ?? Characters.get(STARTER);
 }
 // 고른 캐릭터 데이터를 Player Engine에 넘기고 게임을 시작한다
 function startGame(character) {
@@ -137,6 +139,25 @@ function openPanel(name) {
   if (name) $(name).querySelector('button').focus(); else document.activeElement.blur();
   Events.emit('open');
 }
+// 코드창: 타이틀의 Settings에서 연다. 맞는 코드를 넣으면 숨은 캐릭터를 얻는다
+function openCode(show) {
+  $('code').hidden = !show;
+  if (!show) { $('code-input').blur(); return; }
+  $('code-input').value = '';
+  $('code-note').className = ''; $('code-note').textContent = '비밀 코드를 입력하면 숨은 캐릭터를 얻습니다';
+  Input.clear(); $('code-input').focus();
+}
+function submitCode() {
+  const found = SecretCodes.enter($('code-input').value, storage), note = $('code-note');
+  note.className = found ? 'ok' : 'fail';
+  note.textContent = !found ? '알 수 없는 코드입니다' : found.fresh ? `${Characters.get(found.id).name}을(를) 얻었습니다! 캐릭터 선택에서 고르세요` : '이미 얻은 캐릭터입니다';
+  Events.emit(found ? 'menuSelect' : 'deny');
+  if (found) $('code-input').value = '';
+  TitleView.render($('title'), title); // 캐릭터 목록 갱신
+}
+$('code-input').addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Enter') submitCode(); if (e.code === 'Escape') openCode(false); }); // 입력하는 글자가 게임 키로 읽히지 않게
+$('code-ok').onclick = submitCode;
+$('code-close').onclick = () => openCode(false);
 function toggleMute() {
   sound.toggleMute();
   $('mute').textContent = `효과음: ${sound.muted ? '꺼짐' : '켜짐'}`;
@@ -144,7 +165,8 @@ function toggleMute() {
 
 function update(dt) {
   if (title.isOpen) { // 타이틀에서는 메뉴만 움직인다
-    TitleView.control(title);
+    if ($('code').hidden) TitleView.control(title); // 코드창이 열려 있으면 글자 입력이 메뉴를 건드리지 않게
+    else if (Input.wasPressed('Escape')) openCode(false);
     Input.endStep();
     return;
   }
@@ -152,12 +174,13 @@ function update(dt) {
   if (hitStop.active && !isPaused()) { hitStop.tick(realTime); return; } // 히트스톱 (누른 키는 지우지 않고 보관)
   if (Input.wasPressed('Escape') && $('result').hidden) openPanel(isPaused() ? null : 'menu');
   else if (!isPaused()) {
+    const worldDt = dt * player.worldScale; // 시간 감속 중에는 세상만 느리고 플레이어는 그대로다
     player.update(dt, world);
-    updateEnemies(dt, world, player, enemies);
-    shots.forEach(s => s.update(dt, world));
+    updateEnemies(worldDt, world, player, enemies);
+    shots.forEach(s => s.update(worldDt, world));
     shots = shots.filter(s => !s.gone);
     record.update(dt, stage.locked);
-    if (stage.update(dt, player) && player.has('regression')) regression.save();
+    if (stage.update(worldDt, player) && player.has('regression')) regression.save();
     learningSystem.update([...enemies, ...shots], player);
     resolveBattle(player, enemies, shots);
     regression.update(dt);
@@ -241,7 +264,7 @@ function render(alpha) {
   }
   ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
   Scenery.drawForeground(ctx, camX, camY, level);
-  if (slow.active) Hud.drawSlow(ctx, VIEW_W, VIEW_H);
+  if (slow.active || player.timeSlip) Hud.drawSlow(ctx, VIEW_W, VIEW_H);
   Hud.drawBlur(ctx, VIEW_W, VIEW_H, player.dead ? 0 : player.anatomy.blur, calmMotion.matches);
   Hud.drawDeathFade(ctx, VIEW_W, VIEW_H, Math.max((player.deadTime - 0.6) / 0.5, 0));
   if (!player.has('regression')) Hud.drawGameOver(ctx, VIEW_W, VIEW_H, (player.deadTime - 0.8) / 0.4);

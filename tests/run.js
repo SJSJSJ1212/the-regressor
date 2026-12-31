@@ -4,16 +4,16 @@ const root = path.join(__dirname, '..');
 const world = vm.createContext({ console });
 for (const f of ['engine/loop', 'engine/frame-stats', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
   'engine/animation', 'engine/combat', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
-  'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut',
-  'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/scenery', 'game/title'])
+  'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut', 'game/skills/time-slip', 'game/models/chaerin', 'game/characters/chaerin',
+  'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/scenery', 'game/secret-codes', 'game/title'])
   vm.runInContext(fs.readFileSync(path.join(root, f + '.js'), 'utf8'), world, { filename: f });
-const { GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS,
+const { GameLoop, FrameStats, SecretCodes, TIME_SLIP, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS,
   ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS,
   LEARNING, Prediction, Regression, SOUNDS, Events,
   AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
   Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics } =
-  vm.runInContext('({ GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics })', world);
+  vm.runInContext('({ SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -475,6 +475,60 @@ const tests = {
     Scenery.w = 150; Scenery.repeat({ drawImage: (...a) => drawn.push(a) }, image, 0, 5);
     assert.equal(drawn.length, 2, '화면을 덮을 만큼 이어 붙인다');
     assert.deepEqual(drawn[0].slice(1), [0, 30, 100, 10, 0, 35, 100, 10]);
+  },
+  '채린: 숨은 캐릭터이고, 단검 4연격과 시간 감속과 무적 대시를 가졌다'() {
+    const c = Characters.get('chaerin');
+    assert(c && c.secret, '숨은 캐릭터로 등록됐다');
+    assert.equal(c.weapons[0].weapon.name, '단검'); assert.equal(c.weapons[0].moveset.combo.length, 4, '4연격');
+    assert(c.skills.timeSlip && c.timeSlip.scale === 0.5 && c.weave === null);
+    assert(!HERO.secret && !HERO.timeSlip && HERO.dash.invincible === 0, '다른 캐릭터는 그대로');
+    const sword = WeaponPhysics.fit(MOVESETS.sword.combo[0], HERO.weapons[0].weapon, HERO.body.strength);
+    const dagger = WeaponPhysics.fit(c.weapons[0].moveset.combo[0], c.weapons[0].weapon, c.body.strength);
+    assert(dagger.windup < sword.windup * 0.6, `단검이 훨씬 빠르다 (${dagger.windup} < ${sword.windup})`);
+    assert(dagger.path[1].length < sword.path[1].length, '대신 닿는 거리는 짧다');
+  },
+  '시간 감속: Shift로 켜고 끄며, 켜면 세상만 0.5배가 되고 죽으면 풀린다'() {
+    const p = make(200, 432, Characters.get('chaerin'));
+    assert.equal(p.worldScale, 1); assert(!p.timeSlip);
+    const events = []; Events.on(n => events.push(n));
+    press('ShiftLeft'); run(p, flat, 0.05);
+    assert(p.timeSlip && p.worldScale === 0.5 && events.includes('slipOn'), '켜졌다');
+    run(p, flat, 0.4); press('ShiftLeft'); run(p, flat, 0.05);
+    assert(!p.timeSlip && p.worldScale === 1 && events.includes('slipOff'), '다시 누르면 풀린다');
+    run(p, flat, 0.4); press('ShiftLeft'); run(p, flat, 0.05); assert(p.timeSlip);
+    p.die(1); assert(p.dead && !p.timeSlip && p.worldScale === 1, '죽으면 풀린다');
+    const other = make(); press('ShiftLeft'); run(other, flat, 0.1); assert.equal(other.worldScale, 1, '시간 감속이 없는 캐릭터는 영향이 없다');
+  },
+  '채린의 대시는 하는 동안 무적이고, 위빙 없이 회피 버튼이 늘 대시다. 다른 캐릭터의 대시는 무적이 아니다'() {
+    const sweep = (character, danger) => {
+      const p = make(200, 432, character); let safe = 0, dashed = false;
+      if (danger) p.danger = 0.1; // 곧 닿는 공격이 있다
+      press(KEYS.dodge[0]);
+      run(p, flat, 0.3, q => { dashed = dashed || q.dashing; if (q.dashing && q.invincible) safe++; });
+      return { dashed, safe };
+    };
+    const hero = Characters.get('chaerin');
+    assert(sweep(hero, false).dashed && sweep(hero, false).safe > 10, '무적 대시');
+    const near = sweep(hero, true); assert(near.dashed && near.safe > 10, '공격이 닿는 중에도 위빙이 아니라 대시');
+    const plain = sweep(HERO, false); assert(plain.dashed && plain.safe === 0, '기존 캐릭터의 대시는 무적이 아니다');
+    const p = make(200, 432, hero); let dashes = 0, was = false;
+    for (let i = 0; i < 4; i++) { press(KEYS.dodge[0]); run(p, flat, 0.19, q => { if (q.dashing && !was) dashes++; was = q.dashing; }); }
+    assert(dashes >= 3, `연달아 대시한다 (${dashes}번)`);
+  },
+  '비밀 코드: 틀리면 아무것도 얻지 못하고, 맞으면 저장되어 캐릭터 선택에 나온다'() {
+    const data = {}, storage = { getItem: k => data[k] ?? null, setItem: (k, v) => { data[k] = v; } };
+    const name = list => list.map(c => c.id);
+    SecretCodes.unlocked.clear();
+    assert(!name(SecretCodes.visible()).includes('chaerin'), '얻기 전에는 숨어 있다');
+    assert.equal(SecretCodes.enter('틀린 코드', storage), null); assert(!name(SecretCodes.visible()).includes('chaerin'));
+    assert.equal(SecretCodes.hash(' A  b '), SecretCodes.hash('ab'), '띄어쓰기와 대소문자는 무시한다');
+    assert.notEqual(SecretCodes.hash('ab'), SecretCodes.hash('ba'));
+    SecretCodes.codes[SecretCodes.hash('시험 코드')] = 'chaerin'; // 진짜 코드는 소스에 없으므로 시험용 코드를 잠깐 등록한다
+    const first = SecretCodes.enter('시험코드', storage); assert(first && first.id === 'chaerin' && first.fresh);
+    assert(name(SecretCodes.visible()).includes('chaerin'), '얻은 뒤에는 나온다');
+    assert.equal(SecretCodes.enter('시험 코드', storage).fresh, false, '두 번째는 새로 얻은 것이 아니다');
+    SecretCodes.unlocked.clear(); SecretCodes.load(storage); assert(SecretCodes.has('chaerin'), '저장되어 다음 실행에도 남는다');
+    delete SecretCodes.codes[SecretCodes.hash('시험 코드')]; SecretCodes.unlocked.clear(); data['unlocked-characters'] = '깨진 저장'; SecretCodes.load(storage); assert(!SecretCodes.has('chaerin'), '저장이 깨져도 멈추지 않는다');
   },
   '새 지형과 움직이는 발판을 엔진 수정 없이 추가할 수 있다'() {
     SURFACES.pad = { blocks: () => true, onContact: (b, h) => { if (h.axis === 'y' && h.dir > 0) b.vy = -1200; } };
