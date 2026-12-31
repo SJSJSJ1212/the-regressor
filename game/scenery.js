@@ -152,22 +152,22 @@ const Scenery = {
     }
   },
   drawPlatform(ctx, x, y, s) {
-    ctx.fillStyle = '#1b2c3b'; ctx.fillRect(x, y + 9, s, 5);
+    ctx.fillStyle = '#14131b'; ctx.fillRect(x, y + 9, s, 5);          // 녹슨 철판 발판: 밑면과 받침
     ctx.fillRect(x + s / 2 - 2, y + 12, 4, 9);
-    ctx.fillStyle = '#b98a5c'; ctx.fillRect(x, y, s, 10);
-    ctx.fillStyle = '#e6bd8b'; ctx.fillRect(x, y, s, 3);
+    ctx.fillStyle = '#6e4a34'; ctx.fillRect(x, y, s, 10);
+    ctx.fillStyle = '#b0623a'; ctx.fillRect(x, y, s, 3);               // 불빛을 받는 윗면
   },
   drawBlock(ctx, map, c, r, x, y, s) {
-    ctx.fillStyle = '#1d3142'; ctx.fillRect(x, y, s + 0.5, s + 0.5); // 타일 사이 틈 방지
-    ctx.fillStyle = '#273e50';                                      // 벽돌 무늬
+    ctx.fillStyle = '#15141b'; ctx.fillRect(x, y, s + 0.5, s + 0.5); // 타일 사이 틈 방지 (검은 콘크리트)
+    ctx.fillStyle = '#211f29';                                      // 콘크리트 블록 무늬
     const shift = r % 2 ? 0 : s / 2;
     ctx.fillRect(x + 2, y + 3, s - 4, s / 2 - 4);
     ctx.fillRect(x + 2, y + s / 2 + 2, s / 2 - 4 + shift / 4, s / 2 - 4);
     if (!map.isSolid(c, r - 1)) { // 윗면
-      ctx.fillStyle = '#7f9a94'; ctx.fillRect(x, y, s + 0.5, 11);
-      ctx.fillStyle = '#c3d3c4'; ctx.fillRect(x, y, s + 0.5, 4);
-      if ((c * 7 + r * 3) % 5 === 0) { // 틈새에 자란 풀
-        ctx.strokeStyle = '#8fb58c'; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.fillStyle = '#3a3944'; ctx.fillRect(x, y, s + 0.5, 11);
+      ctx.fillStyle = '#7a5b50'; ctx.fillRect(x, y, s + 0.5, 4);        // 불빛이 닿는 갈라진 윗면
+      if ((c * 7 + r * 3) % 5 === 0) { // 틈새에 삐져나온 철근
+        ctx.strokeStyle = '#54372a'; ctx.lineWidth = 2; ctx.beginPath();
         [[-6, -9], [0, -13], [5, -8]].forEach(([dx, dy]) => { ctx.moveTo(x + 22, y + 1); ctx.lineTo(x + 22 + dx, y + dy); });
         ctx.stroke();
       }
