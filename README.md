@@ -1,5 +1,7 @@
 # 회귀자 (The Regressor)
 
+**바로 플레이:** https://sjsjsj1212.github.io/the-regressor/ (걷기 테스트: [walk-test.html](https://sjsjsj1212.github.io/the-regressor/walk-test.html))
+
 죽음으로 적의 공격을 배우고, 미래를 예측하며 직접 피하는 2D 횡스크롤 액션 게임입니다.
 HTML, CSS, JavaScript만 사용하며 설치할 것이 없습니다.
 
