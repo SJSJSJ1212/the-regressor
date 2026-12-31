@@ -15,7 +15,16 @@ const Scenery = {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     paint(ctx);
     canvas.addEventListener('contextrestored', () => paint(ctx));
+    canvas.top = this.firstRow(ctx, w, h); // 이 줄 위는 투명하다. 그릴 때 건너뛴다
     return canvas;
+  },
+  // 처음으로 그림이 있는 줄 (전부 투명하면 h). 하늘 위쪽이 빈 건물 층을 매 프레임 복사하지 않기 위해
+  firstRow(ctx, w, h) {
+    let px;
+    try { px = ctx.getImageData(0, 0, w, h).data; } catch { return 0; } // 읽을 수 없으면 건너뛰지 않고 전부 그린다
+    if (!px) return 0;
+    for (let i = 3; i < px.length; i += 4) if (px[i]) return Math.floor(i / 4 / w);
+    return h;
   },
   // 같은 씨앗이면 항상 같은 무작위 수열
   random(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; },
@@ -84,8 +93,11 @@ const Scenery = {
     this.repeat(ctx, this.far, camX * 0.12, drop * 0.12);
     this.repeat(ctx, this.near, camX * 0.3, drop * 0.3);
   },
+  // 가로로 이어 붙여 그린다. 위쪽 빈 줄(image.top)은 복사하지 않는다
   repeat(ctx, image, scroll, y) {
-    for (let x = -(scroll % image.width); x < this.w; x += image.width) ctx.drawImage(image, x, y);
+    const top = image.top || 0, rows = image.height - top;
+    if (rows <= 0) return;
+    for (let x = -(scroll % image.width); x < this.w; x += image.width) ctx.drawImage(image, 0, top, image.width, rows, x, y + top, image.width, rows);
   },
 
   // 화면에 보이는 타일만 그린다

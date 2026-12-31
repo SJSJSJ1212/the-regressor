@@ -2,18 +2,18 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const root = path.join(__dirname, '..');
 const world = vm.createContext({ console });
-for (const f of ['engine/loop', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
+for (const f of ['engine/loop', 'engine/frame-stats', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
   'engine/animation', 'engine/combat', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
   'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut',
   'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/scenery', 'game/title'])
   vm.runInContext(fs.readFileSync(path.join(root, f + '.js'), 'utf8'), world, { filename: f });
-const { GameLoop, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS,
+const { GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS,
   ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS,
   LEARNING, Prediction, Regression, SOUNDS, Events,
   AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
   Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics } =
-  vm.runInContext('({ GameLoop, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics })', world);
+  vm.runInContext('({ GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -451,6 +451,30 @@ const tests = {
       for (let i = 0; i < 3; i++) Physics.step(real, flat, DT);
       assert(Math.abs(g.x - (real.x + 10)) < 1e-6 && Math.abs(g.y - (real.y + 10)) < 1e-6, `${k}번째 점이 실제와 같다 (${g.y - (real.y + 10)})`);
     });
+  },
+  '프레임 기록: 평균 FPS와 가장 느린 프레임을 알려주고, 가득 차면 오래된 것부터 덮어쓴다'() {
+    const s = new FrameStats(4);
+    assert.equal(s.fps, 0); assert.equal(s.worst, 0);
+    [10, 10, 10, 30].forEach(ms => s.push(ms));
+    assert.equal(s.average, 15); assert.equal(s.worst, 30);
+    assert(Math.abs(s.fps - 1000 / 15) < 1e-9);
+    [10, 10, 10, 10].forEach(ms => s.push(ms)); // 30이 밀려난다
+    assert.equal(s.worst, 10); assert.equal(s.count, 4);
+  },
+  '배경 층의 빈 윗부분을 찾아 건너뛴다 (Scenery.firstRow)'() {
+    const w = 4, h = 5, data = new Uint8ClampedArray(w * h * 4);
+    const ctx = { getImageData: () => ({ data }) };
+    assert.equal(Scenery.firstRow(ctx, w, h), h, '전부 투명하면 높이를 돌려준다');
+    data[(3 * w + 2) * 4 + 3] = 255; // 3번째 줄에 처음 그림이 있다
+    assert.equal(Scenery.firstRow(ctx, w, h), 3);
+    data[(0 * w + 1) * 4 + 3] = 1;   // 거의 투명해도 그림이다
+    assert.equal(Scenery.firstRow(ctx, w, h), 0);
+    assert.equal(Scenery.firstRow({}, w, h), 0, '읽을 수 없으면 전부 그린다');
+    const drawn = []; // repeat는 위쪽 빈 줄을 뺀 부분만 복사한다
+    const image = { width: 100, height: 40, top: 30 };
+    Scenery.w = 150; Scenery.repeat({ drawImage: (...a) => drawn.push(a) }, image, 0, 5);
+    assert.equal(drawn.length, 2, '화면을 덮을 만큼 이어 붙인다');
+    assert.deepEqual(drawn[0].slice(1), [0, 30, 100, 10, 0, 35, 100, 10]);
   },
   '새 지형과 움직이는 발판을 엔진 수정 없이 추가할 수 있다'() {
     SURFACES.pad = { blocks: () => true, onContact: (b, h) => { if (h.axis === 'y' && h.dir > 0) b.vy = -1200; } };

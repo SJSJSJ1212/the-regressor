@@ -50,6 +50,14 @@ const title = new Menu(TITLE_SCREENS, { character: player.character, start: star
   Events.emit({ move: 'menuMove', locked: 'deny' }[what] ?? 'menuSelect');
 });
 const isPaused = () => PANELS.some(id => !$(id).hidden);
+// F3: 프레임 간격과 그리는 데 드는 시간을 화면 구석에 보여 준다 (개발과 성능 확인용)
+const frameStats = new FrameStats(), drawStats = new FrameStats();
+let showStats = false, lastFrameAt = 0;
+addEventListener('keydown', e => { if (e.code === 'F3') { showStats = !showStats; e.preventDefault(); } });
+// 탭을 가리거나 창을 벗어나면 일시정지 메뉴를 연다. 자리를 비운 사이 죽는 일이 없게
+function pauseIfAway() { if (!title.isOpen && !isPaused()) openPanel('menu'); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseIfAway(); });
+addEventListener('blur', pauseIfAway);
 let showHitbox = false;
 
 // 처음 고를 캐릭터: 주소의 ?character=아이디 → 마지막에 한 캐릭터 → 기본 캐릭터
@@ -183,6 +191,9 @@ function renderTitle() {
   Scenery.drawBackground(ctx, performance.now() / 60, level.height - VIEW_H, level);
 }
 function render(alpha) {
+  const started = performance.now();
+  if (lastFrameAt) frameStats.push(started - lastFrameAt);
+  lastFrameAt = started;
   if (title.isOpen) { renderTitle(); return; }
   if (isPaused() || hitStop.active) alpha = 1; // 멈춘 동안 화면이 떨리지 않게
   const shake = isPaused() || calmMotion.matches ? 0 : Effects.shake;
@@ -239,6 +250,8 @@ function render(alpha) {
   if (stage.fighting) Hud.drawBoss(ctx, VIEW_W, VIEW_H, stage.boss);
   Hud.drawTold(ctx, VIEW_W, VIEW_H, stage.locked);
   Hud.drawStatus(ctx, VIEW_W, player.has('regression') ? `회귀 ${regression.count}회` : player.character.name);
+  drawStats.push(performance.now() - started);
+  if (showStats) Hud.drawStats(ctx, frameStats, drawStats);
 }
 
 // 고해상도 화면에서도 선명하게
@@ -259,7 +272,7 @@ $('to-title').onclick = toTitle;
 $('swap').onclick = () => { openPanel(null); if (!player.swapWeapon()) Hud.say(player.character.weapons.length < 2 ? '바꿀 무기가 없습니다' : '지금은 무기를 바꿀 수 없습니다'); };
 $('hitbox').onclick = () => { showHitbox = !showHitbox; openPanel(null); };
 $('forget').onclick = () => { learning.forget(); openPanel(null); Hud.say('공격의 경험을 지웠습니다'); };
-addEventListener('resize', resize);
+new ResizeObserver(resize).observe(canvas); // 창 크기뿐 아니라 레이아웃이 바뀌어도 캔버스 해상도를 맞춘다
 ['keydown', 'pointerdown'].forEach(type => addEventListener(type, () => sound.unlock()));
 
 Input.attach(window);

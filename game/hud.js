@@ -55,6 +55,16 @@ const Hud = {
     ctx.restore();
   },
   // 화면 고정 정보: 캐릭터 상태, 연속 타격, 안내
+  // F3 성능 표시: FPS, 프레임 간격의 평균/최악, 그리는 데 드는 시간(ms)
+  drawStats(ctx, frames, draws) {
+    const lines = [`${frames.fps.toFixed(0)} FPS`, `프레임 ${frames.average.toFixed(1)}ms (최악 ${frames.worst.toFixed(1)})`, `그리기 ${draws.average.toFixed(2)}ms (최악 ${draws.worst.toFixed(1)})`];
+    ctx.save();
+    ctx.font = '14px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(8, VIEW_H - 68, 250, 60);
+    ctx.fillStyle = frames.fps < 55 ? '#ff9a7a' : '#bdf5c8';
+    lines.forEach((t, i) => ctx.fillText(t, 16, VIEW_H - 62 + i * 18));
+    ctx.restore();
+  },
   drawStatus(ctx, w, status) {
     ctx.save();
     ctx.font = '600 20px "Malgun Gothic", sans-serif'; ctx.fillStyle = '#f3f7f2';
