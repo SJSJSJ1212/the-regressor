@@ -653,6 +653,17 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     Object.assign(Scenery, { w: 1280, h: 720, sky: {}, far: { width: 1600 }, near: { width: 1600 } });
     Scenery.drawBackground(ctx, 0, 0, { height: 720 }); assert.equal(calls[0], '0,0,1280,720'); assert(calls.includes('image'));
   },
+  '부산 배경 그림은 4배로, 아트 픽셀 칸에 맞춰 가로로 이어 그린다'() {
+    const calls = [], ctx = { fillRect() {}, save() {}, restore() {}, drawImage: (img, x, y, w, h) => calls.push([img.id, x, y, w, h].join()) };
+    const img = (id, width, height) => ({ id, width, height }), map = { height: 960 };
+    Object.assign(Scenery, { w: 1280, h: 720, art: { back: [{ image: img('mid', 1280, 180), parallax: 0.3, vertical: 0.3, y: -32 }], front: { image: img('fg', 1280, 180), parallax: 1.25, vertical: 1, y: 0 } } });
+    Scenery.drawBackground(ctx, 1000, 240, map); // 가로 300px 따라감 → 4px 칸에 맞춰 300, 세로는 -32
+    assert.deepEqual(calls, ['mid,-300,-32,5120,720']);
+    calls.length = 0; Scenery.drawBackground(ctx, 0, 0, map); // 카메라가 맨 위: drop 240 → 0.3배 = 72, y = 40
+    assert.equal(calls[0], 'mid,0,40,5120,720');
+    calls.length = 0; Scenery.drawForeground(ctx, 0, 240, map); assert.equal(calls[0], 'fg,0,0,5120,720');
+    Scenery.art = null; calls.length = 0; Scenery.drawForeground(ctx, 0, 0, map); assert.equal(calls.length, 0); // 그림이 없으면 아무것도 안 그린다
+  },
   '위빙은 제자리에서 모든 공격을 흘리고, 성공하면 0.15초 무적이 된다'() {
     for (const c of [HERO, HEAVY]) for (const a of KNIGHT) {
       const { p, e, events, moved } = graze(c, a);
