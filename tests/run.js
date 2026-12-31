@@ -769,6 +769,10 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     for (let n = 0; n <= 10; n++) { at[n] = l.unlocked('clockKnight_slam').map(x => x.id).join(); s.experience(ENEMY_TYPES.clockKnight, ATTACKS.slam); }
     assert.equal(at[0], ''); assert.equal(at[1], 'omen'); assert.equal(at[3], 'omen,range'); assert.equal(at[5], 'omen,range,timing'); assert.equal(at[9], at[5]); assert.equal(at[10], 'omen,range,timing,path');
     assert.equal(l.level('clockKnight_thrust'), 0); assert.equal(new AttackLearning(storage, 'L', LEARNING_STAGES).level('clockKnight_slam'), 11, '다시 켜도 기억한다'); assert(/찌르기.*기척/.test(s.experience(ENEMY_TYPES.clockKnight, ATTACKS.thrust)));
+    // 저장 형식 버전: 새 저장은 { v, levels }, 버전이 없는 옛 저장도 그대로 읽는다
+    assert.deepEqual(JSON.parse(storage.getItem('L')), { v: 1, levels: l.levels }, '버전이 붙어 저장된다');
+    assert.equal(new AttackLearning({ getItem: () => '{"clockKnight_slam":4}', setItem() {} }, 'L', []).level('clockKnight_slam'), 4, '옛 저장을 읽는다');
+    assert.equal(new AttackLearning({ getItem: () => '{"v":1,"levels":{"clockKnight_slam":7,"x":-1}}', setItem() {} }, 'L', []).level('clockKnight_slam'), 7);
     for (const bad of ['{깨짐', 'null', '{"a":"x","b":-1}']) assert.equal(Object.keys(new AttackLearning({ getItem: () => bad, setItem() {} }, 'L', []).levels).length, 0);
     const bite = { ...ATTACKS.thrust, id: 'bite', name: '물기' }, slime = { id: 'slime', attacks: [bite] }, t = new LearningSystem(l, new SlowMotion(), { slime }); assert.equal(l.levels.slime_bite, 0); assert(t.experience(slime, bite)); assert.equal(new LearningSystem(l, new SlowMotion(), ENEMY_TYPES, () => false).experience(slime, bite), '');
   },

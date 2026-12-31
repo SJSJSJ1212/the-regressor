@@ -1,0 +1,14 @@
+# 푸시와 풀 리퀘스트마다 자동 테스트를 돌린다. 로컬에서는 `node tests/run.js`
+name: test
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tests/run.js

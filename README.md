@@ -81,6 +81,7 @@ GitHub Pages로 공개하려면 저장소의 Settings → Pages에서 배포할 
 - `engine/` 다른 횡스크롤 게임에도 쓸 수 있는 부품 (플레이어 엔진, 입력, 물리, 카메라, 애니메이션, 판정, 효과음, 기억, 예측)
 - `game/` 회귀자 전용 내용 (캐릭터 데이터, 적, 공격 데이터, 맵, 효과음 데이터, 화면)
 - `tests/` 자동 테스트: `node tests/run.js`, 스테이지를 끝까지 플레이해 수치를 재는 봇: `node tests/playtest-bot.js`
+  (GitHub에 올리면 `.github/workflows/test.yml`이 같은 테스트를 자동으로 돌립니다. Node.js 18 이상)
 - `CHANGELOG.md` 업데이트 로그
 - `docs/design.md` 설계와 규칙
 - `docs/characters.md` 새 캐릭터를 추가하는 방법
