@@ -1,0 +1,54 @@
+{
+  "artSize": [
+    320,
+    180
+  ],
+  "scale": 4,
+  "viewSize": [
+    1280,
+    720
+  ],
+  "roadY": 152,
+  "layers": {
+    "01_far_sky": {
+      "file": "01_far_sky.png",
+      "size": [
+        960,
+        180
+      ],
+      "parallax": 0.05,
+      "opaque": true,
+      "loopX": true
+    },
+    "02_far_skyline": {
+      "file": "02_far_skyline.png",
+      "size": [
+        960,
+        180
+      ],
+      "parallax": 0.15,
+      "opaque": false,
+      "loopX": true
+    },
+    "03_mid": {
+      "file": "03_mid.png",
+      "size": [
+        1280,
+        180
+      ],
+      "parallax": 0.5,
+      "opaque": false,
+      "loopX": true
+    },
+    "04_foreground": {
+      "file": "04_foreground.png",
+      "size": [
+        1280,
+        180
+      ],
+      "parallax": 1.25,
+      "opaque": false,
+      "loopX": true
+    }
+  }
+}
