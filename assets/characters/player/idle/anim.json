@@ -1,0 +1,29 @@
+{
+  "name": "player_idle",
+  "frameSize": [
+    64,
+    64
+  ],
+  "frames": 6,
+  "sheet": "idle_sheet.png",
+  "layout": {
+    "columns": 6,
+    "rows": 1,
+    "spacing": 0
+  },
+  "order": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "fps": 8,
+  "loop": true,
+  "pivot": [
+    32,
+    62
+  ],
+  "facing": "right"
+}

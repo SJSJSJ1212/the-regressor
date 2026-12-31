@@ -1,0 +1,31 @@
+{
+  "name": "player_run",
+  "frameSize": [
+    64,
+    64
+  ],
+  "frames": 8,
+  "sheet": "run_sheet.png",
+  "layout": {
+    "columns": 8,
+    "rows": 1,
+    "spacing": 0
+  },
+  "order": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "fps": 14,
+  "loop": true,
+  "pivot": [
+    32,
+    62
+  ],
+  "facing": "right"
+}

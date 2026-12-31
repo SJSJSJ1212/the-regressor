@@ -1,0 +1,100 @@
+{
+  "frameSize": [
+    64,
+    64
+  ],
+  "pivot": [
+    32,
+    62
+  ],
+  "facing": "right",
+  "animations": {
+    "player_idle": {
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "dir": "idle",
+      "sheet": "idle/idle_sheet.png"
+    },
+    "player_walk": {
+      "frames": 10,
+      "fps": 12,
+      "loop": true,
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "dir": "walk",
+      "sheet": "walk/walk_sheet.png"
+    },
+    "player_run": {
+      "frames": 8,
+      "fps": 14,
+      "loop": true,
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "dir": "run",
+      "sheet": "run/run_sheet.png"
+    },
+    "player_jump": {
+      "frames": 3,
+      "fps": 8,
+      "loop": false,
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "dir": "jump",
+      "sheet": "jump/jump_sheet.png"
+    },
+    "player_fall": {
+      "frames": 3,
+      "fps": 10,
+      "loop": true,
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "dir": "fall",
+      "sheet": "fall/fall_sheet.png"
+    },
+    "player_land": {
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "dir": "land",
+      "sheet": "land/land_sheet.png"
+    }
+  }
+}
