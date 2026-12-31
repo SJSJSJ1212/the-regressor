@@ -64,15 +64,17 @@ const Prediction = {
   },
 
   // 던져진 물체가 지나갈 자리. 땅이나 벽에 닿으면 끝난다. body = { x, y, w, h, vx, vy, gravityScale }
-  flight(body, world, seconds = 1.2, step = 1 / 40) {
-    const points = [];
+  // 실제 이동(Physics.step)과 같은 식과 같은 간격(Physics.fixedStep)으로 계산하고, sample초마다 한 점을 남긴다
+  flight(body, world, seconds = 1.2, sample = 1 / 40) {
+    const points = [], dt = Physics.fixedStep, every = Math.max(1, Math.round(sample / dt)), scale = body.gravityScale ?? 1;
     let { x, y, vx, vy, w, h } = body;
-    for (let t = 0; t < seconds; t += step) {
-      vy = Math.min(vy + Physics.gravity * (body.gravityScale ?? 1) * step, Physics.maxFallSpeed);
-      x += vx * step; y += vy * step;
-      const area = { x, y, w, h };
-      points.push({ x: x + w / 2, y: y + h / 2 });
-      if (world.colliders(area).some(b => b.surface === 'solid' && Collision.overlaps(area, b))) break;
+    vx = Physics.cap(vx);
+    for (let n = 1; n * dt <= seconds; n++) {
+      vy = Physics.cap(Physics.fall(vy, scale, dt));
+      x += vx * dt; y += vy * dt;
+      const area = { x, y, w, h }, hit = world.colliders(area).some(b => b.surface === 'solid' && Collision.overlaps(area, b));
+      if (n % every === 0 || hit) points.push({ x: x + w / 2, y: y + h / 2 });
+      if (hit) break;
     }
     return points;
   },

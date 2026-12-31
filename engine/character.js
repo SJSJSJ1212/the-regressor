@@ -11,7 +11,7 @@ const CHARACTER_DEFAULTS = {
   move: { speed: 330, attack: 0.27, // attack: 땅에서 공격하는 동안의 이동 속도 비율
     force: { drive: 80000, brake: 68000, turn: 105000, air: 38000, glide: 12000 } },
   // 점프. 최고점 근처(apexSpeed 이하)는 apex배, 낙하는 fall배, 키를 일찍 떼면 release배의 중력
-  jump: { speed: 960, coyote: 0.09, buffer: 0.11,
+  jump: { speed: 960, coyote: 0.09, buffer: 0.11, corner: 8, // corner: 솟다가 천장 모서리에 걸렸을 때 옆으로 밀어 줄 수 있는 거리(px)
     gravity: { apexSpeed: 70, rise: 1.25, apex: 1.1, fall: 1.9, release: 2.8 } },
   landing: { soft: 700, hard: 1700, lag: 0.03, heavyLag: 0.3 }, // 착지 속도(px/s)와 웅크리는 시간(초)
   // 무기와 콤보는 weapons: [{ weapon, moveset }] 로 정한다. 첫 번째가 기본 무기다

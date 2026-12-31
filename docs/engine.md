@@ -13,6 +13,12 @@
 - 이동 발판, 낙하 발판, 공중 발판이 여기에 해당합니다.
 - 발판 위의 플레이어를 함께 옮기려면 `player.contacts.floor.box`로 어떤 발판인지 확인합니다.
 
+## 물리 한계 (`engine/physics.js`)
+- `Physics.maxSpeed`: 가로와 위로 솟는 속도의 상한(초당 2400px). 한 스텝(1/120초)에 20px를 넘지 않아야 얇은 벽을 뚫지 않습니다. 더 빠른 것이 필요하면 충돌 검사를 먼저 바꿔야 합니다.
+- `Physics.fall(vy, 중력 배율, dt)`: 중력을 받은 뒤의 세로 속도. 이동(`Physics.step`)과 예측 궤적(`Prediction.flight`)이 같은 식을 씁니다. 낙하 규칙을 바꿀 때는 이 함수만 고칩니다.
+- 화살(`game/projectile.js`)과 적의 조준(`game/enemy.js`), 공격 밟기(`player-states.js`)는 아직 `Physics.gravity`로 직접 계산합니다.
+- 모서리 보정: 몸에 `cornerSlack`(px)이 있으면 솟다가 천장 모서리에 그만큼 이내로 걸릴 때 옆으로 밀어 줍니다. 플레이어는 캐릭터 데이터의 `jump.corner`로 정합니다.
+
 ## 무기 (`game/weapons.js`)
 | 데이터 | 뜻 |
 |---|---|

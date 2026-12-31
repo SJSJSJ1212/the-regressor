@@ -3,6 +3,8 @@
 const Physics = {
   gravity: 2400,       // 초당 속도 증가량(px/s²)
   maxFallSpeed: 1800,
+  maxSpeed: 2400,      // 가로와 위로 솟는 속도의 상한(px/s). 한 스텝에 20px 넘게 움직여 얇은 벽을 뚫는 일을 막는다 (정상 플레이의 최대는 약 1200)
+  fixedStep: 1 / 120,  // 물리 한 번의 시간(초). GameLoop.step과 같아야 한다 (테스트가 확인한다)
 
   // 점프 곡선. 중력은 항상 작용하고, 구간마다 세기만 달라진다.
   // profile = { apexSpeed, rise, apex, fall, release }
@@ -12,9 +14,14 @@ const Physics = {
     return vy > 0 ? profile.fall : profile.rise;                        // 떨어질 때는 더 묵직하게
   },
 
+  // 중력을 받은 뒤의 세로 속도. 몸의 이동(step)과 예측 궤적(Prediction.flight)이 같은 식을 쓰도록 한 곳에 둔다
+  fall(vy, gravityScale, dt) { return Math.min(vy + this.gravity * gravityScale * dt, this.maxFallSpeed); },
+  cap(v) { return clamp(v, -this.maxSpeed, this.maxSpeed); },
+
   step(body, world, dt) {
     body.contacts = Collision.noContacts();
-    body.vy = Math.min(body.vy + this.gravity * (body.gravityScale ?? 1) * dt, this.maxFallSpeed);
+    body.vy = this.cap(this.fall(body.vy, body.gravityScale ?? 1, dt));
+    body.vx = this.cap(body.vx);
     // 축을 나눠 움직여야 벽에 닿은 채로도 자연스럽게 떨어지고 미끄러진다
     this.move(body, world, 'x', body.vx * dt);
     this.move(body, world, 'y', body.vy * dt);
@@ -34,11 +41,26 @@ const Physics = {
       if (!nearest || (box[axis] - nearest.box[axis]) * dir < 0) nearest = hit; // 먼저 부딪힌 것
     }
     if (!nearest) return;
+    if (axis === 'y' && dir < 0 && this.slip(body, world)) return; // 천장 모서리에 살짝 걸렸으면 밀어서 통과
     const { box } = nearest;
     body[axis] = dir > 0 ? box[axis] - body[size] : box[axis] + box[size];
     body[axis === 'x' ? 'vx' : 'vy'] = 0;
     const contact = { box, surface: box.surface, side: dir };
     body.contacts[axis === 'x' ? 'wall' : dir > 0 ? 'floor' : 'ceiling'] = contact;
     SURFACES[box.surface].onContact?.(body, nearest);
+  },
+
+  // 솟아오르다 천장 모서리에 걸렸을 때, 옆으로 slack(px) 안에서 밀어 걸리지 않는 가장 가까운 자리가 있으면 거기로 옮긴다.
+  // body.cornerSlack이 있는 몸(플레이어)에만 적용된다. 옮겼으면 true
+  slip(body, world) {
+    const slack = body.cornerSlack ?? 0;
+    for (let d = 1; d <= slack; d++) {
+      for (const side of [-1, 1]) {
+        const moved = { x: body.x + side * d, y: body.y, w: body.w, h: body.h };
+        const blocked = world.colliders(moved).some(b => Collision.overlaps(moved, b) && SURFACES[b.surface].blocks({ body, axis: 'x', dir: side, box: b, before: 0 }));
+        if (!blocked) { body.x = moved.x; return true; }
+      }
+    }
+    return false;
   }
 };

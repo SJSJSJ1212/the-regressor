@@ -398,6 +398,60 @@ const tests = {
     Input.down.KeyD = false; let ceiling = false; press('Space'); run(p, map, 0.3, q => { ceiling = ceiling || !!q.contacts.ceiling; }); assert(ceiling && !p.contacts.enemy);
     let touched = false; fight(10, q => { touched = touched || !!q.contacts.enemy; }, { seconds: 0.1 }); assert(touched);
   },
+  '점프 버퍼: 착지 직전에 누른 점프는 착지하자마자 나가고, 너무 일찍 누른 점프는 사라진다'() {
+    const trial = (startY, shouldPress) => {
+      const p = make(200, startY), names = []; let listening = true, pressed = false;
+      Events.on(n => { if (listening) names.push(n); });
+      run(p, flat, 0.9, (q, i) => { if (!pressed && shouldPress(q, i * DT)) { press('Space'); pressed = true; } });
+      listening = false;
+      assert(pressed, '점프를 눌렀다');
+      const landed = names.findIndex(n => n === 'land' || n === 'landHeavy');
+      assert(landed >= 0, '착지했다');
+      return { before: names.slice(0, landed).includes('jump'), after: names.slice(landed).includes('jump') };
+    };
+    const late = trial(330, q => q.vy > 0 && 432 - (q.y + q.h) <= 10); // 바닥 10px 위에서 누른다
+    assert(!late.before && late.after, '착지 직전에 누른 점프는 착지 뒤에 나간다');
+    const early = trial(200, (q, t) => t >= 0.12 && q.vy > 0);          // 버퍼(0.11초)보다 오래 전에 누른다
+    assert(!early.before && !early.after, '너무 일찍 누른 점프는 사라진다');
+  },
+  '천장 모서리에 살짝 걸려도 밀려서 통과하고, 많이 겹치면 천장에 부딪힌다 (모서리 보정)'() {
+    const map = new TileMap([...Array(6).fill('..........'), '.....#....', '..........', '..........', '##########'], 48); // 블록: x 240~288, y 288~336
+    const rise = overlap => { // 블록 왼쪽 모서리와 overlap(px)만큼 겹치게 서서 점프한다
+      const p = make(240 + overlap - 30 + 15, 432); let top = p.y, ceiling = false; press('Space');
+      run(p, map, 0.6, q => { top = Math.min(top, q.y); ceiling = ceiling || !!q.contacts.ceiling; });
+      return { top, ceiling, x: p.x };
+    };
+    const slack = HERO.jump.corner;
+    assert(slack > 0, '캐릭터 데이터에 corner가 있다');
+    const near = rise(4), edge = rise(slack), far = rise(slack + 1), flush = rise(20);
+    assert(near.top < 300 && !near.ceiling, `4px 겹침은 통과 (${near.top})`);
+    assert(near.x < 214, '왼쪽으로 밀렸다');
+    assert(edge.top < 300, `보정 한계(${slack}px)까지는 통과 (${edge.top})`);
+    assert(far.top >= 335.9 && far.ceiling, `한계를 넘으면 천장에 부딪힌다 (${far.top})`);
+    assert(flush.top >= 335.9 && flush.ceiling, '많이 겹치면 천장에 부딪힌다');
+    const enemy = new Enemy(ENEMY_TYPES.clockKnight, { x: 229, y: 432 }); assert(!enemy.cornerSlack, '적에게는 적용되지 않는다');
+  },
+  '속도 상한: 아무리 세게 밀어도 한 스텝에 상한 이상 움직이지 않아 얇은 벽을 뚫지 않는다'() {
+    const map = new TileMap([...Array(9).fill('.....#....'), '##########'], 48); // 벽: x 240~288
+    assert(Physics.maxSpeed * DT <= 24, `한 스텝 이동량 ${Physics.maxSpeed * DT}px는 몸 폭의 절반 이하`);
+    const body = { x: 100, y: 300, w: 30, h: 90, vx: 200000, vy: 0 }; let prev = body.x;
+    for (let i = 0; i < 240; i++) { Physics.step(body, map, DT); assert(Math.abs(body.x - prev) <= Physics.maxSpeed * DT + 1e-6, '한 스텝 이동량'); prev = body.x; }
+    assert(body.x + body.w <= 240 + 1e-6, `벽을 뚫지 않는다 (${body.x + body.w})`);
+    const up = { x: 100, y: 300, w: 30, h: 30, vx: 0, vy: -200000 }; Physics.step(up, map, DT);
+    assert(up.vy >= -Physics.maxSpeed && up.vy < 0, `위로 솟는 속도도 제한된다 (${up.vy})`);
+    const fall = { x: 100, y: 0, w: 30, h: 30, vx: 0, vy: 200000 }; Physics.step(fall, map, DT);
+    assert.equal(fall.vy, Physics.maxFallSpeed);
+  },
+  '예측 궤적은 실제 이동과 같은 식을 쓴다 (중력 단일화)'() {
+    assert.equal(new GameLoop(() => {}, () => {}).step, Physics.fixedStep, '물리 간격은 루프 간격과 같다');
+    const make1 = () => ({ x: 300, y: 100, w: 20, h: 20, vx: 300, vy: -500, gravityScale: 1.6 });
+    const guess = Prediction.flight(make1(), flat, 0.5, 1 / 40), real = make1();
+    assert(guess.length >= 18, `점이 충분하다 (${guess.length})`);
+    guess.forEach((g, k) => {
+      for (let i = 0; i < 3; i++) Physics.step(real, flat, DT);
+      assert(Math.abs(g.x - (real.x + 10)) < 1e-6 && Math.abs(g.y - (real.y + 10)) < 1e-6, `${k}번째 점이 실제와 같다 (${g.y - (real.y + 10)})`);
+    });
+  },
   '새 지형과 움직이는 발판을 엔진 수정 없이 추가할 수 있다'() {
     SURFACES.pad = { blocks: () => true, onContact: (b, h) => { if (h.axis === 'y' && h.dir > 0) b.vy = -1200; } };
     const map = new TileMap(flat.rows, 48); map.surfaces = { ...map.surfaces, '#': 'pad' };

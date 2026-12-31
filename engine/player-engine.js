@@ -53,6 +53,7 @@ class PlayerEngine {
     this.safe = 0;          // 위빙 성공으로 얻은 남은 무적 시간
     this.jumpWait = this.dodgeWait = this.attackWait = this.parryWait = 0; // 미리 누른 키를 기억하는 시간
     this.coyote = 0;
+    this.cornerSlack = this.character.jump.corner ?? 0; // 천장 모서리 보정 거리 (Physics.slip)
     this.jumping = false;   // 점프 키로 올라가는 중인지 (짧은 점프 판정용)
     this.action = null;     // 진행 중인 검 공격
     this.combo = 0;         // 몇 번째 연타인지
