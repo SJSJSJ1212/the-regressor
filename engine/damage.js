@@ -1,7 +1,7 @@
 // 물리 기반 피해 계산. 무기 × 휘두르는 방법 × 속도 → 부위의 저항 → 상처. 누가 때리고 맞는지는 모른다.
 //
 // 무기   power 공격력, mass 질량, impact 충격력, sharpness 날카로움, penetration 관통력, bleeding 출혈 수치, cutting 절단력
-// 공격   damage 공격력 배율, force { cut 베기, pierce 찌르기, blunt 때리기 } 무기의 어떤 힘을 얼마나 쓰는지
+// 공격   damage 공격력 배율, bleed 출혈 배율, force { cut 베기, pierce 찌르기, blunt 때리기 } 무기의 어떤 힘을 얼마나 쓰는지
 // 타격(blow) = { weapon, attack, speed 무기 속도(px/s), power 때린 쪽의 힘 비율, height 맞은 높이(0 머리~1 발), part 부위를 직접 정할 때,
 //                dir, momentum 밀려나는 방향과 운동량, source 때린 적의 종류 }
 const DAMAGE = {
@@ -46,6 +46,6 @@ const Damage = {
     const blunt = f.blunt * guard.blunt / (physique.impactResistance * (armor.impact ?? 1));
     return { cut, pierce, blunt, total: cut + pierce + blunt,
       stress: (blunt + cut * 0.3 + pierce * 0.4) / (DAMAGE.bone * physique.boneStrength),
-      bleed: (cut + pierce * 0.8) * blow.weapon.bleeding * DAMAGE.bleed / physique.bleedingResistance };
+      bleed: (cut + pierce * 0.8) * blow.weapon.bleeding * DAMAGE.bleed * attackValue(blow.attack, 'bleed') / physique.bleedingResistance };
   }
 };

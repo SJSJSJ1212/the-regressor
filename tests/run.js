@@ -414,11 +414,14 @@ const tests = {
     assert(cut(HERO, ATTACKS.chop, 'leftLeg').anatomy.scale('move') < 0.5); const p = cut(HERO, ATTACKS.chop, 'leftArm'); assert(p.arms.held && p.parryWindow < make().parryWindow / 2);
     p.anatomy.parts.rightArm.severed = true; p.anatomy.parts.rightArm.left = 0; p.takeHit({ ...blow('leftLeg') }); assert(p.handless);
   },
-  '공격을 이어 누르면 4연타가 나오고, 마지막은 2배로 아프다'() {
+  '공격을 이어 누르면 4연타가 나오고, 마지막 회전베기가 가장 아프고 피도 가장 많이 난다'() {
     const used = [];
     const mash = (p, e, t) => { e.cooldown = 9; if (p.action && used[used.length - 1] !== p.action.attack.id) used.push(p.action.attack.id); if (used.length < 4) press('KeyJ'); };
     const r = fight(80, mash, { seconds: 1.6 });
     assert.equal(used.join(), PLAYER_COMBO.map(a => a.id).join()); assert.equal(r.e.anatomy.hits, 4);
+    const hits = PLAYER_COMBO.map(attack => Damage.wound({ weapon: make().arms.held, attack, speed: WeaponPhysics.speed(attack) }, new Enemy(ENEMY_TYPES.swordsman, { x: 0, y: 432 }).anatomy.physique));
+    const last = hits.pop();
+    for (const w of hits) { assert(last.total > w.total * 2, '4타가 다른 타격의 2배보다 아프다'); assert(last.bleed > w.bleed * 4, '4타의 출혈이 4배보다 많다'); }
   },
   '연타는 쉬었다가 누르면 1타부터 다시 시작한다'() {
     const p = make(); press('KeyJ'); run(p, flat, 0.45); assert.equal(p.combo, 0); assert(!p.action);
@@ -1278,8 +1281,8 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     try {
       for (const a of PLAYER_COMBO) {
         const base = MOVESETS.sword.combo.find(x => x.id === a.id), phases = HERO_COMBO[a.id], count = Object.values(phases).flat().length;
-        for (const k of ['windup', 'active', 'recovery', 'damage', 'stun', 'posture', 'hitStop', 'step']) if (a.id !== 'slash4' || !/active|step/.test(k)) assert.equal(a[k], base[k], `${a.id}.${k}`);
-        assert.equal(count, a.id === 'slash4' ? 21 : 8, a.id);
+        for (const k of ['windup', 'active', 'recovery', 'damage', 'stun', 'posture', 'hitStop', 'step']) if (a.id !== 'slash4') assert.equal(a[k], base[k], `${a.id}.${k}`);
+        assert.equal(count, a.id === 'slash4' ? 17 : 8, a.id);
         for (const [phase, frames] of Object.entries(phases)) frames.forEach((f, i) => {
           HERO.look.draw({}, 0, 0, 1, {}, { weapon: WEAPONS.longsword, act: { attack: a.id, phase, progress: (i + 0.5) / frames.length, grounded: true } });
           const what = `${a.id} ${phase} ${i}`; assert.equal(same(), !f.back, `${what}: 얼굴이 가려지거나 바뀌었다`); assert.equal(S.y1, ground, `${what}: 발`);

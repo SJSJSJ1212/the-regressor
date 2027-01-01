@@ -5,16 +5,16 @@ const heroWeave = keys => ({ ...HUMANOID_CLIPS.weaveSide, keys: [{ ...HUMANOID_C
 const HERO_CLIPS = { ...HUMANOID_CLIPS,
   weave1: heroWeave({ lean: -0.35, hipF: 0.35, kneeF: 0.35, hipB: -0.2, kneeB: 0.35 }), weave2: heroWeave({ lean: 0.38, hipF: 0.4, kneeF: 0.5, hipB: -0.35, kneeB: 0.25 }), weave3: heroWeave({ lean: 0.4, head: 0.25, hipF: 0.8, kneeF: 1.2, hipB: 0.1, kneeB: 1.1 }),
   ...Object.fromEntries(['idle', 'walk'].map(name => [name, { ...HUMANOID_CLIPS[name], keys: HUMANOID_CLIPS[name].keys.map(k => ({ ...k, sword: HERO_REST.angle })) }])) };
-// 회귀자의 4연타: 내려베기, 왼쪽 횡베기, 오른쪽 횡베기, 360도 회전베기. 피해는 검 4연타(movesets.js) 그대로이고, 판정이 지나는 길은 그림(hero-motions.js)에 맞췄다
+// 회귀자의 4연타: 내려베기, 왼쪽 횡베기, 오른쪽 횡베기, 360도 회전베기. 1~3타의 속도와 피해는 검 4연타(movesets.js) 그대로이고, 판정이 지나는 길은 그림(hero-motions.js)에 맞췄다
 const HERO_PATHS = {
   slash2: [{ at: 0, x: 16, y: -54, angle: FRONT, length: 82 }, { at: 1, x: -16, y: -54, angle: FRONT, length: -78 }],
   slash3: [{ at: 0, x: -16, y: -54, angle: FRONT, length: -78 }, { at: 1, x: 22, y: -54, angle: FRONT, length: 84 }],
-  // 세 바퀴 반: 머리 높이, 대각선 위, 대각선 아래, 가운데. length가 음수면 왼쪽. 그림 14장과 같은 박자다
-  slash4: [[0, -84, 0, -1], [2, -84, 0, 1], [4, -60, 0.45, -1], [6, -64, 0.45, 1], [8, -64, -0.45, -1], [10, -58, -0.45, 1], [12, -54, 0, -1], [14, -52, 0, 1]].map(([beat, y, tilt, side]) =>
-    ({ at: beat / 14, x: side > 0 ? 20 : -14, y, angle: FRONT + tilt, length: side * (side > 0 ? 90 : 84) }))
+  // 한 바퀴를 돌아 온 검이 왼쪽 위에서 오른쪽 아래로 비스듬히 파고든다. 도는 동안은 준비이고, 마지막에 베는 순간만 맞는다
+  slash4: [{ at: 0, x: -14, y: -58, angle: FRONT - 0.2, length: -86 }, { at: 0.55, x: 22, y: -56, angle: FRONT - 0.2, length: 92 }, { at: 1, x: 24, y: -52, angle: FRONT - 0.25, length: 92 }]
 };
-// 4타는 오래 돈다. 내딛는 속도를 줄여 나아가는 거리를 맞추고, 첫 바퀴 뒤에는 위빙과 패링으로 끊을 수 있어 못 피하는 시간은 전과 같다(약 0.34초)
-const HERO_TIMES = { slash4: { active: 0.7, step: 120, cancel: { parry: [[0, 0.4], [1.3, 3]], weave: [[0, 0.4], [1.3, 3]], jump: [[2.5, 3]], dash: [[0, 3]] } } };
+// 4타: 가장 아프고 피가 많이 나는 한 방. 웅크렸다가(0.15초) 한 바퀴 돌고(0.29초) 벤다. 도는 중반까지는 위빙과 패링으로 끊을 수 있다
+const HERO_TIMES = { slash4: { windup: 0.44, active: 0.12, recovery: 0.5, step: 120, damage: 2, force: { cut: 0.9, blunt: 0.4 }, bleed: 2.5, posture: 26, hitStop: 0.11,
+  cancel: { parry: [[0, 0.7], [2.25, 3]], weave: [[0, 0.7], [2.25, 3]], jump: [[2.5, 3]], dash: [[0, 3]] } } };
 const HERO_SWORD = { rest: HERO_REST, combo: MOVESETS.sword.combo.map(a => {
   const path = HERO_PATHS[a.id]; if (!path) return a;
   const { at, ...ready } = path[0]; return { ...a, ...HERO_TIMES[a.id], ready, path, clips: { ready: 'cut3Ready', strike: 'cut3Strike' } };

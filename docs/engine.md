@@ -45,7 +45,7 @@
 - 보스는 `ENEMY_TYPES`에 `physique`와 방어구를 적으면 같은 규칙으로 다칩니다.
 
 ## 공격 데이터 (`engine/impact.js`)
-공격마다 `damage` 공격력 배율, `force` 힘을 쓰는 방법, `stun` 경직(light, medium, heavy), `posture` 자세 피해, `hitStop` 멈추는 시간, `superArmor`, `hardness` 무기 강도, `cancel` 캔슬 구간을 적습니다.
+공격마다 `damage` 공격력 배율, `bleed` 출혈 배율, `force` 힘을 쓰는 방법, `stun` 경직(light, medium, heavy), `posture` 자세 피해, `hitStop` 멈추는 시간, `superArmor`, `hardness` 무기 강도, `cancel` 캔슬 구간을 적습니다.
 구간의 단위는 준비 0~1, 휘두르기 1~2, 빈틈 2~3입니다. 예: `cancel: { parry: [[0, 0.6], [2.2, 3]] }`
 자세가 무너졌는지는 플레이어와 적 모두 `broken`으로 확인합니다. 처형 시스템은 이 값에 연결합니다.
 
