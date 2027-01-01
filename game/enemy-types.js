@@ -132,7 +132,7 @@ const ENEMY_TYPES = {
   // 마왕: 데모의 첫 싸움. 가르치는 순서는 prologue/tutorial.js, 공격은 attacks-demon.js, 그림은 pixel/demon-king.js
   // 1 막고 흘리는 법을 다시 떠올린다 → 2 절반이 깎이면 쉴 틈이 줄고 돌진이 섞인다
   demonKing: {
-    name: '마왕', title: '왕국을 불태운 자', style: '보스', boss: true, music: 'demonKing', w: 58, h: 158, scale: 1.26,
+    name: '마왕', title: '왕국을 불태운 자', style: '보스', boss: true, music: 'demonKing', tint: '#ff7a6a', w: 58, h: 158, scale: 1.26,
     physique: { health: 100, durability: { head: 250, torso: 330, arm: 150, leg: 160 }, boneStrength: 3, cutResistance: 1, severResistance: 20,
       bleedingResistance: 12, impactResistance: 1.6, weight: 180, agility: 1, recoverySpeed: 1.3, armor: {} },
     weapon: WEAPONS.demonBlade, strength: 14, grip: 400000,

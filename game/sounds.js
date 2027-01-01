@@ -70,6 +70,19 @@ const SOUNDS = {
   rootRoar: [layer('sawtooth', 62, 118, 1.3, 0.4), layer('noise', 240, 1300, 1.1, 0.7), layer('sine', 49, 44, 1.5, 0.9)], // 기생목의 포효
   wither: [layer('noise', 2400, 600, 0.45, 0.35), layer('triangle', 190, 80, 0.5, 0.25)], // 마른 가지가 갈라진다
   treeCollapse: [crack('noise', 900, 70, 1, 1), crack('sine', 72, 24, 1.1, 1), layer('noise', 3200, 500, 0.9, 0.3, 0.15)],
+  // 왕성과 연출 장면
+  lesson: [layer('triangle', 784, 784, 0.16, 0.2), layer('triangle', 1175, 1175, 0.34, 0.2, 0.1)], // 하나를 떠올렸다
+  blaze: [layer('noise', 260, 150, 1.9, 0.16, 0, 0.5), layer('noise', 2600, 1500, 0.05, 0.1, 0.4), layer('noise', 3200, 1700, 0.04, 0.08, 1.05)], // 먼 불길과 튀는 나무
+  nightWind: [layer('noise', 420, 300, 3.4, 0.07, 0, 0.5)],
+  castleFar: [layer('noise', 180, 50, 1.6, 0.55, 0, 0.2), layer('sine', 58, 32, 1.5, 0.5)], // 멀리서 탑이 무너진다
+  demonRise: [layer('sawtooth', 46, 72, 1.3, 0.3), layer('sine', 41, 38, 1.8, 0.9), layer('noise', 1400, 500, 0.5, 0.35, 0.2), layer('triangle', 880, 860, 0.7, 0.1, 0.25)],
+  demonFall: [crack('sine', 70, 26, 0.9, 1), crack('noise', 700, 80, 0.6, 0.8), layer('triangle', 1240, 1180, 1.2, 0.14, 0.1)], // 검을 짚고 무릎을 꿇는다
+  demonFade: [layer('noise', 500, 2800, 1.4, 0.24, 0, 0.5), layer('sine', 196, 98, 1.6, 0.22)],
+  portalOpen: [layer('sine', 262, 523, 1.5, 0.28, 0, 0.6), layer('sine', 392, 784, 1.7, 0.2, 0.1, 0.6), layer('noise', 600, 3600, 1.4, 0.16, 0, 0.6)],
+  portalEnter: [layer('sine', 523, 1046, 1.8, 0.26, 0, 0.6), layer('noise', 900, 6200, 1.8, 0.26, 0, 0.7)],
+  cityReveal: [layer('sine', 110, 55, 2.4, 0.5), layer('noise', 1800, 900, 2.6, 0.16, 0, 0.4), layer('triangle', 147, 139, 2.2, 0.16)], // 빛이 걷히고 빗소리가 밀려온다
+  riftOpen: [crack('noise', 6400, 300, 0.7, 0.7), crack('sine', 62, 30, 1.6, 1), layer('triangle', 1760, 220, 1.3, 0.2), layer('sine', 330, 311, 2.4, 0.16, 0.3)],
+  riftPulse: [layer('sine', 49, 46, 1.4, 0.7), layer('triangle', 620, 640, 0.07, 0.2, 0.2), layer('triangle', 470, 480, 0.09, 0.2, 0.75)], // 다시 움직이는 초침
   rest: [layer('sine', 392, 392, 0.5, 0.2), layer('sine', 587, 587, 0.6, 0.2, 0.12), layer('sine', 784, 784, 0.9, 0.18, 0.24)],
   open: [layer('triangle', 420, 560, 0.07, 0.16)]
 };

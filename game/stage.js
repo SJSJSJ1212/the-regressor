@@ -1,10 +1,12 @@
 // 스테이지 진행: 적 배치, 이야기, 시간의 틈(체크포인트), 보스전의 문, 끝. 위치는 전부 level.js의 글자가 정한다.
-const SPAWNS = { s: 'swordsman', l: 'spearman', g: 'guardsman', n: 'assassin', a: 'archer', K: 'clockKnight', B: 'gatekeeper', T: 'parasiteTree' };
+const SPAWNS = { s: 'swordsman', l: 'spearman', g: 'guardsman', n: 'assassin', a: 'archer', K: 'clockKnight', B: 'gatekeeper', T: 'parasiteTree', M: 'demonKing' };
 
 // 지나갈 때 화면 아래에 나오는 말. 글자가 짧을수록 좋다. key: 조작 안내
 const STORY = {
-  1: { text: '부산이 멸망했다. 시계가 자정에 멈춘 그날 밤에.' },
-  2: { text: '가족은 저 문 너머에 있다. 몇 번을 죽더라도, 다시 간다.', key: '← → 이동   Space 점프' },
+  m: { text: '마왕은 무너진 성벽 앞에서 기다린다.', key: '← → 이동   Space 점프' },
+  n: { text: '꺼진 집들마다 다시 등불이 켜졌다. 이 세계에서 할 일은, 이제 끝났다.', key: '→ 난간 쪽으로' },
+  1: { text: '시계가 자정에 멈춘 그날 밤, 부산도 멈췄다.' },
+  2: { text: '집은 이 길 끝에 있다. 몇 번을 죽더라도, 걸어서 간다.', key: '← → 이동   Space 점프' },
   3: { key: '벽을 향해 뛰면 저절로 잡고 올라간다' },
   4: { text: '멈춘 시간의 병사들. 검이 떨어지는 순간을 노려라.', key: 'K 짧게: 패링   K 길게: 방어   J: 공격' },
   5: { text: '창은 검보다 길다. 흘리고 파고들어라. 붉은 빛은 막을 수 없다.', key: '닿기 직전에 L: 위빙   평소에 L: 대시' },
@@ -19,7 +21,6 @@ const STORY = {
   u: { text: '숨 쉬는 나무. 박자를 외워라. 몇 번을 죽더라도.', key: '고개를 든 촉수의 수만큼 찌른다.  붉은 덩굴에 잡히면 팔을 잃는다' },
   9: { text: '방금 전의 나를 기억한다. 다쳐도, 죽어도, 그 순간으로 돌아간다.', key: '회귀자  Shift: 지금 이 순간을 기억   U: 그 순간으로 회귀' }
 };
-const ENDING = ['기생목이 말라 죽었다.', '뿌리가 쥐고 있던 시계 하나가 다시 돌기 시작한다.', '다음 종이 울리기 전에.'];
 
 class Stage {
   // tell(말, 안내): 화면에 보여주는 함수
@@ -58,7 +59,7 @@ class Stage {
     const wall = ({ x, y }) => ({ x: x - 24, y: 0, w: 24, h: y, surface: 'solid' });
     return [...(this.locked ? [wall(this.gate)] : []), ...this.fights.filter(f => f.door && f.boss.state !== 'dead').map(f => wall(f.door))];
   }
-  get cleared() { return this.endTime > Math.max(2.2, this.fights.at(-1).boss.fadeTime + 0.4); }
+  get cleared() { return !!this.fights.length && this.endTime > Math.max(2.2, this.fights.at(-1).boss.fadeTime + 0.4); }
   skipScene() { if (this.scene) this.boss.entering = Math.min(this.boss.entering, this.boss.entrance * 0.25); }
 
   // 이번에 시간의 틈에 닿았으면 true (main.js가 세이브한다)
@@ -78,7 +79,7 @@ class Stage {
       this.met.add(id);
       Events.emit('bossStart', { ...boss.origin, rises: !!entrance });
     }
-    if (this.fight === this.fights.length - 1 && this.boss.state === 'dead') this.endTime += dt;
+    if (this.fighting && this.fight === this.fights.length - 1 && this.boss.state === 'dead') this.endTime += dt;
     const rest = this.rests[this.rested + 1];
     if (!rest || x < rest.x || player.dead || !player.grounded || player.action) return false;
     this.rested++;

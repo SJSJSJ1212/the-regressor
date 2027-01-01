@@ -6,20 +6,22 @@ const screen2d = $('screen').getContext('2d');
 const pixelScreen = Object.assign(document.createElement('canvas'), { width: VIEW_W, height: VIEW_H }), pixel2d = pixelScreen.getContext('2d');
 let canvas = $('screen'), ctx = screen2d; // 지금 그리는 도화지. applyStyle이 정한다
 
-const level = buildLevel();
+// 지금 있는 장(prologue/chapters.js)의 맵, 땅, 적, 진행, 배경. enterChapter가 통째로 갈아 끼우므로 다른 곳에 붙잡아 두지 말 것
+const maps = {}; // 장마다 한 번만 만든다
+let chapter = CHAPTERS.busan, level = maps.busan = buildLevel(), world, enemies, stage, view = Scenery;
+let coach = null; // 마왕전에서 조작을 알려 주는 튜토리얼 (prologue/tutorial.js)
 const markPoint = mark => { const t = level.find(mark); return { x: (t.col + 0.5) * TILE, y: (t.row + 1) * TILE }; };
 const deathTime = () => player.has('regression') ? 1.1 : 2.6; // 쓰러진 뒤 다시 시작할 때까지(초)
 let anchoring = false; // 이번 계산이 끝나면 전투 스냅샷을 남긴다
 let recalling = false; // 이번 계산이 끝나면 전투 스냅샷으로 돌아간다
-const world = new CollisionWorld([level], level.height + 120); // 이동 발판 같은 지형은 world.add()로 추가한다
 const RECALL = { hold: 0.16, fade: 0.32 }; // 전투 회귀: 어두운 채 멈춰 있는 시간, 다시 밝아지는 시간(초)
 const STARTER = 'regressor';
 let storage = null;
 try { storage = window.localStorage; } catch { /* 저장소가 막힌 브라우저: 이번 실행 동안만 기억 */ }
 const player = new PlayerEngine(markPoint('P'), firstCharacter(), KEYS);
-const enemies = Stage.spawn(level);
-const stage = new Stage(level, enemies, (text, key) => Hud.tell(text, key));
-world.add(stage); // 보스전의 문
+let hero = player.character; // 캐릭터 선택에서 고른 캐릭터. 왕성에서는 잠시 용사(hero)를 조종한다
+buildStage();
+const cinema = new Cinema(); // 연출 장면 (prologue/scenes.js)
 const record = new PlayRecord();
 let shots = [];   // 날아다니는 화살
 let ended = false; // 끝 화면을 이미 보여줬는지
@@ -27,7 +29,7 @@ const camera = new Camera(VIEW_W, VIEW_H);
 const sound = new SoundPlayer(SOUNDS, storage), music = new MusicPlayer(SOUNDTRACK, storage);
 const slow = new SlowMotion(), hitStop = new HitStop();
 Feedback.init(sound, slow, hitStop, camera.shake);
-let regression, learning, learningSystem; // 캐릭터마다 따로 기억한다. startGame이 만든다
+let regression, learning, learningSystem; // 캐릭터마다 따로 기억한다. enterChapter가 만든다
 Events.on((name, data) => {
   if (name !== 'death') return;
   if (data.bled) Hud.say('피를 너무 많이 흘렸습니다');
@@ -41,7 +43,7 @@ Events.on((name, data) => {
   Events.emit('learn');
 });
 Events.on((name, data) => {
-  record.note(name);
+  record.note(name); coach?.note(name);
   if (name === 'shoot') shots.push(new Projectile(data));
   if (name === 'timeAnchor') anchoring = true;
   if (name === 'recall') recalling = true;
@@ -73,10 +75,7 @@ function firstCharacter() {
 }
 // 고른 캐릭터 데이터를 Player Engine에 넘기고 게임을 시작한다
 function startGame(character) {
-  player.become(character);
-  learning = new AttackLearning(character.specialAbility.learning ? storage : null, `${character.id}.learning`, LEARNING_STAGES);
-  learningSystem = new LearningSystem(learning, slow, ENEMY_TYPES, () => player.has('learning'));
-  regression = new Regression(player, enemies, [stage]);
+  hero = character;
   title.ctx.character = character;
   try { storage.setItem('last-character', character.id); } catch { /* 이번 실행 동안만 */ }
   Hud.reset();

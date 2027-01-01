@@ -17,7 +17,11 @@ const HeroArt = {
     this.skin = skin; this.parts = skin.parts; this.big = skin.big; HeroRig.flaps = skin.flaps;
     try { return draw(); } finally { this.skin = null; this.parts = parts; this.big = big; HeroRig.flaps = flaps; }
   },
+  smiling: false, // 대기 자세에서 입꼬리만 올린다 (부산으로 돌아온 순간)
+  smile() { const p = this.plain('idleHead'), data = p.data.slice(), dot = (x, y, hex) => { data[y * p.w + x] = heroSheet.color(hex); };
+    for (const [x, y, hex] of [[22, 31, '#aa6c77'], [23, 32, '#804e5a'], [24, 32, '#804e5a'], [25, 32, '#804e5a'], [26, 31, '#aa6c77'], [24, 33, '#d0929a'], [20, 29, '#eeb8ba'], [21, 29, '#eeb8ba'], [28, 29, '#eeb8ba']]) dot(x, y, hex); return { ...p, data }; },
   get(name) {
+    if (this.smiling && name === 'idleHead') return this.parts.idleSmile ??= this.smile();
     if (this.parts[name]) return this.parts[name];
     if (this.skin && !name.startsWith('torso ') && !name.startsWith('head') && name !== 'idleHead' && name !== 'sword') { const { skin } = this; this.skin = null; try { return skin.parts[name] = skin.remake(name, this.plain(name)); } finally { this.skin = skin; } }
     return this.plain(name);

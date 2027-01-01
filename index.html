@@ -19,6 +19,7 @@
       <button id="mute">효과음</button>
       <button id="music">배경 음악</button>
       <button id="hitbox">판정 보기 켜기/끄기</button>
+      <button id="to-busan" hidden>부산으로 건너뛰기</button>
       <button id="restart">처음부터 (경험 유지)</button>
       <button id="to-title">타이틀로</button>
       <button id="forget">공격 경험 지우기</button>
@@ -36,8 +37,7 @@
       <button id="close">닫기</button>
     </div>
     <div id="result" class="panel" hidden>
-      <h1>기생목을 넘었다</h1>
-      <p id="ending"></p>
+      <h1>여기까지의 기록</h1>
       <dl id="record"></dl>
       <button id="again">다시 하기 (경험 유지)</button>
       <button id="result-title">타이틀로</button>
@@ -80,6 +80,7 @@
   <script src="game/weapons.js"></script>
   <script src="game/attacks.js"></script>
   <script src="game/attacks-parasite.js"></script>
+  <script src="game/attacks-demon.js"></script>
   <script src="game/controls.js"></script>
   <script src="game/movesets.js"></script>
   <script src="game/humanoid.js"></script>
@@ -104,8 +105,10 @@
   <script src="game/characters/regressor.js"></script>
   <script src="game/characters/juggernaut.js"></script>
   <script src="game/characters/chaerin.js"></script>
+  <script src="game/characters/hero.js"></script>
   <script src="game/secret-codes.js"></script>
   <script src="game/enemy-art.js"></script>
+  <script src="game/pixel/demon-king.js"></script>
   <script src="game/enemy-ai.js"></script>
   <script src="game/models/foes.js"></script>
   <script src="game/models/parasite.js"></script>
@@ -116,6 +119,10 @@
   <script src="game/regression.js"></script>
   <script src="game/learning.js"></script>
   <script src="game/stage.js"></script>
+  <!-- 이야기의 장과 연출: 불타는 왕성, 튜토리얼, 옥상, 부산 귀환, 시간의 틈새 -->
+  <script src="game/prologue/chapters.js"></script>
+  <script src="game/prologue/tutorial.js"></script>
+  <script src="game/prologue/scenes.js"></script>
   <script src="game/playtest.js"></script>
   <script src="game/hud.js"></script>
   <script src="game/pixel/ui.js"></script>
@@ -129,6 +136,9 @@
   <script src="game/rain/light.js"></script>
   <script src="game/rain/weather.js"></script>
   <script src="game/scenery.js"></script>
+  <script src="game/prologue/kingdom.js"></script>
+  <script src="game/prologue/gates.js"></script>
+  <script src="game/prologue/screen.js"></script>
   <script src="game/title.js"></script>
   <script src="game/main.js"></script>
 </body>

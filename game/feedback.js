@@ -62,6 +62,14 @@ const Feedback = {
       for (const [x, y] of [[1, 0], [0, 1]]) { Brush.blade(ctx, [p.x - x * long, p.y - y * long], [p.x + x * long, p.y + y * long], 8 * size, color, 0.9); Brush.blade(ctx, [p.x - x * long * 0.6, p.y - y * long * 0.6], [p.x + x * long * 0.6, p.y + y * long * 0.6], 4 * size, '#ffffff'); }
     });
   },
+  demonRise(p) { Effects.ground(p.x, p.y, 1.1); this.shake.add(6, 0, 0.5); }, // 무릎 꿇고 있던 마왕이 일어선다
+  demonFall(p) { Effects.ground(p.x, p.y, 1.2); this.shake.add(8, 0, 0.8); },
+  demonFade(p) { Effects.ring(p.x, p.y - p.height * 0.4, 190, '#a3283a'); },
+  castleFar() { this.shake.add(4, 0, 0.5); },
+  lesson(p) { Effects.ring(p.x, p.y - 52, 90, '#a9dcff'); },
+  riftOpen(p) { Effects.ring(p.x, p.y - 96, 320, '#a9cfff'); this.shake.add(10); },
+  riftPulse(p) { Effects.ring(p.x, p.y - 96, 220, '#7db4ff'); this.shake.add(3); },
+  portalOpen(p) { Effects.ring(p.x, p.y - 84, 240, '#cfe9ff'); this.shake.add(3); },
   bossPhase(p) { // 보스의 싸우는 방식이 바뀐다
     Effects.ring(p.x, p.y - p.height * 0.6, 260, '#ff7a4d'); Effects.ground(p.x, p.y, 1.3);
     this.shake.add(9);

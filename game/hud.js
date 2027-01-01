@@ -9,6 +9,7 @@ const Hud = {
   addCombo() { this.combo = this.comboTime > 0 ? this.combo + 1 : 1; this.comboTime = 1.2; },
   say(text) { this.message = text; this.messageTime = 2.2; },
   told: '', key: '', toldTime: 0, // 화면 아래의 이야기와 조작 안내
+  teach(text, key) { if (this.told !== text) this.toldTime = 6.5; this.told = text; this.key = key; this.toldTime = Math.max(this.toldTime, 3); }, // 배우는 동안 사라지지 않는 안내
   tell(text = '', key = '') { this.told = text; this.key = key; this.toldTime = 6.5; },
   bossShown: 1,                // 보스 생명 표시가 천천히 줄어드는 자국
   reset() { this.bossShown = 1; this.toldTime = this.messageTime = this.recall = this.rewind = this.comboTime = this.cut = this.pain = 0; },
@@ -65,7 +66,7 @@ const Hud = {
     ctx.save(); ctx.fillStyle = '#05060a'; ctx.fillRect(0, 0, w, bar); ctx.fillRect(0, h - bar, w, bar);
     if (bar > 70) { ctx.globalAlpha = 0.7; this.label(ctx, 'Space  건너뛰기', w - 130, h - 28, 20, '#c9c2b4'); }
     ctx.globalAlpha = show;
-    if (show > 0) { this.label(ctx, boss.type.title ?? '', w * 0.2, h - 262, 20, '#c9f26b'); this.label(ctx, boss.type.name, w * 0.2, h - 180, 60, '#f6efe0'); }
+    if (show > 0) { this.label(ctx, boss.type.title ?? '', w * 0.2, h - 262, 20, boss.type.tint ?? '#c9f26b'); this.label(ctx, boss.type.name, w * 0.2, h - 180, 60, '#f6efe0'); }
     ctx.restore();
   },
   // 회귀 순간: 시계 고리가 플레이어에게 모여든다

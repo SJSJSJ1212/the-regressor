@@ -179,6 +179,8 @@ const Scenery = {
     if (!this.hidden.has('lights')) Lights.draw(ctx, camX, this.w);
     ctx.restore();
   },
+  dress(body, draw) { Lights.dress(body, draw); },
+  clear() { Weather.clear(); },
   drawShadows(ctx, bodies, map) { Lights.drawShadows(ctx, bodies, map); },
   // 몸을 다 그린 뒤, 공격 궤적과 예고보다 먼저. 비와 물이 전투 신호를 가리지 않는다
   drawWet(ctx, canvas, camX, camY) {
