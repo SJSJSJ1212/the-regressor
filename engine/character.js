@@ -41,7 +41,8 @@ const CHARACTER_DEFAULTS = {
   dodgeBuffer: 0.08, // 회피를 미리 눌러 둘 수 있는 시간(초)
   // 방어. 누르고 있는 동안 앞에서 온 공격을 무기로 받아 낸다. 칼날은 몸에 닿지 않아(cut, pierce 0) 새로 피가 나거나 잘리지 않는다
   // 대신 충격은 전해진다: blunt 때리는 힘이 전해지는 비율, shock 막아 낸 날의 힘이 충격으로 바뀌는 비율, posture 자세 피해의 배율
-  guard: { cut: 0, pierce: 0, blunt: 0.22, shock: 0.25, posture: 1.2, moveScale: 0.35 },
+  // stances 자세의 수. 새로 막거나 막아 낼 때마다 다음 자세로 바꾼다 (그림만 바뀌고 판정은 같다)
+  guard: { stances: 1, cut: 0, pierce: 0, blunt: 0.22, shock: 0.25, posture: 1.2, moveScale: 0.35 },
   // 패링. 성공하면 내구도, 출혈, 자세 어느 것도 잃지 않는다. 방어 버튼을 누른 순간부터 window초. rest 방어를 푼 뒤 다시 패링할 수 있을 때까지, reward 성공하면 되찾는 자세
   // window 성공 시간, recovery 실패 후딜, brace 버티는 힘, stun 상대가 휘청이는 시간의 배율, posture 상대의 자세 피해,
   // hitStop 성공한 순간 멈추는 시간

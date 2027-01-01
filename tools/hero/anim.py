@@ -56,7 +56,7 @@ def idle():
         c=new();put(c,legs,0,0);put(c,fl,0,A[i])
         put(c,sway(to,range(61,71),20,cs[i]),0,T[i])
         put(c,sway(hd,range(18,28),12,hs[i]),0,Hd[i])
-        put(c,SW,0,A[i]);put(c,nl,0,A[i]);fr.append(c)
+        over(c,rot('sword',GRIP,(8.5-OX,67.5-OY+A[i]),34-BLADE));put(c,nl,0,A[i]);fr.append(c)
     return fr
 SKINM=(RGB[...,0]>140)&(RGB[...,0]>RGB[...,2]+10)
 def attack():

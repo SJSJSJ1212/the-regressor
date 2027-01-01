@@ -99,7 +99,7 @@ def low(l):return np.nonzero(l[...,3].any(1))[0].max()
 def held(at,ang):
     """손에 쥔 검. 바닥을 뚫으면 각도만 수평 쪽으로 2도씩 든다(길이는 그대로)."""
     while True:
-        l=rot('sword',(8.5,67.5),at,ang-34)
+        l=rot('sword',GRIP,at,ang-BLADE)
         if low(l)<GY:return l
         ang+= -2 if ang<90 else 2
 def render(p,info=None):
@@ -142,7 +142,7 @@ def render(p,info=None):
     if not p.get('armback'):narm()
     if p.get('settle'):c=np.roll(c,GY-1-low(c),0)
     if p.get('drop'):
-        x,y,a=p['drop'];l=rot('sword',(40,85.5),(x,y),a-34)
+        x,y,a=p['drop'];l=rot('sword',(45,10.5),(x,y),a-BLADE)
         if y==0 or low(l)>=GY:l=np.roll(l,GY-1-low(l),0)
         over(c,l)
     return c

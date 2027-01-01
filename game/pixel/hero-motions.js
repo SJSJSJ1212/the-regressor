@@ -5,7 +5,13 @@
 //   flap 코트 자락이 날리는 정도   ho 머리 위치, hq 머리를 90도씩 돌린 횟수   drop 떨어진 검 [x, y, 각도]   settle 가장 낮은 점을 바닥에 맞춘다
 //   fps 초당 장수. gait 걸음걸이: 이동 속도에 맞춰 돈다   air 공중 동작
 const BALL = { hip: [-10, -40], trot: 58, near: [0, 55], far: [-10, 50], armback: 1, nf: [-1, 15, 0], ff: [5, 16, 0], ho: [-10, 3] }; // 몸을 만 자세. 구르기와 공중제비는 이 그림을 90도씩 돌린다
-const GUARD_ARMS = { near: [82, 98], far: [60, 100], sword: -62, z: 'back' };
+// 방어 자세 넷. 검은 오른손에만 쥐고 왼팔은 뒤나 아래로 빼서 균형을 잡는다. 막을 때마다 차례로 바뀐다
+const HERO_GUARDS = [
+  { hip: [0, -39], lean: 5, hand: [22, -50], sword: -78, far: [-32, 8], nf: [-16, 0, 0], ff: [14, 0, 0], flap: 1 },                       // 정면: 검을 몸 앞에 곧게 세운다
+  { hip: [-2, -37], lean: 2, hand: [25, -74], sword: -24, far: [-24, 10], nf: [-18, 0, 0], ff: [13, 0, 0], flap: 1 },         // 위쪽: 검을 머리 위로 들어 내려오는 공격을 받는다
+  { hip: [2, -38], lean: 8, hand: [20, -42], sword: -52, far: [-46, -14], nf: [-17, 0, 8], ff: [18, 0, 0], flap: 2 },                     // 사선: 낮게 쥐고 칼끝을 비스듬히 올린다
+  { hip: [-1, -38], trot: -9, twist: true, hand: [21, -65], sword: 58, far: [48, 24], nf: [-15, 0, 0], ff: [16, 0, -6], flapR: 3 }        // 비틀기: 왼쪽 어깨를 빼고 손을 높여 칼끝을 아래로 늘어뜨린다
+];
 const HERO_MOTIONS = {
   walk: { gait: true, frames: [
     { hip: [1, -45], lean: 1, near: [-2, 8], far: [-18, -6], sword: 34, flap: 1, nf: [-13, 0, 28], ff: [13, 0, -12] },
@@ -66,12 +72,12 @@ const HERO_MOTIONS = {
     { hip: [-3, -38], lean: 16, near: [-66, -52], far: [-45, -25], sword: 172, z: 'back', flap: 3, nf: [-25, 0, 40], ff: [16, 3, -8] },
     { hip: [-4, -35], lean: 19, near: [-78, -68], far: [-62, -48], sword: 176, z: 'back', flap: 4, nf: [-30, 4, 55], ff: [20, 1, -6] }
   ] },
-  parry: { fps: 1, frames: [{ hip: [1, -42], lean: 4, near: [86, 104], far: [62, 96], sword: -78, z: 'back', nf: [-15, 0, 0], ff: [14, 0, 0], flap: 1 }] },
+  parry: { fps: 1, frames: [{ ...HERO_GUARDS[0], hip: [2, -41], flap: 3 }] },
   parryMiss: { fps: 1, frames: [{ hip: [6, -40], lean: 12, near: [42, 50], far: [-30, -15], sword: 36, z: 'front', nf: [-18, 0, 10], ff: [23, 0, 0], flap: 1 }] },
-  guard: { fps: 1, frames: [{ ...GUARD_ARMS, hip: [0, -39], lean: 6, nf: [-16, 0, 0], ff: [14, 0, 0] }] },
+  guard: { fps: 1, frames: [HERO_GUARDS[0]] },
   recoil: { fps: 1, frames: [{ hip: [-6, -42], lean: -12, near: [-130, -160], far: [70, 115], sword: -118, z: 'back', armback: 1, nf: [-19, 0, 0], ff: [9, 4, -18], ho: [-2, 1] }] },
   press: { fps: 1, frames: [{ hip: [0, -28], lean: 9, near: [-45, -35], far: [60, 40], sword: 172, z: 'back', flap: 2, nf: [-8, 0, 0], ff: [9, 0, 0] }] },
-  hang: { fps: 1, air: true, frames: [{ hip: [-3, -48], lean: 3, hand: [10, -82], far: [98, 110], sword: 112, z: 'back', nf: [-8, 2, 34], ff: [4, 9, 22] }] },
+  hang: { fps: 1, air: true, frames: [{ hip: [-3, -48], lean: 3, near: [-34, -14], far: [112, 138], sword: 150, z: 'back', nf: [-8, 2, 34], ff: [4, 9, 22] }] },
   climb: { fps: 1, air: true, frames: [{ hip: [0, -38], lean: 14, near: [-20, 20], far: [25, 40], sword: 165, z: 'back', flap: 1, nf: [-15, 2, 45], ff: [13, 17, 2] }] },
   // 위빙 셋. 발은 반걸음만 옮기고, 골반은 반대로 빠지며 윗몸이 돌아간다(trot). 검은 오른손에만 쥐고 왼손은 비워 둔다. 이어 누르면 1 → 2 → 3 → 1
   //   trail 네온 잔상이 늘어지는 쪽 [x, y]. 몸이 움직인 반대 방향이다. tones 잔상의 색 순서 (hero-slash.js의 HeroTrail)
@@ -99,8 +105,8 @@ const HERO_MOTIONS = {
 };
 // 기본 위빙 이름을 쓰는 캐릭터가 이 그림을 빌려도 새 자세로 보인다
 Object.assign(HERO_MOTIONS, { weaveSide: HERO_MOTIONS.weave1, weaveFront: HERO_MOTIONS.weave2, weaveBack: HERO_MOTIONS.weave1 });
-// 방어하며 걷기: 걷는 발에 방어하는 팔
-HERO_MOTIONS.guardWalk = { gait: true, frames: HERO_MOTIONS.walk.frames.map(f => ({ ...f, ...GUARD_ARMS, hip: [0, f.hip[1] + 3], lean: 5 })) };
+// 방어하며 걷기: 걷는 발에 방어하는 윗몸
+HERO_MOTIONS.guardWalk = { gait: true, frames: HERO_MOTIONS.walk.frames.map(f => ({ ...HERO_GUARDS[0], nf: f.nf, ff: f.ff, hip: [0, f.hip[1] + 3] })) };
 HERO_MOTIONS.stand = { fps: 1, frames: [{ hip: [0, -46], lean: 0, near: [-16, -4], far: [4, 12], sword: 34, nf: [-10, 0, 0], ff: [7, 0, 0] }] }; // 무기나 팔다리를 잃었을 때의 대기
 
 // 4연타. 한 줄이 그림 한 장이고, 손과 검과 검기까지 모두 여기서 정한다. 검의 길이는 언제나 같다

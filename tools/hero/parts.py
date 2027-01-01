@@ -77,7 +77,23 @@ rim(fhand,SKD)
 # ---- shoe (the right-facing one)
 sm=(yy>=106)&(xx>=25)&(xx<=45)&(S[...,3]>0)&(blue<60)
 shoe=cut(sm)
-P=dict(sword=SW,head=head,torso=torso,arm=arm,hand=hand,fhand=fhand,shoe=shoe)
+# ---- 하얀 한손검. 성주가 푸른 검 대신 쓰기로 정했다(1.23.0). 원본의 푸른 검(SW)은 몸과 갈라내는 데만 쓴다
+# 눕혀서 그린다: 손은 x=10, 칼끝은 x=81. 길이는 전의 검과 같다. 색은 원본에 있던 색만 쓴다
+GRIP,BLADE=(10,10.5),0
+def white_sword():
+    c=lambda v:[*snap(np.array([[[int(v[i:i+2],16) for i in(0,2,4)]]]))[0,0],255]
+    ink,lit,white,mid,dark=map(c,('040205','fcf6f9','e4d6de','b8a3b8','826d86'));gold,deep,brown=map(c,('ffcf70','cd8b42','2e2427'))
+    a=np.zeros((21,84,4),int)
+    for x in range(17,82):                                    # 칼날: 위는 밝고 아래는 그늘진 곧은 날, 가운데 얕은 홈
+        t=max(0,x-73);r=3-(t+1)//3                            # 칼끝으로 갈수록 좁아진다
+        for y in range(-r-1,r+2):
+            a[10+y,x]=ink if abs(y)==r+1 or r<0 else lit if y<0 else (mid if x<62 else white) if y==0 else white if y<r or r<2 else dark
+    for x in range(4,15):a[8,x]=a[12,x]=ink;a[9:12,x]=brown if x%3 else deep
+    a[7:14,1:5]=ink;a[8:13,2:4]=gold;a[11:13,2:4]=deep          # 자루 끝
+    a[3:18,14:18]=ink;a[4:17,15:17]=gold;a[11:17,15:17]=deep    # 금색 날밑
+    return a
+WS=white_sword()
+P=dict(sword=WS,head=head,torso=torso,arm=arm,hand=hand,fhand=fhand,shoe=shoe)
 if __name__=='__main__':
     print(len(PAL),'colors; ink',INK,'fab',FAB,'navy',NAVY)
     ims=[S]+list(P.values());Z=6
