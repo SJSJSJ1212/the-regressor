@@ -377,7 +377,16 @@ class PlayerEngine {
     const y = lerp(this.prevY, this.y, alpha) + this.h;
     this.character.look.draw(ctx, x, y, this.turn, Body.leaned(this.pose, this), this.drawing);
   }
+  // 지금 하는 동작. 관절 대신 프레임 그림을 쓰는 모델이 몇 번째 그림인지 고를 때 본다
+  //   weapon 공격 판정이 있는 무기의 위치. length는 평소 길이에 대한 비율이고 음수면 반대쪽이다
+  get acting() {
+    const { anim, action, rest } = this, out = { name: anim.name, time: anim.time, duration: anim.clips[anim.name].duration, grounded: this.grounded, sway: (this.sway ?? 0) * this.facing };
+    if (!action) return out;
+    const w = action.weapon(rest);
+    return { ...out, attack: action.attack.id, phase: action.phase, progress: action.progress, weapon: { ...w, length: w.length / rest.length } };
+  }
   get drawing() { return { look: this.character.look, weapon: this.arms.held, spin: this.vault ? this.vault.spin : 0, missing: this.anatomy.missing,
+    act: this.acting,
     flow: { x: this.lagVx * this.facing, y: this.grounded ? 0 : this.vy, time: this.anim.time } }; } // flow: 옷자락과 머리카락이 날리는 방향(px/s)
   // 지금 모습을 기억해 두었다가 잔상으로 그리는 함수. tint: 한 가지 색으로 칠할 때
   afterimage(tint) {

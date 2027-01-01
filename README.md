@@ -93,13 +93,14 @@ GitHub Pages로 공개하려면 저장소의 Settings → Pages에서 배포할 
 - `game/` 회귀자 전용 내용 (캐릭터 데이터, 적, 공격 데이터, 맵, 효과음 데이터, 화면)
 - `game/rain/` 비 오는 밤: 소품 배치, 빛과 그림자, 비와 물 (설명은 `docs/engine.md`)
 - `walk-test.html` 주인공 걷기 테스트 페이지(게임과 따로 열어 보는 확인용). `art/hero/provided/build.py`가 시트를 정리한다
-- `art/hero/` 주인공 픽셀 아트 작업물 (`make_hero.py`는 1차 시안 생성기, `provided/`는 제공받은 시트)
+- `art/hero/` 주인공 픽셀 아트 작업물 (`make_hero.py`는 1차 시안 생성기, `provided/`는 제공받은 시트, `sheet/`는 지금 게임의 주인공 시트)
 - 게임 중 `F3`: FPS와 그리기 시간 표시
 - `tests/` 자동 테스트: `node tests/run.js`, 스테이지를 끝까지 플레이해 수치를 재는 봇: `node tests/playtest-bot.js`
   (GitHub에 올리면 `.github/workflows/test.yml`이 같은 테스트를 자동으로 돌립니다. Node.js 18 이상)
 - `CHANGELOG.md` 업데이트 로그
 - `docs/design.md` 설계와 규칙
 - `docs/characters.md` 새 캐릭터를 추가하는 방법
+- `docs/hero-sprite.md` 주인공 그림과 4연타를 고치는 방법
 - `docs/engine.md` 새 지형, 상태, 능력을 추가하는 방법
 
 무기의 물리 데이터는 `game/weapons.js`, 방어구는 `game/armor.js`, 적은 `game/enemy-types.js`, 적의 공격은 `game/attacks.js`(기생목은 `game/attacks-parasite.js`, 그림은 `game/models/parasite.js`), 이야기와 진행은 `game/stage.js`, 임시 모델은 `game/models/`, 플레이어의 콤보는 `game/movesets.js`, 맵은 `game/level.js`, 효과음은 `game/sounds.js`를 수정합니다.
@@ -107,5 +108,5 @@ GitHub Pages로 공개하려면 저장소의 Settings → Pages에서 배포할 
 
 ## 그래픽 스타일 (픽셀 시범)
 - 타이틀의 Settings 또는 ESC 메뉴의 `그래픽`에서 픽셀과 기존 그림을 바꿉니다. 게임 도중에도 됩니다. 주소에 `?style=classic`이나 `?style=pixel`을 붙여도 됩니다.
-- `game/pixel/`: `style.js` 전환, `sprite.js` 점 찍는 도구, `people.js` 주인공들과 일반 적, `knight.js` 시침의 기사와 보스, `ui.js` HUD와 소품. 메뉴 모양은 `style.css`의 `.pixel`
-- 얼굴은 `people.js`의 글자 그림(`HERO_HEAD` 등), 색은 `HERO_TONES` 같은 색 묶음만 고치면 바뀝니다. 기존 그림과 같은 뼈대를 쓰므로 판정은 그대로입니다.
+- `game/pixel/`: `style.js` 전환, `sprite.js` 점 찍는 도구, `hero.js` 회귀자(설명은 `docs/hero-sprite.md`), `people.js` 신체 강화형과 일반 적, `knight.js` 시침의 기사와 보스, `ui.js` HUD와 소품. 메뉴 모양은 `style.css`의 `.pixel`
+- 회귀자의 동작은 `hero-motions.js`에서 고칩니다. 다른 인물의 얼굴은 `people.js`의 글자 그림, 색은 색 묶음만 고치면 바뀝니다. 기존 그림과 같은 뼈대를 쓰므로 판정은 그대로입니다.

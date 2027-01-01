@@ -1,6 +1,6 @@
 // 픽셀 UI: 글씨, 창, 게이지, 몸 상태 그림과 소품(떨어진 무기, 화살, 시간의 시계).
 // Hud와 같은 이름의 함수를 적으면 픽셀 스타일일 때만 그 함수를 대신 쓴다.
-// 픽셀 스타일은 화면 전체를 640x360으로 그려 확대한다. 그래서 좌표와 크기를 모두 PIXEL(2)의 배수로 맞춘다
+// 픽셀 스타일의 점 하나는 게임의 2픽셀이다(주인공만 1픽셀). 그래서 좌표와 크기를 모두 PIXEL(2)의 배수로 맞춘다
 const PIXEL_FONT = { big: '24px Galmuri11', small: '20px Galmuri9', huge: '72px Galmuri11' }; // 글꼴의 점과 화면의 점이 맞는 크기
 const UI = { ink: '#0b0a12', panel: 'rgba(20,18,30,.82)', frame: '#8a6534', light: '#e8c078', text: '#f6efe0', gold: '#ffe2a8', warn: '#ffb08a' };
 
@@ -149,6 +149,7 @@ for (const [name, draw] of Object.entries(PixelHud)) Hud[name] = ArtStyle.pick(H
 // 떨어지거나 날아가는 무기. 기존 그림과 같은 자리에 그린다
 function drawPixelLooseWeapon(ctx, loose) {
   if (!loose) return;
+  if (loose.weapon === WEAPONS.longsword) { drawHeroSwordOnGround(ctx, loose); return; } // 주인공의 푸른 검
   const { length, look } = loose.weapon, lift = loose.stuck ? 0 : Math.max(0, Math.abs(Math.cos(loose.angle)) * length / 2 - loose.h / 2);
   const S = pixelSheet.begin(), dir = { x: Math.sin(loose.angle), y: Math.cos(loose.angle) }, at = (k, off = 0) => ({ x: dir.x * length * k + dir.y * off, y: -80 + dir.y * length * k - dir.x * off });
   S.limb(at(-0.5), at(-0.25), 4.5, 4.5, [look.grip, look.grip, '#2c1b22']);

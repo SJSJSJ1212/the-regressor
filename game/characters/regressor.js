@@ -1,3 +1,8 @@
+// 서 있을 때와 걸을 때 검을 앞으로 내려 든다 (hero.js의 대기 그림과 같은 자리). 그래서 연타의 시작과 끝이 튀지 않는다
+const HERO_REST = { x: -16, y: -50, angle: 0.977, length: 78 };
+const HERO_CLIPS = { ...HUMANOID_CLIPS, ...Object.fromEntries(['idle', 'walk'].map(name => [name, { ...HUMANOID_CLIPS[name], keys: HUMANOID_CLIPS[name].keys.map(k => ({ ...k, sword: HERO_REST.angle })) }])) };
+const HERO_SWORD = { ...MOVESETS.sword, rest: HERO_REST };
+
 // Character 01: 회귀자. 가볍고 빠르며, 죽음으로 공격을 배운다
 // 적지 않은 값은 기본값을 쓴다 (목록과 설명은 engine/character.js)
 Characters.define({
@@ -9,8 +14,8 @@ Characters.define({
   physique: { health: 100, durability: { head: 16, torso: 28, arm: 18, leg: 20 }, boneStrength: 0.8, cutResistance: 0.7,
     severResistance: 0.7, bleedingResistance: 0.55, impactResistance: 0.9, weight: 60, agility: 1, recoverySpeed: 1 },
   weapons: [
-    { weapon: WEAPONS.longsword, moveset: MOVESETS.sword },   // 기본 무기: 길고 강하다
-    { weapon: WEAPONS.schoolSword, moveset: MOVESETS.sword }  // 짧고 약하지만 더 빠르다
+    { weapon: WEAPONS.longsword, moveset: HERO_SWORD },   // 기본 무기: 길고 강하다
+    { weapon: WEAPONS.schoolSword, moveset: HERO_SWORD }  // 짧고 약하지만 더 빠르다
   ],
   weave: { window: 0.22, cooldown: 0.45 }, // 약한 대신 흘리고 튕겨 내는 감각이 좋다
   parry: { window: 0.16, recovery: 0.34, buffer: 0.08 },
@@ -20,5 +25,5 @@ Characters.define({
     regression: true, // 쓰러지면 세이브 포인트로 회귀한다
     learning: true    // 겪은 공격을 기억해 미래를 본다 (game/learning.js)
   },
-  look: { clips: HUMANOID_CLIPS, reach: humanoidReach, draw: ArtStyle.pick(drawCoatSwordsman, drawPixelRegressor) } // 정식 모델이 나오면 draw만 바꾼다
+  look: { clips: HERO_CLIPS, reach: humanoidReach, draw: ArtStyle.pick(drawCoatSwordsman, drawPixelHero) }
 });

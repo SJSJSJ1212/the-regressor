@@ -1,4 +1,4 @@
-// 사람 모델의 픽셀 그림: 회귀자, 신체 강화형, 채린, 일반 적(검병, 창병, 궁수).
+// 사람 모델의 픽셀 그림: 신체 강화형, 채린, 일반 적(검병, 창병, 궁수).
 // 기존 그림과 같은 뼈대(humanoidJoints)와 같은 인자를 쓰므로 동작, 판정, 무기 거리는 그대로다.
 // 얼굴과 머리는 글자 그림(rows)이다. 글자 하나가 점 하나이고 색은 각 palette에 있다. 오른쪽을 본다.
 const snapAngle = v => Math.round(v / 0.09) * 0.09; // 각도를 계단처럼 나눠 도트 애니메이션처럼 뚝뚝 끊어 움직인다
@@ -50,59 +50,6 @@ const pixelWind = flow => { // 바람: 달리면 뒤로, 떨어지면 위로 날
   return (at, phase) => -(back * 0.75 + up * 0.9) * at + Math.sin(time * 9 - at * 3 + phase) * (0.06 + 0.12 * wind) * at;
 };
 const STILL = { x: 0, y: 0, time: 0 };
-
-// ---- 회귀자: 검은 롱코트, 날리는 검은 머리, 푸른 눈, 롱소드 ----
-const HERO_HEAD = [
-  '.....hHh..hh....',
-  '...hhHHHhhhhh...',
-  '..hHHHhhhhhhhh..',
-  '.hHHhhhhhHHhhhh.',
-  '.hhhhhhhhhhHHhh.',
-  'hhhhhhhhhhhhhhhh',
-  'hhhhhhhhhshhhshh',
-  '.hhhhhhhsshhsshh',
-  'hhhhShhssshsssh.',
-  '.hhhSsswbsssbs..',
-  'hh.hSsssbsssbs..',
-  '.h.hSSssssssss..',
-  '.....SSssssss...',
-  '....cSSSSSSc....',
-  '...ccCcSScCcc...',
-  '...cccCccCccc...'];
-const HERO_TONES = {
-  coat: ['#57688c', '#2a3149', '#171b2b'], back: ['#232940', '#171b2b', '#0f121d'], inner: ['#a33a46', '#6f2432', '#451722'],
-  sleeve: ['#5f729a', '#303953', '#1b2033'], sleeveB: ['#2b334b', '#1b2033', '#111521'], leg: ['#454c60', '#2c3141', '#1b1f2b'], legB: ['#2c3141', '#1b1f2b', '#12151d'],
-  boot: ['#5a4a45', '#332a2b', '#1c1719'], glove: ['#8a6a4c', '#5d4534', '#3a2b24'], hair: ['#2f3a55', '#161a28', '#0e111b'],
-  face: { h: '#161a28', H: '#4a5c86', s: '#f3d3b8', S: '#c99a80', w: '#ffffff', b: '#3f9be0', c: '#2a3149', C: '#57688c' }
-};
-function drawPixelRegressor(ctx, x, y, facing, pose, { look = {}, weapon = null, spin = 0, tint = null, missing = {}, flow = STILL } = {}) {
-  const p = pixelPose(pose), j = humanoidJoints(p), scale = look.scale ?? 1, C = HERO_TONES, blow = pixelWind(flow), { hip, neck, shoulder } = j;
-  pixelFigure(ctx, x, y, facing, { scale, spin, tint }, S => {
-    const K = pixelKit(S, j, p), oneArm = missing.leftArm || missing.rightArm, noArms = missing.leftArm && missing.rightArm;
-    // 코트 자락 한 장. swing: 다리를 따라 벌어지는 각도. 땅 아래로는 내려가지 않는다
-    const tail = (tones, from, to, length, swing, phase) => {
-      const drop = (root, at, l = length) => { const q = boneEnd(root, swing * at + blow(at, phase), l * at); return { x: q.x, y: Math.min(-3, q.y) }; };
-      const a = K.torso(from, -4), b = K.torso(to, -4), end1 = drop({ x: a.x - 5, y: a.y }, 1), end2 = drop({ x: b.x + 1, y: b.y }, 0.94), mid = between(end1, end2, 0.45);
-      S.poly([a, { ...drop(a, 0.5), x: drop(a, 0.5).x - 3 }, end1, { x: mid.x, y: Math.min(-3, mid.y - 6) }, end2, drop(b, 0.5), b], tones);
-    };
-    if (oneArm) K.stump(shoulder, j.armB.elbow, 8, C.sleeveB); else K.arm(j.armB, 7.5, C.sleeveB, C.glove);
-    for (const [hx, hy, length, phase] of [[-6, -18, 20, 0], [-7, -12, 22, 1.1], [-5, -8, 18, 2.2]]) { // 뒤로 날리는 머리카락
-      const t = p.lean * 0.4 + p.head, root = { x: neck.x + hx * Math.cos(t) - hy * Math.sin(t), y: neck.y + hx * Math.sin(t) + hy * Math.cos(t) }, angle = -0.7 - t + blow(1, phase) * 0.8;
-      S.limb(root, boneEnd(root, angle - 0.2, length * 0.55), 8, 6, C.hair, null); S.limb(boneEnd(root, angle - 0.2, length * 0.55), boneEnd(root, angle, length), 6, 1.5, C.hair, null);
-    }
-    tail(C.back, -9, 5, 42, Math.min(p.hipF, p.hipB) * 0.6 - 0.12, 0);
-    tail(C.inner, -3, 6, 35, Math.min(p.hipF, p.hipB) * 0.4, 0.4);
-    if (missing.leftLeg) K.stump(hip, j.legB.knee, 9, C.legB); else K.leg(j.legB, 8.5, C.legB, C.boot);
-    if (missing.rightLeg) K.stump(hip, j.legF.knee, 9, C.leg); else K.leg(j.legF, 8.5, C.leg, C.boot);
-    S.poly([[-9, 3], [-11, -26], [-8, -33], [6, -34], [11, -26], [9, 3]].map(q => K.torso(...q)), C.coat);
-    tail(C.coat, -8, 8, 36, clamp(p.hipF, -0.6, 0.9) * 0.55 - 0.05, 1.7); // 앞자락
-    S.line(K.torso(3, -31), K.torso(5, -7), C.inner[0]);                   // 벌어진 깃 사이의 붉은 안감
-    S.limb(K.torso(-8, -5), K.torso(8, -5), 2.6, 2.6, ['#d9ab5c', '#8b6a3a', '#5a4326'], null);
-    S.stamp(HERO_HEAD, C.face, neck, [7, 14], p.lean * 0.4 + p.head);
-    if (weapon) K.sword(j.armF.hand, weapon, scale);
-    if (noArms) K.stump(shoulder, j.armF.elbow, 8, C.sleeve); else K.arm(j.armF, 8, C.sleeve, C.glove, C.boot);
-  });
-}
 
 // ---- 신체 강화형: 짧은 잿빛 머리와 수염, 낡은 가죽 재킷을 걸친 거구 ----
 const HEAVY_HEAD = [

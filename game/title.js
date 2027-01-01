@@ -42,8 +42,7 @@ const TitleView = {
   portraits: {},
   portrait(c) {
     if (this.portraits[c.id]) return this.portraits[c.id];
-    const canvas = Object.assign(document.createElement('canvas'), { width: 72, height: 72, className: 'portrait' }), ctx = canvas.getContext('2d');
-    ctx.scale(0.5, 0.5); // 점 하나가 캔버스의 한 칸
+    const canvas = Object.assign(document.createElement('canvas'), { width: 144, height: 144, className: 'portrait' }), ctx = canvas.getContext('2d');
     c.look.draw(ctx, 64, 132, 1, c.look.clips.idle.keys[0], { look: c.look, weapon: c.weapons[0].weapon });
     return this.portraits[c.id] = canvas;
   },

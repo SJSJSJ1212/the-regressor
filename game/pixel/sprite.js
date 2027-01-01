@@ -7,8 +7,8 @@ const pixelSnap = v => Math.round(v / PIXEL) * PIXEL;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; // 점이 흩어지며 사라지는 순서
 
 class PixelSprite {
-  constructor(w = 560, h = 300, ox = 280, oy = 220) { // (ox, oy): 두 발 사이의 바닥. 좌우 560px까지 뻗는 촉수가 들어간다
-    this.w = w; this.h = h; this.ox = ox; this.oy = oy;
+  constructor(w = 560, h = 300, ox = 280, oy = 220, dot = PIXEL) { // dot: 점 하나의 크기(게임 좌표). (ox, oy): 두 발 사이의 바닥. 좌우 560px까지 뻗는 촉수가 들어간다
+    this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.dot = dot;
     this.data = new Uint32Array(w * h);
     this.colors = new Map();
     this.begin();
@@ -28,7 +28,7 @@ class PixelSprite {
     return c;
   }
   at({ x, y }) { // 게임 좌표 → 점 좌표
-    const up = y + 48, k = this.scale / PIXEL; x *= this.turn;
+    const up = y + 48, k = this.scale / this.dot; x *= this.turn;
     return { x: this.ox + (x * this.cos - up * this.sin) * k, y: this.oy + (x * this.sin + up * this.cos - 48) * k };
   }
   put(x, y, c) {
@@ -42,7 +42,7 @@ class PixelSprite {
   // 둥근 막대 (팔, 다리). wa, wb: 양 끝의 굵기. 이미 그린 것 위에는 어두운 선을 둘러 구분한다
   limb(a, b, wa, wb, tones, sep = PIXEL_INK) {
     a = this.at(a); b = this.at(b);
-    const k = this.scale / PIXEL / 2, ra = wa * k, rb = wb * k, r = Math.max(ra, rb) + 1, dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy || 1;
+    const k = this.scale / this.dot / 2, ra = wa * k, rb = wb * k, r = Math.max(ra, rb) + 1, dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy || 1;
     const [light, base, dark] = tones.map(c => this.color(c)), ink = sep && this.color(sep);
     for (let y = Math.floor(Math.min(a.y, b.y) - r); y <= Math.max(a.y, b.y) + r; y++)
       for (let x = Math.floor(Math.min(a.x, b.x) - r); x <= Math.max(a.x, b.x) + r; x++) {
@@ -115,7 +115,7 @@ class PixelSprite {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.translate(pixelSnap(x), pixelSnap(y)); ctx.scale(facing < 0 ? -1 : 1, 1);
-    ctx.drawImage(this.canvas, x0, y0, w, h, (x0 - this.ox) * PIXEL, (y0 - this.oy) * PIXEL, w * PIXEL, h * PIXEL);
+    const { dot } = this; ctx.drawImage(this.canvas, x0, y0, w, h, (x0 - this.ox) * dot, (y0 - this.oy) * dot, w * dot, h * dot);
     ctx.restore();
   }
 }

@@ -2,8 +2,8 @@
 const VIEW_W = 1280, VIEW_H = 720; // 게임 안의 화면 크기. 실제 창 크기에 맞춰 확대/축소된다
 const $ = id => document.getElementById(id);
 const screen2d = $('screen').getContext('2d');
-// 픽셀 스타일은 640x360 도화지에 그린 뒤 정수배로 키워 화면에 붙인다. 기존 그림은 화면에 바로 그린다
-const pixelScreen = Object.assign(document.createElement('canvas'), { width: VIEW_W / PIXEL, height: VIEW_H / PIXEL }), pixel2d = pixelScreen.getContext('2d');
+// 픽셀 스타일은 1280x720 도화지에 그린 뒤 화면 크기에 맞춰 붙인다. 기존 그림은 화면에 바로 그린다
+const pixelScreen = Object.assign(document.createElement('canvas'), { width: VIEW_W, height: VIEW_H }), pixel2d = pixelScreen.getContext('2d');
 let canvas = $('screen'), ctx = screen2d; // 지금 그리는 도화지. applyStyle이 정한다
 
 const level = buildLevel();
