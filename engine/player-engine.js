@@ -177,13 +177,12 @@ class PlayerEngine {
     this.state.change(this, 'dodge');
   }
   // 비트는 몸 옆으로 공격이 스쳐 지나갔다
-  // more: 곧바로 다음 공격이 이어지는지. 슬로우모션을 짧게 줄여 박자를 지킨다
-  evade(more = false) {
+  evade() {
     const { weave } = this.character;
     this.safe = weave.invincible;
     this.sinceDodge = Infinity;
     this.state.change(this, 'weaving');
-    this.emit('evade', { slow: weave.slow && more ? { ...weave.slow, seconds: weave.slow.seconds * 0.5 } : weave.slow, color: weave.ghost.color });
+    this.emit('evade', { color: weave.ghost.color });
   }
   trySkills() { // anytime: 동작 중에도 쓸 수 있는 스킬
     const free = this.can('skill');
@@ -281,7 +280,7 @@ class PlayerEngine {
     this.facing = this.inputDir || this.facing;
     this.state.change(this, 'attack');
     const fitted = WeaponPhysics.fit(combos[this.combo], this.arms.held, this.character.body.strength);
-    const attack = WeaponPhysics.paced(fitted, this.anatomy.scale('attackSpeed')), pose = this.anim.pose;
+    const attack = WeaponPhysics.paced(fitted, this.anatomy.scale('attackSpeed'), this.character.combat.tempo), pose = this.anim.pose;
     this.action = new AttackAction(attack, { ...attack.ready, angle: pose.sword, length: pose.blade * this.rest.length });
     this.comboLeft = this.action.remaining + comboTime;
     this.attackWait = 0;

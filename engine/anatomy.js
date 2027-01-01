@@ -19,6 +19,7 @@ const PHYSIQUE_DEFAULTS = {
   boneStrength: 1, cutResistance: 1, bleedingResistance: 1, impactResistance: 1,
   weight: 60,                                        // 몸무게. 무거울수록 늦게 움직이고 덜 밀린다
   agility: 1,                                        // 이동 속도의 배율
+  clots: false,                                      // true면 아무리 크게 다쳐도 피가 저절로 멎는다 (적. 도망만 다녀도 이기는 일이 없게)
   recoverySpeed: 1,                                  // 경직에서 벗어나고, 자세를 되찾고, 피가 멎는 속도
   armor: {}                                          // 부위별 방어구 { torso: { name, cut, pierce, impact 저항 배율 } }
 };
@@ -40,6 +41,14 @@ const BLOOD_LOSS = [
   { under: 0.3, name: '과다 출혈', effects: { move: 0.75, attackSpeed: 0.75, power: 0.75, parry: 0.75, posture: 0.4 } },
   { under: 0.6, name: '출혈로 힘이 빠짐', effects: { move: 0.9, attackSpeed: 0.9, power: 0.9, posture: 0.7 } }
 ];
+// 출혈의 단계. 부위마다 다친 정도로 정해진다: 제 기능을 하면 경상, 크게 다쳤거나 부러졌으면 중상, 잘렸으면 절단
+//   stop   다른 곳도 크게 다치지 않았다면 마지막으로 베인 뒤 이 시간(초)이 지나 저절로 멎는다
+//   least  흐르는 피가 이만큼(초당, 출혈 저항으로 나눔)까지는 줄지만 저절로 멎지 않는다. 시간의 틈이나 회귀로만 낫는다
+const BLEEDING = {
+  light: { name: '경상 출혈', stop: 10 },
+  severe: { name: '중상 출혈', least: 0.6 },
+  severed: { name: '절단 출혈', least: 1.4 }
+};
 // 잠깐 걸리는 상태 이상. 독, 화상 등은 여기에 추가하고 anatomy.afflict('이름')으로 건다
 //   seconds 지속 시간, drain 초당 잃는 피, blur 시야가 흐려지는 정도 0~1, effects는 INJURIES와 같다
 const STATUSES = {
@@ -58,7 +67,7 @@ class Anatomy {
     this.parts = {};
     for (const [id, part] of Object.entries(BODY_PARTS)) {
       const max = physique.durability[id] ?? physique.durability[part.kind];
-      this.parts[id] = { max, left: max, bone: 1, bleeding: 0, severed: false };
+      this.parts[id] = { max, left: max, bone: 1, bleeding: 0, sinceCut: 0, severed: false }; // sinceCut 마지막으로 베인 뒤 지난 시간
     }
   }
   clone() {
@@ -73,6 +82,11 @@ class Anatomy {
     return left <= 0 ? 'disabled' : left / max <= Anatomy.impairedAt || bone <= 0 ? 'impaired' : 'fine';
   }
   get bleeding() { return Object.values(this.parts).reduce((sum, p) => sum + p.bleeding, 0); }
+  bleedingStage(id) { const p = this.parts[id]; return p.bleeding <= 0 ? null : p.severed ? 'severed' : this.level(id) === 'fine' ? 'light' : 'severe'; }
+  get worstBleeding() { // 가장 위험한 출혈 (BLEEDING의 이름). 피가 나지 않으면 null
+    const found = Object.keys(this.parts).map(id => this.bleedingStage(id));
+    return ['severed', 'severe', 'light'].find(stage => found.includes(stage)) ?? null;
+  }
   get bloodRatio() { return this.blood / this.physique.health; }
   get bloodLoss() { return BLOOD_LOSS.find(b => this.bloodRatio < b.under) ?? null; }
   get fatal() { return this.blood <= 0 || Object.keys(BODY_PARTS).some(id => BODY_PARTS[id].vital && this.parts[id].left <= 0); }
@@ -134,6 +148,7 @@ class Anatomy {
     part.bone = Math.max(0, part.bone - wound.stress);
     if (severed) part.severed = true;
     part.bleeding += wound.bleed * (part.severed ? DAMAGE.severBleed : 1);
+    if (wound.bleed > 0) part.sinceCut = 0;
     if (over > 0 && spill) this.parts.torso.left = Math.max(0, this.parts.torso.left - over * spill); // 못 쓰는 팔다리로는 막지 못한다
     if (id === 'head' && wound.blunt >= DAMAGE.dizzy) this.afflict('dizzy');
     return { ...wound, part: id, fatal: this.fatal, fractured, severed, text: `${name} ${this.describe(wound, part, fractured)}` };
@@ -147,18 +162,21 @@ class Anatomy {
   }
   afflict(id, seconds = STATUSES[id].seconds) { this.statuses[id] = Math.max(this.statuses[id] ?? 0, seconds); }
 
-  // 피가 흐르고 천천히 멎는다. 이번에 피를 모두 잃었으면 true
+  // 피가 흐른다. 가벼운 상처는 곧 멎고, 중상과 절단은 줄어들 뿐 멎지 않는다 (BLEEDING). 이번에 피를 모두 잃었으면 true
   update(dt) {
-    const before = this.blood, { bleedingResistance, recoverySpeed } = this.physique;
+    const before = this.blood, { bleedingResistance, recoverySpeed, clots } = this.physique, hurt = this.damaged;
     let drain = this.bleeding;
     for (const id of Object.keys(this.statuses)) {
       drain += STATUSES[id].drain ?? 0;
       if ((this.statuses[id] -= dt) <= 0) delete this.statuses[id];
     }
     this.blood = Math.max(0, this.blood - drain * dt);
-    for (const p of Object.values(this.parts)) {
-      p.bleeding *= Math.exp(-0.05 * bleedingResistance * recoverySpeed * dt);
-      if (p.bleeding < 0.12) p.bleeding = 0;
+    for (const [id, p] of Object.entries(this.parts)) {
+      if (p.bleeding <= 0) continue;
+      const { stop, least } = BLEEDING[this.bleedingStage(id)], eased = p.bleeding * Math.exp(-0.05 * bleedingResistance * recoverySpeed * dt);
+      p.sinceCut += dt * recoverySpeed;
+      p.bleeding = clots || stop ? eased : Math.max(eased, Math.min(p.bleeding, least / bleedingResistance));
+      if (p.bleeding < 0.12 || (stop && !hurt && p.sinceCut >= stop)) p.bleeding = 0;
     }
     return before > 0 && this.blood <= 0;
   }

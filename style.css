@@ -3,6 +3,9 @@ body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; alig
   font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
 /* 16:9를 유지하면서 창에 맞춘다 */
 #game { position: relative; width: min(100vw, calc((100vh - 48px) * 16 / 9)); aspect-ratio: 16 / 9; }
+/* 전체화면: 도움말을 숨기고 화면을 꽉 채운다 */
+:fullscreen .help { display: none; }
+:fullscreen #game { width: min(100vw, calc(100vh * 16 / 9)); }
 canvas { display: block; width: 100%; height: 100%; }
 .help { height: 48px; margin: 0; padding: 0 12px; display: flex; align-items: center; text-align: center; font-size: 14px; }
 .panel { position: fixed; inset: 0; z-index: 1; overflow: auto; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center;

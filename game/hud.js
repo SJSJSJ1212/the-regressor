@@ -3,7 +3,10 @@ const Hud = {
   message: '', messageTime: 0, // 잠깐 떴다 사라지는 안내
   rewind: 0,                   // 회귀 연출이 남은 시간
   recall: 0,                   // 전투 회귀의 암전이 걷히는 남은 시간
-  pain: 0, painTime: 0.35,     // 맞은 순간 화면 가장자리가 붉어지는 남은 시간과 전체 시간
+  pain: 0, painTime: 0.45,     // 맞은 순간 화면 가장자리가 붉어지는 남은 시간과 전체 시간
+  painPower: 0,                // 그 세기 0~1. 강하게 맞을수록 붉다
+  hurt(weight) { this.pain = this.painTime; this.painPower = 0.45 + 0.55 * weight; },
+  heartbeat: 0, peril: 0,      // 위급할 때 뛰는 맥박의 위치(라디안)와 지금 보이는 위험의 정도 0~1
   cut: 0, cutTime: 0.75,       // 팔이 뜯긴 순간의 연출이 남은 시간과 전체 시간
   combo: 0, comboTime: 0,      // 연속으로 맞힌 횟수
   addCombo() { this.combo = this.comboTime > 0 ? this.combo + 1 : 1; this.comboTime = 1.2; },
@@ -11,8 +14,10 @@ const Hud = {
   told: '', key: '', toldTime: 0, // 화면 아래의 이야기와 조작 안내
   tell(text = '', key = '') { this.told = text; this.key = key; this.toldTime = 6.5; },
   bossShown: 1,                // 보스 생명 표시가 천천히 줄어드는 자국
-  reset() { this.bossShown = 1; this.toldTime = this.messageTime = this.recall = this.rewind = this.comboTime = this.cut = this.pain = 0; },
-  update(dt) {
+  reset() { this.bossShown = 1; this.toldTime = this.messageTime = this.recall = this.rewind = this.comboTime = this.cut = this.pain = this.peril = 0; },
+  update(dt, anatomy = null) {
+    this.peril = lerp(this.peril, anatomy ? this.perilOf(anatomy) : 0, damp(5, dt));
+    this.heartbeat = (this.heartbeat + dt * (5 + 6 * this.peril)) % (Math.PI * 2); // 초당 1~2번. 위험할수록 빨라진다
     this.messageTime = Math.max(0, this.messageTime - dt);
     this.toldTime = Math.max(0, this.toldTime - dt);
     this.recall = Math.max(0, this.recall - dt);
@@ -138,15 +143,19 @@ const Hud = {
     this.drawBlood(ctx, 0, 84, 120, anatomy);
     ctx.font = '600 15px "Malgun Gothic", sans-serif'; ctx.fillStyle = '#ffc9a3';
     const list = anatomy.conditions;
-    if (anatomy.bleeding > 0) list.unshift('출혈 중');
+    if (anatomy.worstBleeding) list.unshift(BLEEDING[anatomy.worstBleeding].name);
     list.slice(0, 4).forEach((text, i) => ctx.fillText(text, 58, 14 + i * 19));
     ctx.restore();
   },
-  // 맞은 순간과, 피가 얼마 남지 않았을 때(30% 아래) 화면 가장자리가 붉어진다. 눈을 몸 상태 창으로 돌리지 않아도 안다
-  drawPain(ctx, w, h, blood, calm) {
-    const low = blood < 0.3 ? (0.3 - blood) / 0.3 * (calm ? 0.24 : 0.2 + 0.08 * Math.sin(performance.now() / 190)) + 0.08 : 0, amount = Math.max(0.36 * (this.pain / this.painTime) ** 1.5, low);
-    if (amount <= 0) return;
-    Brush.veil(ctx, w, h, h * 0.42, w * 0.6, '170,20,24', amount);
+  // 지금 얼마나 위험한지 0~1. 피가 적거나 급소가 위태로우면 남은 만큼, 중상과 절단은 그것만으로도 위험하다
+  perilOf(anatomy) {
+    const low = (left, under) => left < under ? 0.45 + 0.55 * (1 - left / under) : 0;
+    return Math.max(low(anatomy.vitality, 0.4), Object.keys(anatomy.missing).length ? 0.6 : 0, anatomy.damaged ? 0.35 : 0);
+  },
+  // 위급 상태: 화면 가장자리만 붉게 물든다. 강하게 맞은 순간 번쩍이고, 위험한 동안은 맥박처럼 뛴다. 가운데는 가리지 않는다
+  drawPeril(ctx, w, h, calm) {
+    const beat = calm ? 0.85 : 0.82 + 0.18 * Math.sin(this.heartbeat), amount = Math.max(0.6 * this.painPower * (this.pain / this.painTime) ** 1.5, 0.58 * this.peril * beat);
+    if (amount > 0.01) Brush.rim(ctx, w, h, 130, '196,18,26', amount);
   },
   // 머리를 세게 맞으면 눈앞이 어두워진다
   drawBlur(ctx, w, h, amount, calm) {

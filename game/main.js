@@ -25,8 +25,13 @@ let shots = [];   // 날아다니는 화살
 let ended = false; // 끝 화면을 이미 보여줬는지
 const camera = new Camera(VIEW_W, VIEW_H);
 const sound = new SoundPlayer(SOUNDS, storage), music = new MusicPlayer(MAIN_THEME, storage);
-const slow = new SlowMotion(), hitStop = new HitStop();
-Feedback.init(sound, slow, hitStop, camera.shake);
+const slow = new SlowMotion(storage), hitStop = new HitStop();
+Feedback.init(sound, hitStop, camera.shake);
+Effects.landing = (x, y) => { // 피와 파편이 떨어지는 땅
+  const c = Math.floor(x / TILE), r = Math.floor(y / TILE);
+  return !level.isSolid(c, r) && !level.isPlatform(c, r) ? null : level.isSolid(c, r - 1) ? false : r * TILE;
+};
+const screenMode = new ScreenMode(document, navigator.keyboard, full => { if (!full) pauseIfAway(); showSettings(); }); // ESC로 전체화면을 벗어나면 메뉴를 연다
 let regression, learning, learningSystem; // 캐릭터마다 따로 기억한다. startGame이 만든다
 Events.on((name, data) => {
   if (name !== 'death') return;
@@ -46,9 +51,21 @@ Events.on((name, data) => {
   if (name === 'timeAnchor') anchoring = true;
   if (name === 'recall') recalling = true;
 });
+// 설정: 타이틀의 Settings와 ESC 메뉴의 설정이 함께 쓴다. text 지금 상태, toggle 바꾸기
+const SETTINGS = {
+  slow: { label: '슬로우모션', text: () => slow.off ? '꺼짐' : '켜짐', toggle: () => slow.toggle() },
+  'screen-mode': { label: '화면', text: () => screenMode.label, toggle: () => screenMode.toggle() },
+  mute: { label: '효과음', text: () => sound.muted ? '꺼짐' : '켜짐', toggle: () => sound.toggleMute() },
+  music: { label: '배경 음악', text: () => music.muted ? '꺼짐' : '켜짐', toggle: () => music.toggleMute() }
+};
+for (const s of Object.values(SETTINGS)) { const { toggle } = s; s.toggle = async () => { if (await toggle() === false) Events.emit('deny'); showSettings(); }; }
+function showSettings() {
+  for (const [id, { label, text }] of Object.entries(SETTINGS)) $(id).textContent = `${label}: ${text()}`;
+  if (title.isOpen) TitleView.render($('title'), title);
+}
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)'); // 화면 흔들림을 원하지 않는 사용자
-const PANELS = ['menu', 'inventory', 'result'];
-const title = new Menu(TITLE_SCREENS, { character: player.character, start: startGame, exit: () => window.close(), openCode: () => openCode(true) }, what => {
+const PANELS = ['menu', 'settings', 'inventory', 'result'];
+const title = new Menu(TITLE_SCREENS, { character: player.character, start: startGame, exit: () => window.close(), openCode: () => openCode(true), settings: SETTINGS }, what => {
   TitleView.render($('title'), title);
   Events.emit({ move: 'menuMove', locked: 'deny' }[what] ?? 'menuSelect');
 });
@@ -177,15 +194,6 @@ function present() {
   screen2d.imageSmoothingEnabled = false;
   screen2d.drawImage(pixelScreen, 0, 0, $('screen').width, $('screen').height);
 }
-function toggleMute() {
-  sound.toggleMute();
-  $('mute').textContent = `효과음: ${sound.muted ? '꺼짐' : '켜짐'}`;
-}
-function toggleMusic() {
-  music.toggleMute();
-  $('music').textContent = `배경 음악: ${music.muted ? '꺼짐' : '켜짐'}`;
-}
-
 function update(dt) {
   if (title.isOpen) { // 타이틀에서는 메뉴와 비만 움직인다
     Scenery.update(dt, titleCamera());
@@ -198,7 +206,7 @@ function update(dt) {
   const realTime = paused ? 0 : stopped ? dt / slow.scale : slow.tick(dt); // 히트스톱 동안에는 슬로우모션의 시간이 줄지 않는다
   camera.shake.update(realTime);
   if (stopped) { hitStop.tick(realTime); Effects.update(realTime * Effects.frozen); Scenery.update(realTime * Effects.frozen, camera); return; } // 히트스톱 (누른 키는 지우지 않고 보관)
-  if (Input.wasPressed('Escape') && $('result').hidden) openPanel(isPaused() ? null : 'menu');
+  if (Input.wasPressed('Escape') && $('result').hidden) openPanel(!$('settings').hidden ? 'menu' : isPaused() ? null : 'menu');
   else if (!isPaused()) {
     const worldDt = dt * player.worldScale; // 시간 감속 중에는 세상만 느리고 플레이어는 그대로다
     const { scene } = stage; // 보스가 나타나는 동안에는 조작을 멈추고 보스를 비춘다
@@ -220,7 +228,7 @@ function update(dt) {
     if (stage.fighting) Feedback.spores(stage.boss, camera, dt);
     Effects.update(dt);
     Scenery.update(dt, camera, [player, ...enemies]);
-    Hud.update(dt);
+    Hud.update(dt, player.dead ? null : player.anatomy);
     const fallen = player.y > world.bottom;
     if (fallen && !player.dead && !player.has('regression')) player.die(1);
     const hurry = player.dead && player.has('regression') && Input.wasPressed(...KEYS.regress); // 쓰러진 뒤 U: 기다리지 않는다
@@ -273,6 +281,7 @@ function render(alpha) {
   ctx.translate(-camX, -camY);
   Scenery.drawTiles(ctx, level, camX, camY);
   stage.draw(ctx, performance.now() / 1000);
+  Effects.drawStains(ctx);
   Scenery.drawShadows(ctx, [player, ...enemies.filter(e => e.state !== 'dead' && !e.absent && Math.abs(e.x - camX - VIEW_W / 2) < VIEW_W)], level);
   if (player.has('regression')) {
     Hud.drawSavePoint(ctx, regression.rest.point);
@@ -310,8 +319,8 @@ function render(alpha) {
   ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
   Scenery.drawForeground(ctx, camX, camY, level);
   Scenery.drawVignette(ctx);
-  if ((slow.active && !slow.quiet) || player.timeSlip) Hud.drawSlow(ctx, VIEW_W, VIEW_H);
-  if (!player.dead) Hud.drawPain(ctx, VIEW_W, VIEW_H, player.anatomy.bloodRatio, calmMotion.matches);
+  if (slow.active || player.timeSlip) Hud.drawSlow(ctx, VIEW_W, VIEW_H);
+  if (!player.dead) Hud.drawPeril(ctx, VIEW_W, VIEW_H, calmMotion.matches);
   Hud.drawBlur(ctx, VIEW_W, VIEW_H, player.dead ? 0 : player.anatomy.blur, calmMotion.matches);
   Hud.drawDeathFade(ctx, VIEW_W, VIEW_H, Math.max((player.deadTime - 0.6) / 0.5, 0));
   if (!player.has('regression')) Hud.drawGameOver(ctx, VIEW_W, VIEW_H, (player.deadTime - 0.8) / 0.4);
@@ -339,13 +348,14 @@ function resize() {
   view.height = Math.round(view.clientHeight * ratio);
 }
 
-toggleMute(); toggleMute(); toggleMusic(); toggleMusic(); // 저장된 설정을 버튼 글자에 반영
+showSettings();
 $('again').onclick = () => { restart(); openPanel(null); };
 $('result-title').onclick = toTitle;
 $('resume').onclick = $('close').onclick = () => openPanel(null);
 $('bag').onclick = () => openPanel('inventory');
-$('mute').onclick = toggleMute;
-$('music').onclick = toggleMusic;
+$('options').onclick = () => openPanel('settings');
+$('settings-back').onclick = () => openPanel('menu');
+for (const [id, { toggle }] of Object.entries(SETTINGS)) $(id).onclick = toggle;
 $('restart').onclick = () => { restart(); openPanel(null); };
 $('to-title').onclick = toTitle;
 $('swap').onclick = () => { openPanel(null); if (!player.swapWeapon()) Hud.say(player.character.weapons.length < 2 ? '바꿀 무기가 없습니다' : '지금은 무기를 바꿀 수 없습니다'); };

@@ -17,7 +17,8 @@ const CHARACTER_DEFAULTS = {
     gravity: { apexSpeed: 70, rise: 1.25, apex: 1.1, fall: 1.9, release: 2.8 } },
   landing: { soft: 700, hard: 1700, lag: 0.03, heavyLag: 0.3 }, // 착지 속도(px/s)와 웅크리는 시간(초)
   // 무기와 콤보는 weapons: [{ weapon, moveset }] 로 정한다. 첫 번째가 기본 무기다
-  combat: { buffer: 0.2, chainAt: 0.35, comboTime: 0.3, recoilTime: 0.4,
+  // damage 모든 공격의 피해 배율, tempo 공격의 준비와 빈틈이 짧아지는 배율 (휘두르는 시간과 판정은 그대로)
+  combat: { damage: 1.15, tempo: 1.12, buffer: 0.2, chainAt: 0.35, comboTime: 0.3, recoilTime: 0.4,
     armorGrip: 1,    // 슈퍼아머로 버티는 동안 쥐는 힘의 배율. 클수록 무기 충돌에서 밀리지 않는다
     armorForce: 0.6 }, // 슈퍼아머로 맞고 버틴 공격에 남는 힘의 비율
   // 자세 게이지 (engine/impact.js의 Posture). 0이 되면 breakTime 동안 무방비
@@ -36,8 +37,7 @@ const CHARACTER_DEFAULTS = {
     clips: { front: ['weaveFront'], back: ['weaveBack'], still: ['weaveSide', 'weaveBack', 'weaveFront'] }, // 방향키에 따라. 여러 개면 번갈아
     flow: 0,                   // 지난 위빙에서 이 시간(초) 안에 다시 하면, 새 위빙도 clips의 다음 동작으로 이어진다
     step: null,                // distance를 움직이는 데 걸리는 시간(초). null이면 window 동안
-    ghost: { color: '#a9dcff', life: 0.2, every: 0.04 },  // 잔상
-    slow: { scale: 0.35, seconds: 0.12 } },               // 성공한 순간의 슬로우모션. null이면 없음
+    ghost: { color: '#a9dcff', life: 0.2, every: 0.04 } }, // 잔상
   dodgeBuffer: 0.08, // 회피를 미리 눌러 둘 수 있는 시간(초)
   // 방어. 누르고 있는 동안 앞에서 온 공격을 무기로 받아 낸다. 칼날은 몸에 닿지 않아(cut, pierce 0) 새로 피가 나거나 잘리지 않는다
   // 대신 충격은 전해진다: blunt 때리는 힘이 전해지는 비율, shock 막아 낸 날의 힘이 충격으로 바뀌는 비율, posture 자세 피해의 배율
