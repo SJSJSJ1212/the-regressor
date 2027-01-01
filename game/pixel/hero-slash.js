@@ -10,7 +10,7 @@ const HeroSlash = {
     if (!this.made.has(fx)) this.made.set(fx, {});
     const sizes = this.made.get(fx); if (sizes[scale]) return sizes[scale];
     const out = { back: [], front: [] };
-    if (fx.arc) this.arc(out, fx.arc, scale);
+    for (const arc of fx.arcs ?? (fx.arc ? [fx.arc] : [])) this.arc(out, arc, scale);
     if (fx.gather) this.gather(out.front, ...fx.gather);
     if (fx.dust) this.dust(out.front, ...fx.dust);
     if (fx.burst) this.burst(out.front, fx.burst[0] * scale, fx.burst[1], fx.burst[2]);

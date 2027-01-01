@@ -92,14 +92,19 @@ HERO_MOTIONS.stand = { fps: 1, frames: [{ hip: [0, -46], lean: 0, near: [-16, -4
 
 // 4연타. 한 줄이 그림 한 장이고, 손과 검과 검기까지 모두 여기서 정한다. 검의 길이는 언제나 같다
 //   windup 힘을 모은다, active 휘두른다(판정이 있는 동안), recovery 후딜. 마지막 장은 다음 타의 첫 장으로 이어진다
-//   twist 허리를 왼쪽으로 돌린 몸통, turn 몸 전체를 왼쪽으로 돌린 순간   flapR 오른쪽 코트 자락
-//   fx 검기(hero-slash.js): arc 지나간 자리 { at 중심, r [가로, 세로] 반지름, tilt 기울기, from~to 각도(0 = 앞, 90 = 아래), wide 두께, fade 0~1 사라진 정도 }
+//   twist 허리를 왼쪽으로 돌린 몸통, turn 몸 전체를 왼쪽으로 돌린 순간, back 등을 보인 순간   flapR 오른쪽 코트 자락
+//   fx 검기(hero-slash.js): arc(여럿이면 arcs) 지나간 자리 { at 중심, r [가로, 세로] 반지름, tilt 기울기, from~to 각도(0 = 앞, 90 = 아래), wide 두께, fade 0~1 사라진 정도 }
 //      burst 부딪힌 자리의 섬광 [x, y, 크기], gather 모이는 기운 [x, y, 반지름], dust 발밑에서 튀는 조각 [x, 방향, 크기]
 const HERO_ARCS = {
   down: { at: [6, -62], r: [104, 100], tilt: 0, from: -158, to: 52, wide: 0.5 },                 // 왼쪽 위 → 오른쪽 아래
   left: { at: [0, -60], r: [112, 34], tilt: 8, from: -25, to: 190, wide: 0.72, split: true },     // 오른쪽 → 왼쪽
   right: { at: [10, -53], r: [128, 24], tilt: -3, from: 200, to: -20, wide: 0.8, split: true },   // 왼쪽 → 오른쪽
-  ring: { at: [6, -54], r: [138, 46], tilt: 0, from: 180, to: -190, wide: 0.62, split: true }     // 한 바퀴
+  // 4타: 머리 높이 → 대각선 위 → 대각선 아래 → 가운데로 크게 한 바퀴
+  head: { at: [4, -88], r: [118, 24], tilt: 0, from: 195, to: -8, wide: 0.5, split: true },
+  rise: { at: [4, -64], r: [122, 30], tilt: -27, from: 195, to: -8, wide: 0.66, split: true },
+  fall: { at: [4, -62], r: [122, 30], tilt: 27, from: 195, to: -8, wide: 0.66, split: true },
+  spin: { at: [6, -54], r: [138, 46], tilt: 0, from: 0, to: -360, wide: 0.5, split: true },
+  ring: { at: [6, -50], r: [138, 46], tilt: 0, from: 180, to: -190, wide: 0.62, split: true }
 };
 const heroArc = (name, more = {}) => ({ ...HERO_ARCS[name], ...more });
 const HERO_COMBO = {
@@ -147,10 +152,21 @@ const HERO_COMBO = {
       { hip: [3, -35], lean: 2, twist: true, hand: [-30, -52], sword: 170, far: [30, 70], flap: 1, nf: [22, 0, 0], ff: [-18, 0, 10] },
       { hip: [-4, -28], lean: -12, twist: true, hand: [-39, -40], sword: 172, far: [60, 104], flap: 1, nf: [24, 0, 0], ff: [-24, 0, 14], fx: { gather: [-62, -36, 44] } },
       { hip: [-6, -26], lean: -15, twist: true, hand: [-42, -36], sword: 174, far: [72, 116], flap: 2, nf: [25, 0, 0], ff: [-25, 0, 16], fx: { gather: [-66, -32, 24] } }],
-    active: [
-      { hip: [6, -42], lean: 15, hand: [36, -59], sword: -2, far: [-85, -75], flap: 16, flapR: 7, nf: [8, 0, 0], ff: [-20, 12, 50], fx: { arc: heroArc('ring', { to: -5 }), dust: [8, -1, 1] } },
-      { hip: [4, -45], lean: -10, turn: true, hand: [-36, -64], sword: 182, far: [80, 90], flap: 18, flapR: 14, nf: [6, 0, 0], ff: [-22, 18, 40], fx: { arc: heroArc('ring') } },
-      { hip: [9, -35], lean: 20, hand: [40, -50], sword: 3, far: [-96, -92], flap: 20, flapR: 10, nf: [30, 0, 0], ff: [-22, 0, 24], fx: { arc: heroArc('ring', { at: [6, -58], r: [152, 50], from: 180, to: -360, wide: 0.55 }), burst: [122, -52, 27], dust: [30, 0, 1] } }],
+    active: [ // 세 바퀴 반을 돈다. 한 바퀴는 등(back) → 왼쪽(turn) → 정면(twist) → 오른쪽. 벨 때마다 높이와 기울기가 다르다
+      { hip: [-1, -43], lean: -3, twist: true, hand: [-18, -62], sword: -8, far: [60, 80], flap: 10, flapR: 10, nf: [4, 0, 0], ff: [14, 14, 10], fx: { arcs: [heroArc('head', { to: 75 })] } },
+      { hip: [5, -44], lean: 9, hand: [30, -86], sword: -4, z: 'back', far: [-85, -75], flap: 17, flapR: 6, nf: [5, 0, 0], ff: [-18, 14, 46], fx: { arcs: [heroArc('head')], burst: [108, -90, 13] } },
+      { hip: [2, -45], lean: 0, back: true, hand: [10, -62], sword: 166, z: 'back', far: [-80, -84], flap: 14, flapR: 14, nf: [3, 0, 0], ff: [14, 16, 30], fx: { arcs: [heroArc('head', { fade: 0.45 })] } },
+      { hip: [-3, -42], lean: -9, turn: true, hand: [-36, -46], sword: 156, far: [80, 88], flap: 7, flapR: 17, nf: [0, 0, 0], ff: [20, 14, 44], fx: { arcs: [heroArc('head', { fade: 0.8 })] } },
+      { hip: [-1, -41], lean: -2, twist: true, hand: [-16, -48], sword: -18, far: [66, 84], flap: 12, flapR: 12, nf: [4, 0, 0], ff: [16, 12, 10], fx: { arcs: [heroArc('rise', { to: 75 })] } },
+      { hip: [6, -46], lean: 7, hand: [30, -88], sword: -28, z: 'back', far: [-80, -66], flap: 18, flapR: 7, nf: [5, 0, 0], ff: [-19, 15, 50], fx: { arcs: [heroArc('rise')], burst: [106, -112, 14] } },
+      { hip: [2, -46], lean: 0, back: true, hand: [10, -70], sword: 192, z: 'back', far: [-84, -90], flap: 15, flapR: 15, nf: [3, 0, 0], ff: [14, 17, 30], fx: { arcs: [heroArc('rise', { fade: 0.45 })] } },
+      { hip: [-4, -45], lean: -8, turn: true, hand: [-34, -84], sword: 206, z: 'back', far: [84, 92], flap: 7, flapR: 18, nf: [0, 0, 0], ff: [20, 16, 46], fx: { arcs: [heroArc('rise', { fade: 0.8 })] } },
+      { hip: [-1, -43], lean: -2, twist: true, hand: [-18, -66], sword: 24, far: [66, 84], flap: 12, flapR: 12, nf: [4, 0, 0], ff: [16, 12, 10], fx: { arcs: [heroArc('fall', { to: 75 })] } },
+      { hip: [8, -38], lean: 15, hand: [34, -44], sword: 27, far: [-96, -92], flap: 19, flapR: 7, nf: [10, 0, 0], ff: [-22, 10, 46], fx: { arcs: [heroArc('fall')], burst: [102, -14, 15], dust: [88, 1, 1] } },
+      { hip: [2, -44], lean: 0, back: true, hand: [10, -58], sword: 180, z: 'back', far: [-84, -90], flap: 17, flapR: 17, nf: [3, 0, 0], ff: [14, 17, 30], fx: { arcs: [heroArc('fall', { fade: 0.5 }), heroArc('spin', { to: -85 })] } },
+      { hip: [-4, -42], lean: -10, turn: true, hand: [-38, -56], sword: 180, far: [84, 92], flap: 8, flapR: 19, nf: [0, 0, 0], ff: [20, 15, 46], fx: { arcs: [heroArc('spin', { to: -180 })] } },
+      { hip: [1, -40], lean: 2, twist: true, hand: [-14, -50], sword: 4, far: [66, 84], flap: 15, flapR: 15, nf: [8, 0, 0], ff: [-12, 8, 20], fx: { arcs: [heroArc('spin', { to: -275 })] } },
+      { hip: [9, -35], lean: 20, hand: [40, -50], sword: 3, far: [-96, -92], flap: 20, flapR: 10, nf: [30, 0, 0], ff: [-22, 0, 24], fx: { arcs: [heroArc('spin', { at: [6, -56], r: [152, 50] })], burst: [122, -52, 27], dust: [30, 0, 1] } }],
     recovery: [
       { hip: [11, -27], lean: 23, hand: [38, -44], sword: 16, far: [-98, -96], flap: 17, flapR: 6, nf: [35, 0, 0], ff: [-25, 0, 32], fx: { arc: heroArc('ring', { at: [6, -61], r: [166, 55], from: 180, to: -360, wide: 0.4, fade: 0.3 }), burst: [118, -30, 15], dust: [30, 0, 2] } },
       { hip: [11, -26], lean: 23, hand: [37, -40], sword: 20, far: [-92, -86], flap: 11, flapR: 3, nf: [35, 0, 0], ff: [-25, 0, 32], fx: { arc: heroArc('ring', { at: [6, -63], r: [176, 59], from: 180, to: -360, wide: 0.32, fade: 0.65 }), dust: [30, 0, 3] } },

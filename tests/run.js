@@ -1253,14 +1253,14 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     try {
       for (const a of PLAYER_COMBO) {
         const base = MOVESETS.sword.combo.find(x => x.id === a.id), phases = HERO_COMBO[a.id], count = Object.values(phases).flat().length;
-        for (const k of ['windup', 'active', 'recovery', 'damage', 'stun', 'posture', 'hitStop', 'step']) assert.equal(a[k], base[k], `${a.id}.${k}`);
-        assert(count >= 8 && count <= 10, a.id);
+        for (const k of ['windup', 'active', 'recovery', 'damage', 'stun', 'posture', 'hitStop', 'step']) if (a.id !== 'slash4' || !/active|step/.test(k)) assert.equal(a[k], base[k], `${a.id}.${k}`);
+        assert.equal(count, a.id === 'slash4' ? 21 : 8, a.id);
         for (const [phase, frames] of Object.entries(phases)) frames.forEach((f, i) => {
           HERO.look.draw({}, 0, 0, 1, {}, { weapon: WEAPONS.longsword, act: { attack: a.id, phase, progress: (i + 0.5) / frames.length, grounded: true } });
-          const what = `${a.id} ${phase} ${i}`; assert(same(), `${what}: 얼굴이 가려지거나 바뀌었다`); assert.equal(S.y1, ground, `${what}: 발`);
+          const what = `${a.id} ${phase} ${i}`; assert.equal(same(), !f.back, `${what}: 얼굴이 가려지거나 바뀌었다`); assert.equal(S.y1, ground, `${what}: 발`);
           const away = m => { let best = 0, far = 0; for (let n = 0; n < sword.length; n += 3) { const d = Math.hypot(sword[n] - sword[m], sword[n + 1] - sword[m + 1]); if (d > far) { far = d; best = n; } } return [best, far]; }, far = away(away(0)[0])[1]; assert(far > 74 && far < 86, `${what}: 검 길이 ${far}`);
         });
-        const reach = side => Math.max(...[0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map(t => Combat.pathAt(a, t)).map(w => side * (w.x + Math.sin(w.angle) * w.length)));
+        const reach = side => Math.max(...Array.from({ length: 29 }, (_, i) => i / 28).map(t => Combat.pathAt(a, t)).map(w => side * (w.x + Math.sin(w.angle) * w.length)));
         const drawn = side => { let most = 0; for (const f of phases.active) { const { back, front } = HeroSlash.dots(f.fx); for (const list of [back, front]) for (let n = 0; n < list.length; n += 3) most = Math.max(most, side * list[n]); } return most; };
         for (const side of [1, -1]) if (reach(side) > 40) assert(drawn(side) > reach(side) - 6, `${a.id}: 검기가 판정보다 짧다 ${drawn(side)} ${reach(side)}`);
       }

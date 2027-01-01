@@ -1,15 +1,19 @@
 // 서 있을 때와 걸을 때 검을 앞으로 내려 든다 (hero.js의 대기 그림과 같은 자리). 그래서 연타의 시작과 끝이 튀지 않는다
 const HERO_REST = { x: -16, y: -50, angle: 0.977, length: 78 };
 const HERO_CLIPS = { ...HUMANOID_CLIPS, ...Object.fromEntries(['idle', 'walk'].map(name => [name, { ...HUMANOID_CLIPS[name], keys: HUMANOID_CLIPS[name].keys.map(k => ({ ...k, sword: HERO_REST.angle })) }])) };
-// 회귀자의 4연타: 내려베기, 왼쪽 횡베기, 오른쪽 횡베기, 360도 회전베기. 속도와 피해는 검 4연타(movesets.js) 그대로이고, 판정이 지나는 길만 그림(hero-motions.js)에 맞췄다
+// 회귀자의 4연타: 내려베기, 왼쪽 횡베기, 오른쪽 횡베기, 360도 회전베기. 피해는 검 4연타(movesets.js) 그대로이고, 판정이 지나는 길은 그림(hero-motions.js)에 맞췄다
 const HERO_PATHS = {
   slash2: [{ at: 0, x: 16, y: -54, angle: FRONT, length: 82 }, { at: 1, x: -16, y: -54, angle: FRONT, length: -78 }],
   slash3: [{ at: 0, x: -16, y: -54, angle: FRONT, length: -78 }, { at: 1, x: 22, y: -54, angle: FRONT, length: 84 }],
-  slash4: [{ at: 0, x: -14, y: -54, angle: FRONT, length: -84 }, { at: 0.3, x: 20, y: -54, angle: FRONT, length: 90 }, { at: 0.65, x: -14, y: -54, angle: FRONT, length: -88 }, { at: 1, x: 20, y: -52, angle: FRONT, length: 90 }]
+  // 세 바퀴 반: 머리 높이, 대각선 위, 대각선 아래, 가운데. length가 음수면 왼쪽. 그림 14장과 같은 박자다
+  slash4: [[0, -84, 0, -1], [2, -84, 0, 1], [4, -60, 0.45, -1], [6, -64, 0.45, 1], [8, -64, -0.45, -1], [10, -58, -0.45, 1], [12, -54, 0, -1], [14, -52, 0, 1]].map(([beat, y, tilt, side]) =>
+    ({ at: beat / 14, x: side > 0 ? 20 : -14, y, angle: FRONT + tilt, length: side * (side > 0 ? 90 : 84) }))
 };
+// 4타는 오래 돈다. 내딛는 속도를 줄여 나아가는 거리를 맞추고, 첫 바퀴 뒤에는 위빙과 패링으로 끊을 수 있어 못 피하는 시간은 전과 같다(약 0.34초)
+const HERO_TIMES = { slash4: { active: 0.7, step: 120, cancel: { parry: [[0, 0.4], [1.3, 3]], weave: [[0, 0.4], [1.3, 3]], jump: [[2.5, 3]], dash: [[0, 3]] } } };
 const HERO_SWORD = { rest: HERO_REST, combo: MOVESETS.sword.combo.map(a => {
   const path = HERO_PATHS[a.id]; if (!path) return a;
-  const { at, ...ready } = path[0]; return { ...a, ready, path, clips: { ready: 'cut3Ready', strike: 'cut3Strike' } };
+  const { at, ...ready } = path[0]; return { ...a, ...HERO_TIMES[a.id], ready, path, clips: { ready: 'cut3Ready', strike: 'cut3Strike' } };
 }) };
 
 // Character 01: 회귀자. 가볍고 빠르며, 죽음으로 공격을 배운다

@@ -6,6 +6,8 @@ W,H,OX,OY,COLS=384,256,192,232,10
 out=sys.argv[1];os.makedirs(out,exist_ok=True);tmp=tempfile.mkdtemp();subprocess.run(['node','attack.js',tmp],check=True)
 a=np.fromfile(tmp+'/attack.raw','uint8').reshape(-1,2,H,W,4);meta=json.load(open(tmp+'/attack.json'))
 names=['slash1','slash2','slash3','slash4'];rows=[[i for i,m in enumerate(meta) if m[0]==n] for n in names]
+# 한 줄은 10칸. 4타는 길어서 여러 줄을 쓴다
+lines=[ids[k:k+COLS] for ids in rows for k in range(0,len(ids),COLS)];where={i:(r,c) for r,l in enumerate(lines) for c,i in enumerate(l)}
 # 검사: 반투명 없음, 원본과 검의 색만, 칸 밖으로 나간 점 없음, 발은 모두 같은 바닥선
 pal={tuple(int(c[i:i+2],16) for i in(0,2,4)) for c in open('../../game/pixel/hero-art.js').read().split("palette: '")[1].split("'")[0].split()}
 for i,(full,body) in enumerate(a):
@@ -14,14 +16,13 @@ for i,(full,body) in enumerate(a):
     assert np.nonzero(body[...,3].any(1))[0].max()==OY-1==y.max(),('발',i)
 frames={};tags=[];n=0
 for kind,name in((0,'attack_combo_sheet'),(1,'attack_combo_sheet_no_effect')):
-    sheet=np.zeros((H*4,W*COLS,4),'uint8')
-    for r,ids in enumerate(rows):
-        for c,i in enumerate(ids):sheet[r*H:(r+1)*H,c*W:(c+1)*W]=a[i,kind]
+    sheet=np.zeros((H*len(lines),W*COLS,4),'uint8')
+    for i,(r,c) in where.items():sheet[r*H:(r+1)*H,c*W:(c+1)*W]=a[i,kind]
     Image.fromarray(sheet).save(f'{out}/{name}.png',optimize=True)
 for r,ids in enumerate(rows):
-    for c,i in enumerate(ids):frames[f'attack{r+1}_{c}']=dict(frame=dict(x=c*W,y=r*H,w=W,h=H),rotated=False,trimmed=False,spriteSourceSize=dict(x=0,y=0,w=W,h=H),sourceSize=dict(w=W,h=H),pivot=dict(x=.5,y=OY/H),duration=round(meta[i][2]*1000))
+    for c,i in enumerate(ids):frames[f'attack{r+1}_{c}']=dict(frame=dict(x=where[i][1]*W,y=where[i][0]*H,w=W,h=H),rotated=False,trimmed=False,spriteSourceSize=dict(x=0,y=0,w=W,h=H),sourceSize=dict(w=W,h=H),pivot=dict(x=.5,y=OY/H),duration=round(meta[i][2]*1000))
     tags.append(dict(name=f'attack{r+1}',**{'from':n},to=n+len(ids)-1,direction='forward'));n+=len(ids)
-json.dump(dict(frames=frames,meta=dict(image='attack_combo_sheet.png',format='RGBA8888',size=dict(w=W*COLS,h=H*4),scale='1',frameTags=tags)),open(out+'/attack_combo_sheet.json','w'),indent=1)
+json.dump(dict(frames=frames,meta=dict(image='attack_combo_sheet.png',format='RGBA8888',size=dict(w=W*COLS,h=H*len(lines)),scale='1',frameTags=tags)),open(out+'/attack_combo_sheet.json','w'),indent=1)
 # 미리보기: 게임처럼 다음 타로 바로 이어진다. 느린 것도 함께
 def gif(fn,slow,chain):
     ims=[];ds=[]

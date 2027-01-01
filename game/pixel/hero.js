@@ -13,9 +13,26 @@ const HeroArt = {
   get(name) {
     if (this.parts[name]) return this.parts[name];
     this.colors ??= new Map(HERO_ART.palette.split(' ').map((c, i) => [HERO_ART.letters[i], heroSheet.color('#' + c)]));
+    if (name === 'headBack' || name === 'torsoBack') return this.parts[name] = this.behind(name.slice(0, -4));
     const { x, y, rows } = HERO_ART.parts[name], w = Math.max(...rows.map(r => r.length)), data = new Uint32Array(w * rows.length);
     rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] !== '.') data[j * w + i] = this.colors.get(r[i]); });
     return this.parts[name] = { x, y, w, h: rows.length, data };
+  },
+  // 등 뒤에서 본 모습. 도는 동안만 쓴다. 윤곽은 원본 그대로 두고, 얼굴 자리는 원본의 머리카락으로, 셔츠 자리는 옷감으로 덮는다
+  behind(name) {
+    const p = this.get(name), data = p.data.slice(), at = (x, y) => p.data[(y - p.y) * p.w + x - p.x] || 0, set = (x, y, c) => { data[(y - p.y) * p.w + x - p.x] = c; };
+    const ink = heroSheet.color(HERO_ART.ink), cloth = heroSheet.color(HERO_ART.cloth), shine = heroSheet.color(HERO_ART.shine);
+    const edge = (x, y) => !at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1) || !at(x, y + 1), red = c => c & 255;
+    for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) {
+      if (!at(x, y)) continue;
+      if (name === 'torso') { if (y < 67 && !edge(x, y)) set(x, y, x === 27 && y > 38 ? ink : (x === 20 || x === 34) && y > 44 && y % 7 < 4 ? shine : cloth); }
+      else if (y > 7 && x > 4) { // 얼굴과 귀: 가마에서 아래로 흐르는 머리카락
+        if (edge(x, y)) { if (red(at(x, y)) > 90) set(x, y, ink); continue; }
+        const side = x < 21 ? -1 : 1, strand = Math.floor((x - 21) * side * 20 / (14 + y * 0.35)), k = (strand * 7 + (side > 0 ? 3 : 0)) % 6; // 아래로 갈수록 벌어지는 결
+        set(x, y, y > 31 || k === 0 && y > 15 + strand % 5 && y < 30 ? ink : k === 2 && y < 18 + strand % 4 || k === 5 && y > 20 && y < 26 ? shine : cloth);
+      }
+    }
+    return { ...p, data };
   },
   // 90도가 아닌 각도로 돌릴 때 쓰는 8배 그림. 새 색을 만들지 않고 계단만 다듬는다 (Scale2x를 세 번)
   enlarged(name) {
@@ -55,14 +72,14 @@ const HeroRig = {
   low(dots) { let y = -Infinity; for (let i = 1; i < dots.length; i += 3) y = Math.max(y, dots[i]); return y; },
   put(S, dots, dy = 0) { for (let i = 0; i < dots.length; i += 3) S.put(dots[i] + S.ox, dots[i + 1] + S.oy + dy, dots[i + 2]); },
   // 몸통. 기울기만큼 줄을 옆으로 밀고, 코트 자락을 뒤로 날린다
-  torso(S, hip, lean, flap, flapR) {
-    const p = HeroArt.get('torso'), hx = heroRound(hip.x), hy = heroRound(hip.y), dots = this.flapped(flap, flapR);
+  torso(S, hip, lean, flap, flapR, name) {
+    const p = HeroArt.get('torso'), hx = heroRound(hip.x), hy = heroRound(hip.y), dots = this.flapped(flap, flapR, name);
     for (let i = 0; i < dots.length; i += 3) S.put(dots[i] - 27 + hx + heroRound(lean * (71 - dots[i + 1]) / 35) + S.ox, dots[i + 1] - 71 + hy + S.oy, dots[i + 2]);
   },
   flaps: {},
-  flapped(flap = 0, flapR = 0) { // 원본 좌표의 점 목록. 크게 날릴 때는 자락 끝이 위로 들린다
-    const key = flap + ',' + flapR; if (this.flaps[key]) return this.flaps[key];
-    const p = HeroArt.get('torso'), out = [], at = (x, y) => p.data[(y - p.y) * p.w + x - p.x];
+  flapped(flap = 0, flapR = 0, name = 'torso') { // 원본 좌표의 점 목록. 크게 날릴 때는 자락 끝이 위로 들린다
+    const key = name + flap + ',' + flapR; if (this.flaps[key]) return this.flaps[key];
+    const p = HeroArt.get(name), out = [], at = (x, y) => p.data[(y - p.y) * p.w + x - p.x];
     const reach = (power, y) => power > 5 ? heroRound(power * clamp((y - 49) / 21, 0, 1) ** 1.3) : heroRound(power * (y - 56) / 14);
     for (let y = p.y; y < p.y + p.h; y++) {
       const row = []; for (let x = p.x; x < p.x + p.w; x++) if (at(x, y)) row.push(x);
@@ -121,7 +138,7 @@ const HeroRig = {
     const { arm, forearm, palm } = HERO_BONES, hip = { x: f.hip[0], y: f.hip[1] }, lean = (f.lean ?? 0) + sway, tilt = heroRad(f.trot ?? 0);
     const body = (x, y) => { const dx = x - 27, dy = y - 71; return f.trot === undefined ? { x: hip.x + dx + lean * (71 - y) / 35, y: hip.y + dy } : { x: hip.x + Math.cos(tilt) * dx - Math.sin(tilt) * dy, y: hip.y + Math.sin(tilt) * dx + Math.cos(tilt) * dy }; };
     const oneArm = missing.leftArm || missing.rightArm, noArms = missing.leftArm && missing.rightArm, neck = body(27, 35), [hx, hy] = f.ho ?? [0, 0];
-    let shoulder = body(13.5, 43), [upper, lower] = f.near ?? [0, 0], behind = !!f.armback;
+    let shoulder = body(f.back ? 40.5 : 13.5, 43), [upper, lower] = f.near ?? [0, 0], behind = !!f.armback;
     const sword = f.sword ?? HERO_BLADE, back = f.z === 'back', target = f.hand && { x: f.hand[0], y: f.hand[1] };
     if (target) { // 어깨를 돌려서라도 손을 그 자리에 둔다. 팔 길이는 그대로다
       const reach = forearm + palm; let dx = target.x - shoulder.x, dy = target.y - shoulder.y, d = Math.hypot(dx, dy);
@@ -129,22 +146,23 @@ const HeroRig = {
       d = clamp(d, 5, arm + reach - 0.05);
       const base = Math.atan2(dx, dy), bend = Math.acos(clamp((arm * arm + d * d - reach * reach) / (2 * arm * d), -1, 1)), elbow = { x: shoulder.x + Math.sin(base - bend) * arm, y: shoulder.y + Math.cos(base - bend) * arm };
       upper = (base - bend) * 180 / Math.PI; lower = Math.atan2(shoulder.x + Math.sin(base) * d - elbow.x, shoulder.y + Math.cos(base) * d - elbow.y) * 180 / Math.PI;
-      behind = target.y < neck.y + 3; // 높이 든 팔은 얼굴을 가리지 않게 머리 뒤로
+      behind = behind || target.y < neck.y + 3; // 높이 든 팔은 얼굴을 가리지 않게 머리 뒤로
     }
-    const elbow = this.bone(shoulder, upper, arm), wrist = this.bone(elbow, lower, forearm), grip = this.bone(wrist, lower, palm), far = body(36.5, 43), farElbow = this.bone(far, f.far[0], arm), farWrist = this.bone(farElbow, f.far[1], forearm);
+    const elbow = this.bone(shoulder, upper, arm), wrist = this.bone(elbow, lower, forearm), grip = this.bone(wrist, lower, palm), far = body(f.back ? 17.5 : 36.5, 43), farElbow = this.bone(far, f.far[0], arm), farWrist = this.bone(farElbow, f.far[1], forearm);
     const drawSword = () => { if (!weapon || f.drop || bare) return; if (weapon === WEAPONS.longsword) this.put(S, this.held(grip, sword, air)); else this.other(S, grip, sword, weapon); };
     const nearArm = () => { if (noArms) { this.limb(S, [shoulder, between(shoulder, elbow, 0.7)], [[5.4, 5]], true); return; } this.limb(S, [shoulder, elbow, wrist], [[5.4, 4.8], [4.8, 4.4]]); this.put(S, this.turned('hand', { x: 8.5, y: 62.5 }, wrist, -lower)); };
     if (back) drawSword();
+    if (f.back) { nearArm(); behind = null; }
     if (oneArm) this.limb(S, [far, between(far, farElbow, 0.7)], [[5, 4.6]], true); else { this.put(S, this.turned('fhand', { x: 41.5, y: 63 }, farWrist, -f.far[1])); this.limb(S, [far, farElbow, farWrist], [[5, 4.4], [4.4, 4]]); }
     // 왼쪽으로 돈 부위는 좌우로 뒤집어 그린다. 검은 계속 같은 손에 있다
     const M = { ox: S.ox, oy: S.oy, color: c => S.color(c), put: (x, y, c) => S.put(2 * S.ox - 1 - x, y, c) }, over = q => ({ x: -q.x, y: q.y }), side = f.turn || f.twist;
     const leg = (root, [x, lift, toe], lost) => f.turn ? this.leg(M, over(root), [-x, lift, toe], air, lost) : this.leg(S, root, [x, lift, toe], air, lost);
     leg(body(31, 70), f.ff, missing.leftLeg); leg(body(24, 70), f.nf, missing.rightLeg);
-    if (side) this.torso(M, over(hip), -lean, f.flapR, f.flap); else if (f.trot === undefined) this.torso(S, hip, lean, f.flap, f.flapR); else this.put(S, this.turned('torso', { x: 27, y: 71 }, hip, f.trot));
+    if (f.back) this.torso(S, hip, lean, f.flap, f.flapR, 'torsoBack'); else if (side) this.torso(M, over(hip), -lean, f.flapR, f.flap); else if (f.trot === undefined) this.torso(S, hip, lean, f.flap, f.flapR); else this.put(S, this.turned('torso', { x: 27, y: 71 }, hip, f.trot));
     if (behind) nearArm();
-    const top = { x: neck.x + hx, y: neck.y + hy }; this.put(f.turn ? M : S, this.turned('head', { x: 27, y: 35 }, f.turn ? over(top) : top, 90 * (f.hq ?? 0)));
+    const top = { x: neck.x + hx, y: neck.y + hy }; this.put(f.turn ? M : S, this.turned(f.back ? 'headBack' : 'head', { x: 27, y: 35 }, f.turn ? over(top) : top, 90 * (f.hq ?? 0)));
     if (!back) drawSword();
-    if (!behind) nearArm();
+    if (behind === false) nearArm();
     if (f.settle) this.shift(S, S.oy - 1 - S.y1);
     if (f.drop && weapon) { const [x, y, a] = f.drop, dots = weapon === WEAPONS.longsword ? this.turned('sword', { x: 40, y: 85.5 }, { x, y }, a - HERO_BLADE) : []; this.put(S, dots, y === 0 || this.low(dots) >= 0 ? -1 - this.low(dots) : 0); }
     return grip;
