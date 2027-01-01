@@ -115,3 +115,9 @@
 - 점의 크기는 배경, 땅, 소품, 적이 모두 2칸입니다. 배경 그림은 `python3 tools/backgrounds/make_rain.py`로 다시 만듭니다. 간판 글자의 모양은 `hangul.json`에 있습니다
 - 빛의 방향은 하나입니다. 달은 늘 오른쪽 위에 있고(`MOON.side`), 윗면과 오른쪽 면이 밝고 왼쪽 면이 어둡습니다. 새로 그리는 것도 이 규칙을 따릅니다
 - 가로등과 간판의 빛은 시작할 때 `Lights.bake`가 땅과 벽과 소품의 점에 스며들게 합니다. 매 프레임에는 비에 번진 옅은 빛만 얹습니다
+
+## 음악
+곡은 `game/music.js`의 `SOUNDTRACK`에 이름으로 적습니다. 무엇이 흐를지는 `Soundtrack.choose`가 보스의 `music`(enemy-types.js), `stage.music`, `street` 순서로 정합니다. `stage.music = null`이면 조용합니다.
+
+- 음원은 곡의 마지막 `pad`초를 앞에, 첫 `pad`초를 뒤에 붙인 파일입니다. 그래서 압축 파일이어도 이음새가 없습니다.
+- `layers`에 길이와 박자가 같은 편곡을 여러 개 적으면 함께 흐르고, `rise`에 적은 보스의 남은 생명에서 다음 편곡으로 넘어갑니다.

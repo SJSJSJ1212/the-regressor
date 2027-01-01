@@ -153,7 +153,7 @@ for (const [name, draw] of Object.entries(PixelHud)) Hud[name] = ArtStyle.pick(H
 // 떨어지거나 날아가는 무기. 기존 그림과 같은 자리에 그린다
 function drawPixelLooseWeapon(ctx, loose) {
   if (!loose) return;
-  if (loose.weapon === WEAPONS.longsword) { drawHeroSwordOnGround(ctx, loose); return; } // 주인공의 푸른 검
+  if (loose.weapon === WEAPONS.longsword) { drawHeroSwordOnGround(ctx, loose); return; } // 주인공의 하얀 한손검
   const { length, look } = loose.weapon, lift = loose.stuck ? 0 : Math.max(0, Math.abs(Math.cos(loose.angle)) * length / 2 - loose.h / 2);
   const S = pixelSheet.begin(), dir = { x: Math.sin(loose.angle), y: Math.cos(loose.angle) }, at = (k, off = 0) => ({ x: dir.x * length * k + dir.y * off, y: -80 + dir.y * length * k - dir.x * off });
   S.limb(at(-0.5), at(-0.25), 4.5, 4.5, [look.grip, look.grip, '#2c1b22']);
