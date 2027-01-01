@@ -13,6 +13,12 @@ const HeroArt = {
   get(name) {
     if (this.parts[name]) return this.parts[name];
     this.colors ??= new Map(HERO_ART.palette.split(' ').map((c, i) => [HERO_ART.letters[i], heroSheet.color('#' + c)]));
+    if (name.startsWith('torso ')) { // 'torso 왼쪽,오른쪽': 자락이 날린 몸통. 몸통을 돌려 그릴 때 쓴다
+      const [flap, flapR] = name.slice(6).split(',').map(Number), dots = HeroRig.flapped(flap, flapR), cols = dots.filter((_, i) => i % 3 === 0), rows = dots.filter((_, i) => i % 3 === 1);
+      const x = Math.min(...cols), y = Math.min(...rows), w = Math.max(...cols) - x + 1, h = Math.max(...rows) - y + 1, data = new Uint32Array(w * h);
+      for (let i = 0; i < dots.length; i += 3) data[(dots[i + 1] - y) * w + dots[i] - x] = dots[i + 2];
+      return this.parts[name] = { x, y, w, h, data };
+    }
     if (name === 'headBack' || name === 'torsoBack') return this.parts[name] = this.behind(name.slice(0, -4));
     const { x, y, rows } = HERO_ART.parts[name], w = Math.max(...rows.map(r => r.length)), data = new Uint32Array(w * rows.length);
     rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] !== '.') data[j * w + i] = this.colors.get(r[i]); });
@@ -158,7 +164,7 @@ const HeroRig = {
     const M = { ox: S.ox, oy: S.oy, color: c => S.color(c), put: (x, y, c) => S.put(2 * S.ox - 1 - x, y, c) }, over = q => ({ x: -q.x, y: q.y }), side = f.turn || f.twist;
     const leg = (root, [x, lift, toe], lost) => f.turn ? this.leg(M, over(root), [-x, lift, toe], air, lost) : this.leg(S, root, [x, lift, toe], air, lost);
     leg(body(31, 70), f.ff, missing.leftLeg); leg(body(24, 70), f.nf, missing.rightLeg);
-    if (f.back) this.torso(S, hip, lean, f.flap, f.flapR, 'torsoBack'); else if (side) this.torso(M, over(hip), -lean, f.flapR, f.flap); else if (f.trot === undefined) this.torso(S, hip, lean, f.flap, f.flapR); else this.put(S, this.turned('torso', { x: 27, y: 71 }, hip, f.trot));
+    if (f.back) this.torso(S, hip, lean, f.flap, f.flapR, 'torsoBack'); else if (side && f.trot !== undefined) this.put(M, this.turned(`torso ${f.flapR ?? 0},${f.flap ?? 0}`, { x: 27, y: 71 }, over(hip), -f.trot)); else if (side) this.torso(M, over(hip), -lean, f.flapR, f.flap); else if (f.trot === undefined) this.torso(S, hip, lean, f.flap, f.flapR); else this.put(S, this.turned(f.flap || f.flapR ? `torso ${f.flap ?? 0},${f.flapR ?? 0}` : 'torso', { x: 27, y: 71 }, hip, f.trot));
     if (behind) nearArm();
     const top = { x: neck.x + hx, y: neck.y + hy }; this.put(f.turn ? M : S, this.turned(f.back ? 'headBack' : 'head', { x: 27, y: 35 }, f.turn ? over(top) : top, 90 * (f.hq ?? 0)));
     if (!back) drawSword();

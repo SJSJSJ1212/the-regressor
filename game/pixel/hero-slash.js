@@ -64,29 +64,30 @@ const HeroSlash = {
   }
 };
 
-// 위빙의 푸른 잔상. 몸을 복제하지 않고, 지나온 자리의 윗몸을 움직인 방향의 가는 결로 흩어 놓는다. 색이 조금씩 다르다: 가까운 것부터 짙은 남파랑, 하늘색, 거의 투명한 청록
+// 위빙의 네온 잔상. 몸을 복제하지 않고, 지나온 자리의 윗몸을 움직인 방향의 가는 결로 흩어 놓는다. 세 겹의 색이 모두 다르고, 자세마다 색의 순서도 바뀐다
+const NEON = ['#00f0ff', '#ff2bd6', '#7b2cff']; // 청록, 자홍, 보라
 const HeroTrail = {
-  steps: [{ far: 8, color: '#2450c8', alpha: 0.95, life: 0.24 }, { far: 17, color: '#35a7f0', alpha: 0.65, life: 0.21 }, { far: 27, color: '#8df0ee', alpha: 0.32, life: 0.18 }],
+  steps: [{ far: 9, alpha: 1, life: 0.26 }, { far: 20, alpha: 0.9, life: 0.23 }, { far: 32, alpha: 0.75, life: 0.2 }],
   made: new Map(),
   // n번째 잔상의 점 목록 [x, y, ...]. 가장 깊이 피한 자세(frames[2])를 trail 쪽으로 밀어서 만든다. 발은 제자리다
   dots(name, n, missing) {
     const key = name + n + Object.keys(missing).filter(k => missing[k]); if (this.made.has(key)) return this.made.get(key);
     const { frames, trail: [tx, ty] } = HERO_MOTIONS[name], far = this.steps[n].far * (ty ? 0.72 : 1), f = frames[2], S = heroSheet.begin(), out = [];
-    HeroRig.draw(S, { ...f, lean: f.lean + tx * far, hip: [f.hip[0] + tx * far * 0.25, f.hip[1] + ty * far * 0.7] }, { missing, bare: true });
+    HeroRig.draw(S, { ...f, trot: f.trot + tx * far * 1.2, hip: [f.hip[0] + tx * far * 0.3, f.hip[1] + ty * far * 0.7] }, { missing, bare: true });
     const has = (x, y) => S.has(x + S.ox, y + S.oy), floor = ty ? -38 : -34, x0 = S.x0 - S.ox, x1 = S.x1 - S.ox, y0 = S.y0 - S.oy, tall = ty && tx ? floor - y0 : 0; // 비스듬하면 결도 비스듬하다
     for (let line = y0; line <= floor + (tall ? x1 - x0 : 0); line++) { // 결 하나
       const loose = slashNoise(Math.floor(line / 2), n + 11); if (loose < 0.24 + n * 0.1) continue;
       const at = i => tall ? [x0 + i, line - (x1 - x0) + i] : [x0 + i, line]; // i: 결을 따라간 거리
       let tip = null; for (let i = 0; i <= x1 - x0; i++) { const [x, y] = at(i); if (y <= floor && has(x, y) && (tip === null || tx > 0)) tip = i; }
       if (tip === null) continue;
-      const tail = Math.round((loose - 0.1) * (9 + n * 3) * (ty ? 0.75 : 1)), keep = 9 + Math.round(loose * 9); // 지나온 쪽의 가장자리만 남기고 꼬리를 뽑는다
+      const tail = Math.round((loose - 0.1) * (9 + n * 3) * (ty ? 0.75 : 1)), keep = 7 + Math.round(loose * 6); // 지나온 쪽의 가장자리만 남기고 꼬리를 뽑는다
       for (let k = -keep; k <= tail; k++) { const [x, y] = at(tip + tx * k); if (k <= 0 && (y > floor || !has(x, y)) || k > tail - 3 && k > 0 && k % 2) continue; out.push(x, y); }
     }
     this.made.set(key, out); return out;
   },
   draw(ctx, x, y, facing, name, time, missing) {
     for (let n = this.steps.length - 1; n >= 0; n--) {
-      const { color, alpha, life } = this.steps[n], left = 1 - time / life; if (left <= 0) continue;
+      const { alpha, life } = this.steps[n], color = NEON[HERO_MOTIONS[name].tones[n]], left = 1 - time / life; if (left <= 0) continue;
       const dots = this.dots(name, n, missing), S = heroSlashSheet.begin(), c = S.color(color); S.lit = true;
       for (let i = 0; i < dots.length; i += 2) S.put(dots[i] + S.ox, dots[i + 1] + S.oy, c);
       if (left < 0.5) S.dissolve(left * 2);

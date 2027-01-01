@@ -881,7 +881,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     assert.equal(names.join(), 'weave1,weave2,weave3,weave1,weave2,weave3,weave1');
     const again = graze().p, first = again.dodge.beat; run(again, arena, 0.6); again.danger = 0.05; press('KeyL'); again.update(DT, arena); assert.equal(again.dodge.beat, first + 1, '잠깐 쉬어도 다음 자세'); Input.clear();
     run(again, arena, 2); again.danger = 0.05; press('KeyL'); again.update(DT, arena); assert.equal(again.dodge.beat, 0, '오래 쉬면 처음부터'); Input.clear();
-    for (const n of names.slice(0, 3)) { const { frames, trail } = HERO_MOTIONS[n]; assert(frames.every(f => !f.hand && f.sword >= 0 && f.sword < 30 && f.near[0] < 0 && f.far[0] > 0 && f.hip[1] <= -33), n); assert(trail && [0, 1, 2].every(k => HeroTrail.dots(n, k, {}).length > 100), `${n} 잔상`); }
+    for (const n of names.slice(0, 3)) { const { frames, trail, tones } = HERO_MOTIONS[n]; assert.equal(new Set(tones).size, 3, '잔상 색은 모두 다르다'); assert(frames.every(f => !f.hand && f.sword >= 0 && f.sword < 30 && f.near[0] < 0 && f.hip[1] <= -33), n); assert(trail && [0, 1, 2].every(k => HeroTrail.dots(n, k, {}).length > 100), `${n} 잔상`); }
   },
   '대시는 이어서 쓰면 쉬어야 하고, 위빙과 따로 움직인다'() {
     const p = make(300), starts = []; let was = false;

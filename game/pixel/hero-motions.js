@@ -73,28 +73,28 @@ const HERO_MOTIONS = {
   press: { fps: 1, frames: [{ hip: [0, -28], lean: 9, near: [-45, -35], far: [60, 40], sword: 172, z: 'back', flap: 2, nf: [-8, 0, 0], ff: [9, 0, 0] }] },
   hang: { fps: 1, air: true, frames: [{ hip: [-3, -48], lean: 3, hand: [10, -82], far: [98, 110], sword: 112, z: 'back', nf: [-8, 2, 34], ff: [4, 9, 22] }] },
   climb: { fps: 1, air: true, frames: [{ hip: [0, -38], lean: 14, near: [-20, 20], far: [25, 40], sword: 165, z: 'back', flap: 1, nf: [-15, 2, 45], ff: [13, 17, 2] }] },
-  // 위빙 셋. 발은 반걸음만 옮기고 허리와 어깨로 흘린다. 검은 오른손에만 쥐고 왼손은 비워 둔다. 이어 누르면 1 → 2 → 3 → 1
-  //   trail 푸른 잔상이 늘어지는 쪽 [x, y]. 몸이 움직인 반대 방향이다 (hero-slash.js의 HeroTrail)
-  weave1: { fps: 20, trail: [1, 0], frames: [ // 왼쪽으로 어깨를 뺀다
-    { hip: [0, -44], lean: -4, near: [-26, -8], far: [18, 34], sword: 24, nf: [-13, 3, 6], ff: [10, 0, 0] },
-    { hip: [-3, -42], lean: -13, twist: true, near: [-44, -16], far: [44, 62], sword: 16, flapR: 6, nf: [-17, 0, 0], ff: [10, 0, 0], ho: [-1, 1] },
-    { hip: [-3, -41], lean: -14, twist: true, near: [-47, -18], far: [48, 66], sword: 15, flapR: 4, nf: [-17, 0, 0], ff: [10, 0, 0], ho: [-1, 1] },
-    { hip: [-3, -41], lean: -13, twist: true, near: [-45, -17], far: [46, 62], sword: 16, flapR: 2, nf: [-17, 0, 0], ff: [10, 0, 0], ho: [-1, 1] },
-    { hip: [-2, -42], lean: -8, twist: true, near: [-36, -12], far: [32, 46], sword: 20, flapR: 1, nf: [-16, 0, 0], ff: [10, 0, 0] },
-    { hip: [-1, -44], lean: -3, near: [-26, -8], far: [16, 30], sword: 26, nf: [-15, 0, 0], ff: [10, 0, 0] }] },
-  weave2: { fps: 20, trail: [-1, 0], frames: [ // 오른쪽으로 어깨를 넣으며 흘린다
-    { hip: [0, -44], lean: 3, near: [-28, -12], far: [18, 34], sword: 22, flap: 2, nf: [-16, 0, 0], ff: [13, 3, -6] },
-    { hip: [4, -42], lean: 14, near: [-54, -38], far: [34, 66], sword: 14, flap: 7, nf: [-16, 0, 8], ff: [17, 0, 0], ho: [1, 1] },
-    { hip: [4, -41], lean: 15, near: [-58, -42], far: [38, 70], sword: 13, flap: 5, nf: [-16, 0, 8], ff: [17, 0, 0], ho: [1, 1] },
-    { hip: [4, -41], lean: 14, near: [-55, -39], far: [36, 66], sword: 14, flap: 3, nf: [-16, 0, 8], ff: [17, 0, 0], ho: [1, 1] },
-    { hip: [3, -42], lean: 9, near: [-42, -26], far: [26, 48], sword: 19, flap: 1, nf: [-15, 0, 4], ff: [16, 0, 0] },
+  // 위빙 셋. 발은 반걸음만 옮기고, 골반은 반대로 빠지며 윗몸이 돌아간다(trot). 검은 오른손에만 쥐고 왼손은 비워 둔다. 이어 누르면 1 → 2 → 3 → 1
+  //   trail 네온 잔상이 늘어지는 쪽 [x, y]. 몸이 움직인 반대 방향이다. tones 잔상의 색 순서 (hero-slash.js의 HeroTrail)
+  weave1: { fps: 20, trail: [1, 0], tones: [0, 1, 2], frames: [ // 왼쪽으로 허리를 틀며 어깨를 뺀다
+    { hip: [1, -43], trot: -10, twist: true, near: [-34, -20], far: [30, 60], sword: 20, flapR: 7, nf: [-14, 4, 10], ff: [11, 0, 0], ho: [-1, 0] },
+    { hip: [3, -41], trot: -29, twist: true, near: [-74, -38], far: [72, 104], sword: 8, flapR: 15, nf: [-17, 0, 0], ff: [13, 0, -8], ho: [-3, 2] },
+    { hip: [3, -40], trot: -26, twist: true, near: [-68, -30], far: [64, 90], sword: 11, flapR: 11, nf: [-17, 0, 0], ff: [13, 0, -4], ho: [-2, 2] },
+    { hip: [2, -41], trot: -22, twist: true, near: [-58, -22], far: [52, 70], sword: 15, flapR: 6, nf: [-17, 0, 0], ff: [12, 0, 0], ho: [-1, 1] },
+    { hip: [1, -42], trot: -13, twist: true, near: [-42, -14], far: [32, 46], sword: 20, flapR: 2, nf: [-16, 0, 0], ff: [11, 0, 0] },
+    { hip: [0, -44], lean: -3, near: [-26, -8], far: [16, 30], sword: 26, flap: 1, nf: [-15, 0, 0], ff: [10, 0, 0] }] },
+  weave2: { fps: 20, trail: [-1, 0], tones: [1, 2, 0], frames: [ // 틀었던 허리를 오른쪽으로 풀며 어깨를 밀어 넣는다
+    { hip: [0, -43], trot: 8, near: [-44, -40], far: [6, 20], sword: 24, flap: 8, nf: [-16, 0, 4], ff: [14, 4, -10], ho: [1, 0] },
+    { hip: [-1, -40], trot: 31, near: [-88, -74], far: [-24, 14], sword: 16, flap: 16, nf: [-18, 0, 14], ff: [19, 0, 0], ho: [3, 2] },
+    { hip: [0, -40], trot: 27, near: [-80, -62], far: [-10, 30], sword: 15, flap: 12, nf: [-17, 0, 12], ff: [18, 0, 0], ho: [2, 2] },
+    { hip: [1, -41], trot: 23, near: [-68, -50], far: [6, 42], sword: 16, flap: 7, nf: [-17, 0, 8], ff: [17, 0, 0], ho: [1, 1] },
+    { hip: [1, -42], trot: 13, near: [-48, -30], far: [14, 36], sword: 20, flap: 2, nf: [-15, 0, 4], ff: [16, 0, 0] },
     { hip: [1, -44], lean: 4, near: [-30, -14], far: [14, 30], sword: 25, nf: [-14, 0, 0], ff: [14, 0, 0] }] },
-  weave3: { fps: 20, trail: [-1, -1], frames: [ // 오른쪽 아래로 비스듬히 낮춘다. 무릎은 살짝만 굽힌다
-    { hip: [2, -41], lean: 8, near: [-36, -20], far: [34, 58], sword: 20, flap: 2, nf: [-16, 0, 0], ff: [15, 2, -4], ho: [1, 1] },
-    { hip: [6, -35], lean: 19, near: [-66, -50], far: [62, 98], sword: 13, flap: 7, nf: [-17, 0, 10], ff: [20, 0, 0], ho: [4, 8] },
-    { hip: [6, -34], lean: 20, near: [-70, -54], far: [66, 102], sword: 12, flap: 5, nf: [-17, 0, 10], ff: [20, 0, 0], ho: [4, 8] },
-    { hip: [6, -35], lean: 19, near: [-66, -50], far: [63, 97], sword: 13, flap: 3, nf: [-17, 0, 10], ff: [20, 0, 0], ho: [4, 7] },
-    { hip: [4, -38], lean: 12, near: [-48, -32], far: [42, 66], sword: 18, flap: 1, nf: [-16, 0, 5], ff: [18, 0, 0], ho: [2, 2] },
+  weave3: { fps: 20, trail: [-1, -1], tones: [2, 0, 1], frames: [ // 오른쪽 아래로 비스듬히 돌아 내려간다. 무릎은 살짝만 굽힌다
+    { hip: [1, -41], trot: 14, twist: true, near: [-50, -30], far: [44, 70], sword: 20, flap: 6, nf: [-16, 0, 4], ff: [16, 4, -8], ho: [1, 1] },
+    { hip: [3, -34], trot: 42, near: [-70, -34], far: [66, 112], sword: 12, flap: 17, nf: [-19, 0, 18], ff: [22, 0, 0], ho: [3, 7] },
+    { hip: [4, -34], trot: 38, near: [-66, -30], far: [60, 102], sword: 12, flap: 13, nf: [-18, 0, 15], ff: [21, 0, 0], ho: [3, 6] },
+    { hip: [4, -35], trot: 33, near: [-60, -28], far: [56, 92], sword: 14, flap: 7, nf: [-18, 0, 12], ff: [20, 0, 0], ho: [2, 5] },
+    { hip: [3, -38], trot: 18, near: [-54, -36], far: [40, 62], sword: 17, flap: 2, nf: [-16, 0, 5], ff: [18, 0, 0], ho: [1, 2] },
     { hip: [1, -43], lean: 4, near: [-30, -14], far: [14, 28], sword: 25, nf: [-14, 0, 0], ff: [14, 0, 0] }] }
 };
 // 기본 위빙 이름을 쓰는 캐릭터가 이 그림을 빌려도 새 자세로 보인다
