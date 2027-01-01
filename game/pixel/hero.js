@@ -8,10 +8,21 @@ const heroRad = d => d * Math.PI / 180;
 const heroRound = v => { const r = Math.round(v); return Math.abs(v % 1) === 0.5 && r % 2 ? r - 1 : r; }; // .5는 짝수 쪽으로 (생성기와 같은 반올림)
 
 // 부위 그림: { x, y, w, h, data } 원본에서의 위치와 색
+// 옷(skin)을 갈아입을 수 있다. 얼굴과 머리는 어느 옷에서나 같다. 다른 옷의 예는 hero-armor.js
 const HeroArt = {
-  parts: {}, big: {},
+  parts: {}, big: {}, skin: null,
+  // draw를 부르는 동안만 skin을 입는다. 부위 그림은 옷마다 따로 기억한다
+  dressed(skin, draw) {
+    const { parts, big } = this, { flaps } = HeroRig;
+    this.skin = skin; this.parts = skin.parts; this.big = skin.big; HeroRig.flaps = skin.flaps;
+    try { return draw(); } finally { this.skin = null; this.parts = parts; this.big = big; HeroRig.flaps = flaps; }
+  },
   get(name) {
     if (this.parts[name]) return this.parts[name];
+    if (this.skin && !name.startsWith('torso ') && !name.startsWith('head') && name !== 'idleHead' && name !== 'sword') { const { skin } = this; this.skin = null; try { return skin.parts[name] = skin.remake(name, this.plain(name)); } finally { this.skin = skin; } }
+    return this.plain(name);
+  },
+  plain(name) {
     this.colors ??= new Map(HERO_ART.palette.split(' ').map((c, i) => [HERO_ART.letters[i], heroSheet.color('#' + c)]));
     if (name.startsWith('torso ')) { // 'torso 왼쪽,오른쪽': 자락이 날린 몸통. 몸통을 돌려 그릴 때 쓴다
       const [flap, flapR] = name.slice(6).split(',').map(Number), dots = HeroRig.flapped(flap, flapR), cols = dots.filter((_, i) => i % 3 === 0), rows = dots.filter((_, i) => i % 3 === 1);
@@ -99,6 +110,7 @@ const HeroRig = {
   },
   // 마디를 이은 팔다리. radii: 마디마다 [시작 굵기, 끝 굵기]의 절반. cut: 잘린 끝을 붉게
   limb(S, points, radii, cut = false) {
+    if (HeroArt.skin) { HeroArt.skin.limb(S, points, radii, cut); return; }
     const ink = S.color(HERO_ART.ink), cloth = S.color(HERO_ART.cloth), shine = S.color(HERO_ART.shine), most = Math.max(...radii.flat()) + 1;
     const xs = points.map(p => p.x), ys = points.map(p => p.y), x0 = Math.floor(Math.min(...xs) - most), y0 = Math.floor(Math.min(...ys) - most), w = Math.ceil(Math.max(...xs) + most) - x0 + 2, h = Math.ceil(Math.max(...ys) + most) - y0 + 2;
     const side = new Float64Array(w * h).fill(99), red = cut && new Uint8Array(w * h), end = points[points.length - 1];
@@ -141,7 +153,8 @@ const HeroRig = {
   // 자세 한 장을 그린다. f: hero-motions.js의 한 줄
   //   weapon 든 무기, missing 잃은 팔다리
   draw(S, f, { weapon, missing = {}, air = false, sway = 0, bare = false, headless = false } = {}) {
-    if (f.smear) this.put(S, HeroSmear.dots(f, missing)); // 늘어난 몸은 맨 뒤에 깔린다
+    if (f.smear) this.put(S, HeroArt.skin ? HeroArt.skin.smear(HeroSmear.dots(f, missing)) : HeroSmear.dots(f, missing)); // 늘어난 몸은 맨 뒤에 깔린다
+    if (!f.back) HeroArt.skin?.cape(S, f, sway);
     const { arm, forearm, palm } = HERO_BONES, hip = { x: f.hip[0], y: f.hip[1] }, lean = (f.lean ?? 0) + sway, tilt = heroRad(f.trot ?? 0);
     const body = (x, y) => { const dx = x - 27, dy = y - 71; return f.trot === undefined ? { x: hip.x + dx + lean * (71 - y) / 35, y: hip.y + dy } : { x: hip.x + Math.cos(tilt) * dx - Math.sin(tilt) * dy, y: hip.y + Math.sin(tilt) * dx + Math.cos(tilt) * dy }; };
     const oneArm = missing.leftArm || missing.rightArm, noArms = missing.leftArm && missing.rightArm, neck = body(27, 35), [hx, hy] = f.ho ?? [0, 0];
@@ -166,6 +179,7 @@ const HeroRig = {
     const leg = (root, [x, lift, toe], lost) => f.turn || f.stride ? this.leg(M, over(root), [-x, lift, toe], air, lost) : this.leg(S, root, [x, lift, toe], air, lost);
     leg(body(31, 70), f.ff, missing.leftLeg); leg(body(24, 70), f.nf, missing.rightLeg);
     if (f.back) this.torso(S, hip, lean, f.flap, f.flapR, 'torsoBack'); else if (side && f.trot !== undefined) this.put(M, this.turned(`torso ${f.flapR ?? 0},${f.flap ?? 0}`, { x: 27, y: 71 }, over(hip), -f.trot)); else if (side) this.torso(M, over(hip), -lean, f.flapR, f.flap); else if (f.trot === undefined) this.torso(S, hip, lean, f.flap, f.flapR); else this.put(S, this.turned(f.flap || f.flapR ? `torso ${f.flap ?? 0},${f.flapR ?? 0}` : 'torso', { x: 27, y: 71 }, hip, f.trot));
+    if (f.back) HeroArt.skin?.cape(S, f, sway);
     if (behind) nearArm();
     const top = { x: neck.x + hx, y: neck.y + hy }; if (!headless) this.put(f.turn ? M : S, this.turned(f.back ? 'headBack' : 'head', { x: 27, y: 35 }, f.turn ? over(top) : top, 90 * (f.hq ?? 0)));
     if (!back) drawSword();
@@ -188,6 +202,7 @@ const HeroRig = {
       for (let y = 0; y < p.h; y++) { const row = Array.from(p.data.subarray(y * p.w, (y + 1) * p.w)), sy = y + p.y; let shift = null;
         if (sway && sy >= sway[0] && sy < sway[1]) { const first = row.findIndex(c => c), end = sway[2] - p.x; if (first >= 0 && first < end) { shift = row[first]; for (let x = first; x < end - 1; x++) row[x] = row[x + 1] && p.data[y * p.w + x + 1]; S.put(first - 1 + p.x - 25 + S.ox, sy - 118 + S.oy + dy, shift); } }
         for (let x = 0; x < p.w; x++) if (row[x]) S.put(x + p.x - 25 + S.ox, sy - 118 + S.oy + dy, row[x]); } };
+    HeroArt.skin?.idleCape(S, i);
     layer('idleLegs', 0); layer('idleFar', arms); layer('idleTorso', body, i >= 4 && [61, 71, 20]); layer('idleHead', head, i >= 3 && i <= 6 && [18, 28, 12]);
     if (armed) layer('sword', arms);
     layer('idleArm', arms);
