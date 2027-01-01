@@ -36,6 +36,8 @@ class Enemy {
     this.turning = 0;
     this.phase = 0;          // 보스의 페이즈 (type.phases의 몇 번째인지). 되돌아가지 않는다
     this.rousing = 0;        // 페이즈가 바뀌며 자세를 바꾸는 남은 시간
+    this.dormant = false;    // 보스전이 시작될 때까지 죽은 듯이 서 있는지 (stage.js가 깨운다)
+    this.entering = this.entrance = 0; // 나타나는 동안 남은 시간과 전체 시간
     this.opening = false;    // 새 페이즈의 첫 공격을 아직 쓰지 않았는지
     this.action = null;      // 진행 중인 공격
     this.lastAttack = null;
@@ -64,7 +66,8 @@ class Enemy {
     this.flash = Math.max(0, this.flash - dt);
     this.posture.update(dt * this.anatomy.scale('posture') * this.type.physique.recoverySpeed);
     if (this.state !== 'dead' && this.anatomy.update(dt)) this.fallDown(); // 출혈
-    if (this.state === 'dead') this.timer += dt;
+    if (this.state === 'dead') { this.timer += dt; this.playBeats(this.type.dying, (this.timer - dt) / this.fadeTime, this.timer / this.fadeTime); }
+    else if (this.absent) this.enter(dt);
     else if (this.state === 'stagger') {
       if ((this.timer -= dt) <= 0) { this.state = 'chase'; if (this.posture.broken) this.posture.refill(); }
     }
@@ -79,8 +82,9 @@ class Enemy {
       if (lunge && this.action.phase === 'active') this.vx = this.facing * lunge.x / active; // 몸을 던진다
       // 판정이 끝난 뒤 무기의 운동량이 몸을 끌고 간다 (판정 중에는 움직이지 않아 예측과 일치)
       if (before === 'active' && this.action.phase === 'recovery') {
+        if (this.action.attack.sprout) Events.emit('vineReturn', { ...Combat.segment(Combat.pathAt(this.action.attack, 1), this.origin, this.facing), attack: this.action.attack });
         if (this.action.attack.follow) { // 연속 공격은 빈틈 없이 이어지고, 앞의 한 대라도 맞혔으면 빈틈을 감춘다
-          const { scored } = this.action; this.startAttack(this.action.attack.follow); this.action.scored = scored; return this.settle(dt, map);
+          const { scored } = this.action; this.startAttack(this.action.attack.follow, player); this.action.scored = scored; return this.settle(dt, map);
         }
         const { attack } = this.action, ground = attackValue(attack, 'stun') === 'heavy' && Combat.groundHit(attack, this.origin, this.facing);
         if (ground) Events.emit('groundHit', { ...ground, feel: HitFeel.of(attack) });
@@ -93,6 +97,22 @@ class Enemy {
       if (this.want && this.grounded && !this.groundAhead(map)) this.want = 0; // 낭떠러지로 걸어 나가지 않는다
     }
     this.settle(dt, map);
+  }
+  // ── 등장과 최후: 적의 데이터(entrance, dying)에 { seconds, beats: [{ at 0~1, emit 알릴 일 }] }가 있는 적만 쓴다 ──
+  get absent() { return this.dormant || this.entering > 0; } // 아직 싸움에 들어오지 않았다. 때릴 수도, 맞을 수도 없다
+  get emerged() { return this.dormant ? 0 : this.entering > 0 ? 1 - this.entering / this.entrance : 1; } // 나타난 정도 0~1
+  get fadeTime() { return this.type.dying?.seconds ?? 1.4; } // 쓰러진 뒤 사라질 때까지
+  sleep() { this.dormant = !!this.type.entrance; }
+  wake(seconds) { if (this.dormant) { this.dormant = false; this.entering = this.entrance = seconds; } }
+  enter(dt) {
+    if (this.dormant) return;
+    const before = this.emerged;
+    this.entering = Math.max(0, this.entering - dt);
+    this.playBeats(this.type.entrance, before, this.emerged);
+    if (!this.entering) { this.state = 'chase'; this.cooldown = 0.9; } // 숨을 고를 틈을 준다
+  }
+  playBeats(scene, before, after) {
+    for (const { at, emit } of scene?.beats ?? []) if (before < at && after >= at) Events.emit(emit, { ...this.origin, facing: this.facing, height: this.h });
   }
   // 지금의 싸우는 방식. 보스는 페이즈마다 달라진다
   get tactics() { return this.type.phases?.[this.phase] ?? this.type; }
@@ -159,9 +179,15 @@ class Enemy {
       const { min, max, short } = attack.lunge.aim, gap = Math.abs(player.origin.x - this.origin.x);
       attack = { ...attack, lunge: { ...attack.lunge, x: clamp(gap - short, min, max) } };
     }
+    if (attack.turns && player) this.facing = Math.sign(player.origin.x - this.origin.x) || this.facing;
+    if (attack.root && player) { // 시작할 때 본 자리의 땅에서 솟는다
+      const at = clamp((player.origin.x - this.origin.x) * this.facing, attack.root.min, attack.root.max), move = w => ({ ...w, x: w.x + at });
+      attack = { ...attack, ready: move(attack.ready), path: attack.path.map(move) };
+    }
     this.state = 'attack';
     Events.emit(attack.canParry === false ? 'danger' : 'enemyReady', this.origin);
     this.lastAttack = attack;
+    if (attack.sprout) { this.weapon = attack.ready; Events.emit('vineRise', { ...Combat.segment(attack.ready, this.origin, this.facing), ground: this.origin.y, attack }); }
     this.action = new AttackAction(WeaponPhysics.paced(WeaponPhysics.fit(attack, this.arms.held, this.type.strength), this.anatomy.scale('attackSpeed')), this.weapon);
   }
   // 활을 겨눈다. 놓기 lock초 전에는 방향이 굳어 그 뒤에 움직이면 빗나간다
@@ -173,7 +199,8 @@ class Enemy {
   }
   get muzzle() { return { x: this.origin.x + this.facing * 26, y: this.origin.y - 64 }; } // 화살이 떠나는 곳
   release() { // 준비가 끝나고 휘두르거나 쏘는 순간
-    const a = this.action, { shot, lunge } = a.attack;
+    const a = this.action, { shot, lunge, sprout } = a.attack;
+    if (sprout) Events.emit('vineStrike', { ...Combat.segment(a.attack.path[0], this.origin, this.facing), ground: this.origin.y, facing: this.facing, attack: a.attack });
     if (shot) { a.landed = true; Events.emit('shoot', { ...this.muzzle, shooter: this, attack: a.attack, aim: a.aim }); return; }
     if (lunge?.jump) { this.vy = -Physics.gravity * a.attack.active / 2; this.grounded = false; }
     Events.emit('enemySwing', { ...this.origin, feel: HitFeel.of(a.attack), seconds: a.attack.active });
@@ -279,7 +306,7 @@ class Enemy {
     this.anim.update(dt);
   }
   draw(ctx, alpha) {
-    if (this.state === 'dead' && this.timer > 1.4) return;
+    if (this.state === 'dead' && this.timer > this.fadeTime) return;
     const x = lerp(this.prevX, this.x, alpha) + this.w / 2, y = lerp(this.prevY, this.y, alpha) + this.h;
     this.type.draw(ctx, x, y, this);
   }

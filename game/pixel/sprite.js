@@ -7,7 +7,7 @@ const pixelSnap = v => Math.round(v / PIXEL) * PIXEL;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; // 점이 흩어지며 사라지는 순서
 
 class PixelSprite {
-  constructor(w = 360, h = 300, ox = 180, oy = 220) { // (ox, oy): 두 발 사이의 바닥
+  constructor(w = 560, h = 300, ox = 280, oy = 220) { // (ox, oy): 두 발 사이의 바닥. 좌우 560px까지 뻗는 촉수가 들어간다
     this.w = w; this.h = h; this.ox = ox; this.oy = oy;
     this.data = new Uint32Array(w * h);
     this.colors = new Map();

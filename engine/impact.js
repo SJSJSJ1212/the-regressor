@@ -8,6 +8,7 @@ const ATTACK_DEFAULTS = {
   hitStop: 0.03,      // 맞은 순간 멈추는 시간(초)
   superArmor: false,  // true면 준비와 휘두르기 중에 맞아도 끊기지 않는다. 피해는 그대로 받는다
   hardness: 1,        // 무기 강도 배율. 무기끼리 부딪칠 때 무기의 hardness에 곱한다
+  severs: null,       // 부위의 종류('arm', 'leg'). 적으면 그 부위 하나에 맞고 반드시 잘린다. 몸의 저항과 상관없다
   cancel: {}          // 캔슬 가능 구간 { parry, weave, jump, dash: [[시작, 끝], ...] }. 단위는 mark
 };
 const attackValue = (attack, key) => attack[key] ?? ATTACK_DEFAULTS[key];

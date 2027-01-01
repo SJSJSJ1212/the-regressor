@@ -26,7 +26,7 @@ GitHub Pages로 공개하려면 저장소의 Settings → Pages에서 배포할 
 새 캐릭터는 `game/characters/`에 데이터 파일을 만들고 `index.html`에 한 줄 추가하면 선택 화면에 저절로 나옵니다. 방법은 `docs/characters.md`에 있습니다.
 
 ## 프로토타입 (Vertical Slice)
-무너진 부산을 지나 첫 번째 보스 '자정의 문지기'까지 가는 한 구간입니다. 이 게임이 재미있는지 확인하는 것이 목적입니다.
+무너진 부산을 지나 첫 번째 보스 '자정의 문지기'를 넘고, 두 번째 보스 '기생목'까지 가는 한 구간입니다. 이 게임이 재미있는지 확인하는 것이 목적입니다.
 - 적은 서 있는 자세만 봐도 싸우는 방식을 알 수 있습니다.
   - 검병(빈틈형): 온몸을 실어 휘두른다. 피하면 오래 무너져 있다.
   - 창병(돌진형): 멀리서 발을 구르다 꿰뚫는다. 붉은 공격이라 회피로 흘린다.
@@ -36,6 +36,7 @@ GitHub Pages로 공개하려면 저장소의 Settings → Pages에서 배포할 
   - 시침의 기사(느리지만 강함): 천천히 들어 올리고, 맞으면 치명적이다.
 - 모든 공격은 준비 자세가 있고, 휘두르기 0.22초 전에 무기 끝이 번뜩입니다. 금빛은 막을 수 있고 붉은빛은 피해야 합니다.
 - 보스는 다칠수록 바뀝니다. 1페이즈 기본 공격, 2페이즈 돌진, 3페이즈 앞뒤를 쓸어 버리는 광역 공격.
+- 두 번째 보스 '기생목'은 박자 싸움입니다. 고개를 든 촉수의 수만큼 찌르고, 닿기 직전마다 L을 한 번씩 누르면 모두 흘릴 수 있습니다. 금빛 찌르기는 패링도 됩니다. 붉은 덩굴에 잡히면 팔 하나를 잃습니다.
 - 무기가 붉게 빛나는 공격은 패링도 방어도 할 수 없습니다. 위빙하거나 피합니다.
 - 빈틈이 없는 적을 치면 불꽃만 튀고 거의 다치지 않습니다. 피하거나 막아 낸 뒤의 빈틈을 노립니다.
 - 빛나는 고리(시간의 틈)를 지나면 상처가 낫습니다. Shift로 저장한 적이 없으면 죽었을 때 그곳으로 돌아옵니다.
@@ -100,7 +101,7 @@ GitHub Pages로 공개하려면 저장소의 Settings → Pages에서 배포할 
 - `docs/characters.md` 새 캐릭터를 추가하는 방법
 - `docs/engine.md` 새 지형, 상태, 능력을 추가하는 방법
 
-무기의 물리 데이터는 `game/weapons.js`, 방어구는 `game/armor.js`, 적은 `game/enemy-types.js`, 적의 공격은 `game/attacks.js`, 이야기와 진행은 `game/stage.js`, 임시 모델은 `game/models/`, 플레이어의 콤보는 `game/movesets.js`, 맵은 `game/level.js`, 효과음은 `game/sounds.js`를 수정합니다.
+무기의 물리 데이터는 `game/weapons.js`, 방어구는 `game/armor.js`, 적은 `game/enemy-types.js`, 적의 공격은 `game/attacks.js`(기생목은 `game/attacks-parasite.js`, 그림은 `game/models/parasite.js`), 이야기와 진행은 `game/stage.js`, 임시 모델은 `game/models/`, 플레이어의 콤보는 `game/movesets.js`, 맵은 `game/level.js`, 효과음은 `game/sounds.js`를 수정합니다.
 그림과 효과음은 모두 코드로 만듭니다. 외부 소재는 픽셀 글꼴 Galmuri(`assets/fonts/`, SIL OFL 1.1) 하나입니다.
 
 ## 그래픽 스타일 (픽셀 시범)

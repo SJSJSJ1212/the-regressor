@@ -41,7 +41,10 @@ const WEAPONS = {
     length: 44, look: { blade: '#e9dcb8', edge: '#7d6a45', grip: '#b3343f', wide: 3 } },
   hourHand: { name: '자정의 시침', mass: 14, hardness: 1.1,
     power: 7, impact: 1, sharpness: 0.85, penetration: 1, bleeding: 0.45, cutting: 1,
-    length: 170, look: { blade: '#f0dfae', grip: '#1f1522', wide: 11 } }
+    length: 170, look: { blade: '#f0dfae', grip: '#1f1522', wide: 11 } },
+  vine: { name: '기생 촉수', mass: 8, hardness: 1,
+    power: 7, impact: 0.8, sharpness: 0.8, penetration: 0.8, bleeding: 0.25, cutting: 1,
+    length: 120, look: { blade: '#8fae5a', edge: '#3f5a34', grip: '#2b3322', wide: 9 } }
 };
 
 function drawLooseWeapon(ctx, loose) {

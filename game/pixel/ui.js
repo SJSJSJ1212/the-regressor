@@ -94,6 +94,7 @@ const PixelHud = {
     if (this.messageTime) { ctx.globalAlpha = Math.min(1, this.messageTime * 3); PixelUI.text(ctx, this.message, w / 2, 130, { align: 'center', color: UI.gold }); }
     ctx.restore();
   },
+  label(ctx, text, x, y, size, color) { PixelUI.text(ctx, text, x, y, { font: size > 40 ? PIXEL_FONT.huge : PIXEL_FONT.small, align: 'center', color }); },
   drawStats(ctx, frames, draws) {
     PixelUI.rect(ctx, 8, VIEW_H - 78, 330, 72, UI.panel);
     [`${frames.fps.toFixed(0)} FPS`, `프레임 ${frames.average.toFixed(1)}ms (최악 ${frames.worst.toFixed(1)})`, `그리기 ${draws.average.toFixed(2)}ms (최악 ${draws.worst.toFixed(1)})`]

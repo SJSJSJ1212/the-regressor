@@ -94,7 +94,7 @@ function restart() {
   hitStop.clear();
   regression.restart();
   record.reset();
-  stage.told = []; shots = []; ended = false;
+  stage.told = []; stage.met.clear(); shots = []; ended = false;
   Hud.reset();
   Effects.clear(); camera.shake.clear();
   camera.snap(player, level);
@@ -199,7 +199,9 @@ function update(dt) {
   if (Input.wasPressed('Escape') && $('result').hidden) openPanel(isPaused() ? null : 'menu');
   else if (!isPaused()) {
     const worldDt = dt * player.worldScale; // 시간 감속 중에는 세상만 느리고 플레이어는 그대로다
-    player.update(dt, world);
+    const { scene } = stage; // 보스가 나타나는 동안에는 조작을 멈추고 보스를 비춘다
+    if (scene && Input.wasPressed(...KEYS.jump, ...KEYS.attack)) stage.skipScene();
+    if (scene) Input.ignored(() => player.update(dt, world)); else player.update(dt, world);
     updateEnemies(worldDt, world, player, enemies);
     shots.forEach(s => s.update(worldDt, world));
     shots = shots.filter(s => !s.gone);
@@ -213,18 +215,19 @@ function update(dt) {
     if (stage.cleared && !ended && !player.dead) finish();
     Feedback.update(player, dt);
     Feedback.bleed([player, ...enemies], dt);
+    if (stage.fighting) Feedback.spores(stage.boss, camera, dt);
     Effects.update(dt);
     Hud.update(dt);
     const fallen = player.y > world.bottom;
     if (fallen && !player.dead && !player.has('regression')) player.die(1);
     const hurry = player.dead && player.has('regression') && Input.wasPressed(...KEYS.regress); // 쓰러진 뒤 U: 기다리지 않는다
     if ((fallen && player.has('regression')) || hurry || player.deadTime > deathTime()) regress();
-    else camera.update(player, level, dt);
+    else camera.update(stage.scene ? { ...stage.scene.origin, w: 0, h: 0, facing: 0 } : player, level, dt);
   }
   Input.endStep();
 }
 
-// 첫 번째 강적을 쓰러뜨렸다: 짧은 마무리와 플레이 기록
+// 마지막 보스를 쓰러뜨렸다: 짧은 마무리와 플레이 기록
 function finish() {
   ended = true;
   $('ending').textContent = ENDING.join('\n');
@@ -267,7 +270,7 @@ function render(alpha) {
   shots.forEach(s => s.draw(ctx));
   learningSystem.drawAwakening(ctx, enemies, player);
   drawBody(player);
-  near.filter(e => !e.action?.attack.shot).forEach(e => Effects.drawTrail(ctx, e.action, e.origin, e.facing, TRAILS.enemy));
+  near.filter(e => !e.action?.attack.shot).forEach(e => Effects.drawTrail(ctx, e.action, e.origin, e.facing, e.action?.attack.canParry === false ? TRAILS.red : e.type.trail ?? TRAILS.enemy));
   Effects.drawTrail(ctx, player.action, player.origin, player.facing, TRAILS.player);
   [player, ...enemies].forEach(b => drawWeaponOnGround(ctx, b.arms.loose));
   Effects.draw(ctx);
@@ -297,11 +300,12 @@ function render(alpha) {
   Hud.drawDeathFade(ctx, VIEW_W, VIEW_H, Math.max((player.deadTime - 0.6) / 0.5, 0));
   if (!player.has('regression')) Hud.drawGameOver(ctx, VIEW_W, VIEW_H, (player.deadTime - 0.8) / 0.4);
   Hud.drawRecall(ctx, VIEW_W, VIEW_H);
-  Hud.drawBody(ctx, player.anatomy);
-  Hud.drawPosture(ctx, 88, 52, 120, player.posture);
-  if (stage.fighting) Hud.drawBoss(ctx, VIEW_W, VIEW_H, stage.boss);
-  Hud.drawTold(ctx, VIEW_W, VIEW_H, stage.locked);
-  Hud.drawStatus(ctx, VIEW_W, player.has('regression') ? `회귀 ${regression.count}회` : player.character.name);
+  if (!stage.scene) { Hud.drawBody(ctx, player.anatomy); Hud.drawPosture(ctx, 88, 52, 120, player.posture); }
+  Hud.drawSever(ctx, VIEW_W, VIEW_H, calmMotion.matches);
+  if (stage.fighting && !stage.scene) Hud.drawBoss(ctx, VIEW_W, VIEW_H, stage.boss);
+  if (!stage.scene) Hud.drawTold(ctx, VIEW_W, VIEW_H, stage.locked);
+  if (!stage.scene) Hud.drawStatus(ctx, VIEW_W, player.has('regression') ? `회귀 ${regression.count}회` : player.character.name);
+  if (stage.scene) Hud.drawScene(ctx, VIEW_W, VIEW_H, stage.scene);
   if (showStats) Hud.drawStats(ctx, frameStats, drawStats);
   present();
   drawStats.push(performance.now() - started);

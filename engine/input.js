@@ -6,6 +6,8 @@ const Input = {
   isDown(...codes) { return codes.some(c => !!this.down[c]); },
   wasPressed(...codes) { return codes.some(c => !!this.pressed[c]); },
   endStep() { this.pressed = {}; },
+  // 키를 누르지 않은 것으로 하고 run을 부른다. 누르고 있던 키는 잊지 않는다 (컷신)
+  ignored(run) { const { down, pressed } = this; this.down = {}; this.pressed = {}; run(); this.down = down; this.pressed = pressed; },
   clear() { this.down = {}; this.pressed = {}; },
 
   attach(target) {
