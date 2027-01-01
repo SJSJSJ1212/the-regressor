@@ -35,6 +35,7 @@ function clashWeapons(player, enemy) {
   const pushThrough = player.armored && mineResult === 'hold';
   player.action.landed = !pushThrough;
   enemy.action.landed = true;
+  if (!pushThrough) enemy.action.scored = true; // 무기끼리 부딪친 것은 막아 낸 것이 아니다. 적은 곧바로 다시 빈틈을 감춘다
   Events.emit('clash', { ...point, dir: enemy.facing, hitStop: 0.05 });
   if (pushThrough) Events.emit('armor', { ...point, dir: player.facing });
   if (theirResult !== 'hold') enemy.loseClash(theirResult, player.facing, a.momentum);

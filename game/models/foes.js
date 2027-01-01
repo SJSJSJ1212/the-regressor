@@ -1,24 +1,61 @@
 // 일반 적(검병, 창병, 궁수)의 임시 모델. 다리와 몸은 사람 뼈대(humanoidJoints)를 쓰고, 팔은 실제 무기 위치를 잡도록 계산한다.
 // 정식 모델로 바꾸려면 enemy-types.js의 draw를 바꾼다. draw(ctx, x, y, enemy)
-const foe = changes => ({ duration: 1, loop: false, keys: [{ ...STAND, ...changes }] });
+// 적의 자세에는 사람 뼈대에 세 값을 더한다. turn 몸을 돌려 좁아 보이는 정도(1 옆모습), shieldX, shieldY 방패의 가운데
+const FOE_STAND = { ...STAND, turn: 1, shieldX: 21, shieldY: -40 };
+const foeKey = (changes, base = {}) => ({ ...FOE_STAND, ...base, ...changes });
+const foe = (...keys) => ({ duration: keys.length > 1 ? 0.6 : 1, loop: false, keys: keys.map(k => foeKey(k)) });
+// 서 있는 자세(stance)만으로 어떤 적인지 알 수 있게 한다. gait: 걸음걸이의 자세들
+const foeStance = (stance, sway, duration, gait, change = k => k) => ({
+  idle: { duration: 3, loop: true, keys: [foeKey(stance), foeKey({ ...stance, ...sway })] },
+  walk: { duration, loop: true, keys: gait.map(k => foeKey(change(k))) }
+});
+const SHIELD_DOWN = { shieldX: 2, shieldY: -24 }; // 방패를 내리면 몸이 드러난다
 const FOE_CLIPS = {
-  idle: { duration: 3, loop: true, keys: [{ ...STAND }, { ...STAND, lean: 0.06, head: 0.05 }] },
-  walk: { duration: 0.9, loop: true, keys: WALK_KEYS },
-  highReady: foe({ lean: -0.18, head: 0.1, hipF: -0.3, kneeF: 0.25, hipB: 0.6, kneeB: 0.8 }),
+  ...foeStance({}, { lean: 0.06, head: 0.05 }, 0.9, WALK_KEYS),
+  // 예고 자세(Ready)는 서로 한눈에 달라야 한다: 머리 위, 몸 돌리기, 낮게 웅크리기, 창 당기기
+  highReady: foe({ lean: -0.3, head: 0.15, hipF: -0.4, kneeF: 0.15, hipB: 0.6, kneeB: 0.9 }),
   highStrike: foe({ lean: 0.42, head: -0.15, hipF: -0.65, kneeF: 0.1, hipB: 0.85, kneeB: 0.8 }),
-  sideReady: foe({ lean: 0.08, head: 0.15, hipF: 0.1, kneeF: 0.4, hipB: 0.5, kneeB: 0.8 }),
+  overreach: foe({ lean: 0.5, head: -0.15, hipF: -0.75, kneeF: 0.1, hipB: 0.95, kneeB: 0.8 }, { lean: 0.95, head: 0.3, hipF: 0.5, kneeF: 1.1, hipB: 0.9, kneeB: 1.4 }), // 휘두른 힘에 끌려가 고꾸라진다
+  sideReady: foe({ lean: 0.12, head: 0.2, hipF: 0.2, kneeF: 0.6, hipB: 0.55, kneeB: 0.95, turn: 0.5 }),
   sideStrike: foe({ lean: 0.3, head: -0.1, hipF: -0.6, kneeF: 0.1, hipB: 0.75, kneeB: 0.7 }),
-  lineReady: foe({ lean: -0.12, head: 0.15, hipF: -0.45, kneeF: 0.2, hipB: 0.55, kneeB: 1.1 }),
+  lowReady: foe({ lean: 0.5, head: -0.2, hipF: 0.7, kneeF: 1.4, hipB: 0.9, kneeB: 1.7, turn: 0.6 }),
+  lowStrike: foe({ lean: 0.55, head: -0.25, hipF: 0.4, kneeF: 1.0, hipB: 0.95, kneeB: 1.5 }),
+  lineReady: foe({ lean: -0.22, head: 0.2, hipF: -0.5, kneeF: 0.15, hipB: 0.5, kneeB: 1.1, turn: 0.8 }),
   lineStrike: foe({ lean: 0.45, head: -0.3, hipF: -0.85, kneeF: 0.05, hipB: 1.0, kneeB: 0.9 }),
+  chargeReady: foe({ lean: 0.5, head: -0.3, hipF: 0.5, kneeF: 1.1, hipB: -0.4, kneeB: 0.7 }, { lean: 0.85, head: -0.55, hipF: 0.95, kneeF: 1.5, hipB: -0.75, kneeB: 0.5 }), // 달리기 직전처럼 몸을 낮춘다
+  chargeStrike: foe({ lean: 0.75, head: -0.5, hipF: -0.9, kneeF: 0.1, hipB: 1.05, kneeB: 0.8 }),
   aim: foe({ lean: -0.06, head: 0.05, hipF: -0.4, kneeF: 0.1, hipB: 0.42, kneeB: 0.3 }),
   loose: foe({ lean: 0.04, head: 0, hipF: -0.4, kneeF: 0.1, hipB: 0.42, kneeB: 0.3 }),
-  stagger: foe({ lean: -0.45, head: -0.25, hipF: 0.45, kneeF: 0.3, hipB: 0.05, kneeB: 0.8 }),
-  dead: { duration: 0.45, loop: false, keys: [HUMANOID_CLIPS.die.keys[0], HUMANOID_CLIPS.die.keys[1], HUMANOID_CLIPS.die.keys[2]] }
+  stagger: foe({ lean: -0.45, head: -0.25, hipF: 0.45, kneeF: 0.3, hipB: 0.05, kneeB: 0.8, ...SHIELD_DOWN }),
+  dead: { duration: 0.45, loop: false, keys: [0, 1, 2].map(i => foeKey({ ...HUMANOID_CLIPS.die.keys[i], ...SHIELD_DOWN })) }
+};
+// 검병: 검을 어깨에 얹고 삐딱하게 선다
+const SWORDSMAN_CLIPS = { ...FOE_CLIPS, ...foeStance({ lean: -0.12, head: 0.1, hipF: -0.3, hipB: 0.3 }, { lean: -0.06, head: 0.14, hipF: -0.3, hipB: 0.3 }, 0.95, WALK_KEYS, k => ({ ...k, lean: -0.02 })) };
+// 창병: 앞으로 숙이고 창을 겨눈 채 당장이라도 달려올 듯 선다
+const SPEARMAN_CLIPS = { ...FOE_CLIPS, ...foeStance({ lean: 0.34, head: -0.15, hipF: 0.35, kneeF: 0.7, hipB: -0.35, kneeB: 0.3 }, { lean: 0.42, head: -0.2, hipF: 0.42, kneeF: 0.85, hipB: -0.38, kneeB: 0.35 }, 0.7, WALK_KEYS, k => ({ ...k, lean: 0.34, head: -0.15 })) };
+// 방패병: 방패 뒤에 웅크린다. 칠 때만 방패가 내려간다
+const SHIELD_UP = { lean: 0.2, head: 0.1, hipF: 0.35, kneeF: 0.6, hipB: -0.2, kneeB: 0.35 };
+const GUARDSMAN_CLIPS = { ...FOE_CLIPS, ...foeStance(SHIELD_UP, { ...SHIELD_UP, lean: 0.24, shieldY: -38 }, 1.1, WALK_KEYS, k => ({ ...k, lean: 0.2, head: 0.1, kneeF: k.kneeF * 0.6 + 0.35, kneeB: k.kneeB * 0.6 + 0.35 })),
+  bashReady: foe({ lean: -0.5, head: 0.4, hipF: -0.75, kneeF: 0.55, hipB: 0.5, kneeB: 1.35, shieldX: -12, shieldY: -56, turn: 0.75 }),
+  bashStrike: foe({ lean: 0.5, head: -0.2, hipF: -0.8, kneeF: 0.1, hipB: 0.95, kneeB: 0.8, shieldX: 44, shieldY: -46 }, { lean: 0.5, head: 0.1, hipF: -0.6, kneeF: 0.1, hipB: 0.8, kneeB: 0.7, ...SHIELD_DOWN }),
+  maceReady: foe({ lean: -0.32, head: 0.15, hipF: -0.35, kneeF: 0.2, hipB: 0.55, kneeB: 0.9, ...SHIELD_DOWN }),
+  maceStrike: foe({ lean: 0.6, head: -0.1, hipF: -0.7, kneeF: 0.1, hipB: 0.9, kneeB: 0.8, ...SHIELD_DOWN }, { lean: 0.75, head: 0.2, hipF: -0.5, kneeF: 0.3, hipB: 0.9, kneeB: 1.0, ...SHIELD_DOWN })
+};
+// 자객: 땅에 붙을 듯 낮추고 쉬지 않고 흔들린다
+const PROWL = { lean: 0.7, head: -0.45, hipF: 0.75, kneeF: 1.35, hipB: -0.25, kneeB: 0.95 };
+const ASSASSIN_CLIPS = { ...FOE_CLIPS, ...foeStance(PROWL, { ...PROWL, lean: 0.62, hipF: 0.6, kneeF: 1.15, hipB: -0.2, kneeB: 0.8 }, 0.42, RUN_KEYS, k => ({ ...k, lean: 0.75, head: -0.45, kneeF: k.kneeF + 0.3, kneeB: k.kneeB + 0.3 })),
+  fangReady: foe({ ...PROWL, lean: 0.35, head: 0, turn: 0.5 }),
+  fangHigh: foe({ lean: -0.15, head: 0.1, hipF: -0.3, kneeF: 0.3, hipB: 0.5, kneeB: 0.9 }),
+  fangStrike: foe({ lean: 0.55, head: -0.3, hipF: -0.85, kneeF: 0.1, hipB: 0.95, kneeB: 0.7 }),
+  dartReady: foe({ ...PROWL, lean: 0.6 }, { lean: 1.05, head: -0.7, hipF: 1.0, kneeF: 1.9, hipB: -0.3, kneeB: 1.5 }),
+  dartStrike: foe({ lean: 0.85, head: -0.55, hipF: -1.0, kneeF: 0.05, hipB: 1.1, kneeB: 0.6 }, { lean: 0.6, head: 0.1, hipF: -0.5, kneeF: 0.4, hipB: 0.8, kneeB: 1.0 })
 };
 // hat: 멀리서도 구분되는 머리 모양
 const FOE_LOOKS = {
   swordsman: { cloth: '#6b3a35', dark: '#3a2022', trim: '#d2a75c', hat: 'helm' },
   spearman: { cloth: '#3f5a45', dark: '#22342b', trim: '#d2a75c', hat: 'wide' },
+  guardsman: { cloth: '#4c5f80', dark: '#2a3348', trim: '#c9d2dc', hat: 'bucket', shield: true },
+  assassin: { cloth: '#523570', dark: '#2a1a3c', trim: '#b9a7d6', hat: 'mask' },
   archer: { cloth: '#7a6238', dark: '#40341f', trim: '#e3c98d', hat: 'hood' }
 };
 function drawFoe(ctx, x, y, e) {
@@ -40,6 +77,7 @@ function drawFoe(ctx, x, y, e) {
   const isBow = e.type.weapon === WEAPONS.bow, aiming = isBow && !!e.action?.attack.shot && e.action.phase === 'windup', draw = aiming ? Math.min(1, e.action.progress * 1.6) : 0;
   const string = { x: w.x - dir.x * (4 + draw * 22), y: w.y - dir.y * (4 + draw * 22) }; // 활시위를 당긴 손
   arm(!armed ? { x: -8, y: hip.y + 4 } : aiming ? string : isBow ? { x: -6, y: hip.y + 2 } : along(-w.length * 0.12), L.dark);
+  ctx.save(); ctx.scale(p.turn ?? 1, 1); // 몸을 돌린다. 무기는 그대로다
   leg(legB, L.dark);
   leg(legF, L.cloth);
   ctx.save(); // 낡은 겉옷
@@ -52,12 +90,15 @@ function drawFoe(ctx, x, y, e) {
   // 멈춘 시계 가면
   ctx.save();
   ctx.translate(neck.x, neck.y); ctx.rotate(p.lean * 0.4 + p.head);
-  if (L.hat === 'hood') shape(L.dark, () => { ctx.moveTo(-12, 3); ctx.quadraticCurveTo(-18, -22, -1, -30); ctx.quadraticCurveTo(14, -26, 11, -4); });
+  if (L.hat === 'hood' || L.hat === 'mask') shape(L.dark, () => { ctx.moveTo(-12, 3); ctx.quadraticCurveTo(-18, -22, -1, -30); ctx.quadraticCurveTo(14, -26, 11, -4); });
   shape(L.trim, () => ctx.arc(2, -13, 11, 0, 7));
   shape('#efe4c8', () => ctx.arc(2.5, -13, 8.5, 0, 7));
   limb({ x: 2.5, y: -13 }, { x: 2.5, y: -19 }, 1.8, '#3a2022'); limb({ x: 2.5, y: -13 }, { x: 7, y: -11 }, 1.8, '#3a2022');
   if (L.hat === 'helm') { shape(L.dark, () => { ctx.moveTo(-11, -13); ctx.quadraticCurveTo(-9, -28, 3, -27); ctx.quadraticCurveTo(14, -26, 13, -17); ctx.lineTo(-2, -18); ctx.lineTo(-4, -4); }); limb({ x: 1, y: -27 }, { x: -9, y: -34 }, 4, '#b3343f'); }
   if (L.hat === 'wide') shape(L.dark, () => { ctx.moveTo(-20, -17); ctx.lineTo(2, -33); ctx.lineTo(23, -16); ctx.quadraticCurveTo(2, -23, -20, -17); });
+  if (L.hat === 'bucket') { shape(L.trim, () => ctx.rect(-12, -28, 25, 12)); shape(L.trim, () => ctx.rect(-12, -28, 9, 27)); }
+  if (L.hat === 'mask') { limb({ x: -6, y: -2 }, { x: -30, y: -8 }, 5, '#c93f49'); limb({ x: -3, y: -9 }, { x: 12, y: -7 }, 7, L.dark); }
+  ctx.restore();
   ctx.restore();
   if (armed && isBow) { // 활: 겨눈 방향에 수직으로 선다
     const { look, length } = WEAPONS.bow, side = { x: dir.y, y: -dir.x }, end = s => ({ x: w.x + side.x * s * length / 2 - dir.x * (8 + draw * 5), y: w.y + side.y * s * length / 2 - dir.y * (8 + draw * 5) });
@@ -75,6 +116,7 @@ function drawFoe(ctx, x, y, e) {
       limb(along(-9 * s), along(3 * s), 5, look.grip); limb(along(4 * s), along(w.length), look.wide + 0.5, look.edge); limb(along(4 * s), along(w.length), look.wide * 0.5, look.blade);
     }
   }
+  if (L.shield && armed) { const { shieldX: sx, shieldY: sy } = p; shape('#2a3348', () => ctx.rect(sx - 7, sy - 34, 14, 68)); shape('#8d9db5', () => ctx.rect(sx - 2, sy - 31, 7, 62)); shape(L.trim, () => ctx.arc(sx + 3, sy, 6, 0, 7)); }
   arm(armed ? { x: w.x, y: w.y } : { x: 10, y: hip.y + 2 }, L.cloth);
   ctx.restore();
 }

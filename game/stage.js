@@ -1,5 +1,5 @@
 // 스테이지 진행: 적 배치, 이야기, 시간의 틈(체크포인트), 보스전의 문, 끝. 위치는 전부 level.js의 글자가 정한다.
-const SPAWNS = { s: 'swordsman', l: 'spearman', a: 'archer', K: 'clockKnight', B: 'gatekeeper' };
+const SPAWNS = { s: 'swordsman', l: 'spearman', g: 'guardsman', n: 'assassin', a: 'archer', K: 'clockKnight', B: 'gatekeeper' };
 
 // 지나갈 때 화면 아래에 나오는 말. 글자가 짧을수록 좋다. key: 조작 안내
 const STORY = {
@@ -8,6 +8,8 @@ const STORY = {
   3: { key: '벽을 향해 뛰면 저절로 잡고 올라간다' },
   4: { text: '멈춘 시간의 병사들. 검이 떨어지는 순간을 노려라.', key: 'K 짧게: 패링   K 길게: 방어   J: 공격' },
   5: { text: '창은 검보다 길다. 흘리고 파고들어라. 붉은 빛은 막을 수 없다.', key: '닿기 직전에 L: 위빙   평소에 L: 대시' },
+  x: { text: '방패를 든 놈은 서두르지 않는다. 기다리거나, 부숴라.' },
+  y: { text: '빠른 놈일수록 가볍다. 한 번만 튕겨 내면 무너진다.' },
   6: { text: '화살. 맞아 본 적이 있다. 몇 번이고.', key: '여러 번 겪은 공격은 미래가 푸르게 보인다' },
   7: { text: '저 종소리. 지난번에도, 그 지난번에도 여기서 끝났다.' },
   8: { text: '이번에는 넘는다.', key: '회귀자  싸우기 전에 Shift로 저장. 다치거나 죽어도 그 순간으로 돌아간다' },

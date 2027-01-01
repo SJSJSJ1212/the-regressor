@@ -15,6 +15,7 @@ class PixelSprite {
   }
   // 새 그림을 시작한다. 지난번에 그린 자리만 지운다
   begin({ scale = 1, spin = 0 } = {}) {
+    this.turn = 1; // 몸을 돌린 정도. 1보다 작으면 옆으로 좁아진다. 무기를 그리기 전에 1로 되돌린다
     if (this.x1 >= this.x0) for (let y = this.y0; y <= this.y1; y++) this.data.fill(0, y * this.w + this.x0, y * this.w + this.x1 + 1);
     this.x0 = this.w; this.y0 = this.h; this.x1 = this.y1 = -1;
     this.scale = scale; this.spin = spin; this.sin = Math.sin(spin); this.cos = Math.cos(spin);
@@ -26,7 +27,7 @@ class PixelSprite {
     return c;
   }
   at({ x, y }) { // 게임 좌표 → 점 좌표
-    const up = y + 48, k = this.scale / PIXEL;
+    const up = y + 48, k = this.scale / PIXEL; x *= this.turn;
     return { x: this.ox + (x * this.cos - up * this.sin) * k, y: this.oy + (x * this.sin + up * this.cos - 48) * k };
   }
   put(x, y, c) {

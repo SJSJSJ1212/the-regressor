@@ -174,6 +174,7 @@ const Hud = {
     ctx.fillStyle = 'rgba(12,20,30,.8)'; ctx.fillRect(x - 2, y - 2, wide + 4, 14);
     ctx.fillStyle = '#ffd9a0'; ctx.fillRect(x, y, wide * this.bossShown, 10);
     ctx.fillStyle = '#c8402f'; ctx.fillRect(x, y, wide * left, 10);
+    ctx.fillStyle = '#ffe2a8'; for (const { below } of boss.type.phases ?? []) if (below) ctx.fillRect(x + wide * below - 1, y - 3, 3, 16); // 싸우는 방식이 바뀌는 자리
     this.drawPosture(ctx, w / 2, y + 17, wide * 0.7, boss.posture);
     ctx.translate(x - 42, y - 34); ctx.scale(0.62, 0.62); this.figure(ctx, boss.anatomy);
     ctx.restore();

@@ -124,6 +124,7 @@ const PixelHud = {
     PixelUI.text(ctx, boss.type.name, x, y - 12, { color: UI.gold });
     PixelUI.bar(ctx, x, y, wide, 12, left, ['#ff7a62', '#c8402f', '#7d1f26'], { back: this.bossShown });
     for (let i = 1; i < 10; i++) PixelUI.rect(ctx, x + wide * i / 10, y, 2, 12, 'rgba(11,10,18,.55)');
+    for (const { below } of boss.type.phases ?? []) if (below) PixelUI.rect(ctx, pixelSnap(x + wide * below) - 2, y - 4, 4, 20, UI.gold); // 싸우는 방식이 바뀌는 자리
     this.drawPosture(ctx, w / 2, y + 20, 434, boss.posture);
     this.figure(ctx, boss.anatomy, x - 54, y - 34, 4);
   },

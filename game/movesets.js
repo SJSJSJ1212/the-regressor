@@ -11,28 +11,28 @@ const MOVESETS = {
     { // 1타: 내려베기
       id: 'slash1', windup: 0.09, active: 0.1, recovery: 0.22, radius: 9, damage: 1, step: 140,
       force: { cut: 0.8, blunt: 0.2 }, stun: 'light', posture: 8, hitStop: 0.04, superArmor: false, hardness: 1,
-      cancel: { parry: [[0, 0.6], [2.2, 3]], weave: [[0, 0.6], [2.2, 3]], jump: [[2.3, 3]], dash: [[0, 3]] },
+      cancel: { parry: [[0, 0.6], [2.1, 3]], weave: [[0, 0.6], [2.1, 3]], jump: [[2.3, 3]], dash: [[0, 3]] },
       ready: { x: 8, y: -62, angle: 2.7, length: 76 }, clips: { ready: 'cut1Ready', strike: 'cut1Strike' },
       path: [{ at: 0, x: 8, y: -62, angle: 2.7, length: 76 }, { at: 1, x: 14, y: -56, angle: 0.95, length: 78 }]
     },
     { // 2타: 올려베기
       id: 'slash2', windup: 0.09, active: 0.1, recovery: 0.22, radius: 9, damage: 1, step: 140,
       force: { cut: 0.8, blunt: 0.2 }, stun: 'light', posture: 8, hitStop: 0.04, superArmor: false, hardness: 1,
-      cancel: { parry: [[0, 0.6], [2.2, 3]], weave: [[0, 0.6], [2.2, 3]], jump: [[2.3, 3]], dash: [[0, 3]] },
+      cancel: { parry: [[0, 0.6], [2.1, 3]], weave: [[0, 0.6], [2.1, 3]], jump: [[2.3, 3]], dash: [[0, 3]] },
       ready: { x: 10, y: -54, angle: 0.55, length: 72 }, clips: { ready: 'cut2Ready', strike: 'cut2Strike' },
       path: [{ at: 0, x: 10, y: -54, angle: 0.55, length: 72 }, { at: 1, x: 14, y: -66, angle: 2.5, length: 80 }]
     },
     { // 3타: 뒤에서 앞으로 돌려베기
       id: 'slash3', windup: 0.1, active: 0.12, recovery: 0.24, radius: 9, damage: 1, step: 160,
       force: { cut: 0.8, blunt: 0.2 }, stun: 'light', posture: 9, hitStop: 0.05, superArmor: false, hardness: 1,
-      cancel: { parry: [[0, 0.6], [2.2, 3]], weave: [[0, 0.6], [2.2, 3]], jump: [[2.3, 3]], dash: [[0, 3]] },
+      cancel: { parry: [[0, 0.6], [2.1, 3]], weave: [[0, 0.6], [2.1, 3]], jump: [[2.3, 3]], dash: [[0, 3]] },
       ready: { x: -4, y: -58, angle: FRONT, length: -72 }, clips: { ready: 'cut3Ready', strike: 'cut3Strike' },
       path: [{ at: 0, x: -4, y: -58, angle: FRONT, length: -72 }, { at: 1, x: 16, y: -58, angle: FRONT, length: 84 }]
     },
     { // 4타: 크게 내려찍기. 강하지만 빈틈도 크다
       id: 'slash4', windup: 0.22, active: 0.1, recovery: 0.45, radius: 12, damage: 1.6, step: 300, heavy: true,
       force: { cut: 0.7, blunt: 0.4 }, stun: 'heavy', posture: 20, hitStop: 0.085, superArmor: false, hardness: 1.2,
-      cancel: { parry: [[0, 0.4], [2.4, 3]], weave: [[0, 0.4], [2.4, 3]], jump: [[2.5, 3]], dash: [[0, 3]] },
+      cancel: { parry: [[0, 0.4], [2.25, 3]], weave: [[0, 0.4], [2.25, 3]], jump: [[2.5, 3]], dash: [[0, 3]] },
       ready: { x: 0, y: -84, angle: 3.8, length: 80 }, clips: { ready: 'cut4Ready', strike: 'cut4Strike' },
       path: [{ at: 0, x: 0, y: -84, angle: 3.8, length: 80 }, { at: 1, x: 20, y: -46, angle: 1.05, length: 90 }]
     }

@@ -1,4 +1,4 @@
-// 적의 판단: 언제 다가가고, 돌아서고, 어떤 공격을 할지 정한다. (몸의 움직임은 enemy.js)
+// 적의 판단. 성격은 전부 데이터(enemy-types.js, 보스는 phases)에서 온다:  언제 다가가고, 돌아서고, 어떤 공격을 할지 정한다. (몸의 움직임은 enemy.js)
 const EnemyAI = {
   decide(e, player, dt, crowded = false) {
     const dx = (player.x + player.w / 2) - e.origin.x, distance = Math.abs(dx);
@@ -25,18 +25,22 @@ const EnemyAI = {
       return;
     }
     e.turning = 0;
-    const next = e.origin.x + side * 10;
-    if (distance < (e.type.keepAway ?? 0)) { // 활을 든 적은 물러나며 거리를 벌린다
+    const next = e.origin.x + side * 10, { keepAway = 0, closeRange } = e.tactics;
+    if (distance < keepAway) { // 궁수, 창병, 자객은 물러나며 자기 거리를 만든다
       if (Math.abs(e.origin.x - side * 10 - e.home) < e.type.territory) e.want = -side * e.speed;
-    } else if (distance > e.type.closeRange && Math.abs(next - e.home) < e.type.territory) e.want = side * e.speed;
+    } else if (distance > closeRange && Math.abs(next - e.home) < e.type.territory) e.want = side * e.speed;
   },
 
   choose(e, distance, behind) {
     if (e.cooldown > 0) return null;
-    const usable = e.type.attacks.filter(a =>
+    const { attacks, main = [], patience = 0 } = e.tactics;
+    const usable = attacks.filter(a =>
       distance >= a.range.min && distance <= a.range.max && (!behind || a.direction === 'both') &&
-      (a.below === undefined || e.anatomy.vitality < a.below) && // 다쳐야 꺼내는 공격
-      ((a.id !== e.lastAttack?.id || e.type.attacks.length === 1) || e.cooldown < -0.6)); // 같은 공격만 반복하지 않게 뜸을 들인다
+      ((a.id !== e.lastAttack?.id || attacks.length === 1) || main.includes(a) || e.cooldown < -0.6)); // 같은 공격만 반복하지 않게 뜸을 들인다
+    const mains = usable.filter(a => main.includes(a)); // 이 페이즈의 얼굴이 되는 공격을 더 자주 쓴다
+    if (e.opening && !mains.length && e.cooldown > -1.5) return null; // 새 페이즈는 그 공격으로 연다. 거리가 맞을 때까지 기다린다
+    if (mains.length && (e.opening || e.random() < 0.55)) { e.opening = false; return mains[Math.floor(e.random() * mains.length)]; }
+    if (e.cooldown > -patience) return null;
     return usable[Math.floor(e.random() * usable.length)] || null;
   }
 };

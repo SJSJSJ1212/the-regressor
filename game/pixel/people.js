@@ -194,6 +194,8 @@ function drawPixelChaerin(ctx, x, y, facing, pose, { look = {}, weapon = null, s
 const FOE_TONES = {
   swordsman: { cloth: ['#b8604f', '#7d3f38', '#4b2528'], dark: ['#6a4650', '#40282f', '#26171d'], hat: 'helm' },
   spearman: { cloth: ['#79a078', '#48684f', '#2b4136'], dark: ['#4a6455', '#2a3f35', '#182621'], hat: 'wide' },
+  guardsman: { cloth: ['#7f93b5', '#4c5f80', '#2d3a54'], dark: ['#56657f', '#323d54', '#1d2536'], hat: 'bucket', shield: true, bulk: 1.25 },
+  assassin: { cloth: ['#8a5fb0', '#523570', '#301e45'], dark: ['#503a68', '#2c1d3e', '#190f26'], hat: 'mask', bulk: 0.8 },
   archer: { cloth: ['#c29d58', '#846a3d', '#534127'], dark: ['#7a6238', '#4a3c25', '#2c2417'], hat: 'hood' }
 };
 const BRASS = ['#ffe09a', '#d2a75c', '#8a6534'];
@@ -220,18 +222,23 @@ function drawPixelFoe(ctx, x, y, e) {
   const armed = !!e.arms.held, w = e.weapon, dir = { x: Math.sin(w.angle), y: Math.cos(w.angle) }, along = d => ({ x: w.x + dir.x * d, y: w.y + dir.y * d });
   const isBow = e.type.weapon === WEAPONS.bow, aiming = isBow && !!e.action?.attack.shot && e.action.phase === 'windup', draw = aiming ? Math.min(1, e.action.progress * 1.6) : 0;
   const string = { x: w.x - dir.x * (4 + draw * 22), y: w.y - dir.y * (4 + draw * 22) };
-  const boot = ['#4b3a3c', '#2c2124', '#191315'], t = p.lean * 0.4 + p.head;
+  const boot = ['#4b3a3c', '#2c2124', '#191315'], bulk = L.bulk ?? 1, turn = p.turn ?? 1, t = p.lean * 0.4 + p.head;
   const onHead = (hx, hy) => ({ x: neck.x + hx * Math.cos(t) - hy * Math.sin(t), y: neck.y + hx * Math.sin(t) + hy * Math.cos(t) });
   pixelFigure(ctx, x, y, e.facing, { flash: e.flash > 0, left: e.state === 'dead' ? clamp((1.4 - e.timer) * 1.4, 0, 1) : 1 }, S => {
     const K = pixelKit(S, j, p);
     reachArm(S, shoulder, !armed ? { x: -8, y: hip.y + 4 } : aiming ? string : isBow ? { x: -6, y: hip.y + 2 } : along(-w.length * 0.12), 17, 8, L.dark, BRASS.slice());
+    S.turn = turn;
+    if (L.hat === 'mask') { // 뒤로 길게 날리는 붉은 목도리
+      const wave = Math.sin(Math.floor((e.anim.time ?? 0) * 8) / 8 * 5) * 4, tail = clamp((e.vx ?? 0) * e.facing * 0.06, -8, 20), a = onHead(-4, -3), b = { x: a.x - 20, y: a.y - 4 - tail * 0.3 + wave * 0.5 };
+      S.limb(a, b, 6, 5, ['#ff7a6a', '#c93f49', '#7f2430'], null); S.limb(b, { x: b.x - 18 - tail, y: b.y + 6 - tail * 0.6 + wave }, 5, 2, ['#ff7a6a', '#c93f49', '#7f2430'], null);
+    }
     K.leg(j.legB, 10, L.dark, boot); K.leg(j.legF, 10, L.cloth, boot);
     if (isBow) { S.limb(K.torso(-10, -34), K.torso(-17, -6), 8, 7, L.dark); S.line(K.torso(-9, -36), K.torso(-7, -42), '#e0483f'); S.line(K.torso(-12, -36), K.torso(-12, -42), '#e9dcb8'); } // 화살통
-    const hem = [[13, 15], [6, 10], [1, 18], [-5, 11], [-13, 18]].map(([hx, hy]) => { const q = K.torso(hx, hy); return { x: q.x, y: Math.min(-3, q.y) }; });
-    S.poly([K.torso(-12, -2), K.torso(-12, -26), K.torso(-8, -34), K.torso(8, -34), K.torso(12, -26), K.torso(11, -2), ...hem], L.cloth); // 낡은 겉옷
+    const hem = [[13, 15], [6, 10], [1, 18], [-5, 11], [-13, 18]].map(([hx, hy]) => { const q = K.torso(hx * bulk, hy); return { x: q.x, y: Math.min(-3, q.y) }; });
+    S.poly([...[[-12, -2], [-12, -26], [-8, -34], [8, -34], [12, -26], [11, -2]].map(([a, b]) => K.torso(a * bulk, b)), ...hem], L.cloth); // 낡은 겉옷
     S.limb(K.torso(-11, -4), K.torso(11, -4), 3.5, 3.5, BRASS, null);
     S.line(K.torso(-8, -31), K.torso(8, -8), L.dark[1]);
-    if (L.hat !== 'hood') S.limb(K.torso(-9, -29), K.torso(-4, -31), 9, 9, L.dark); // 어깨 갑옷
+    if (L.hat !== 'hood' && L.hat !== 'mask') S.limb(K.torso(-9, -29), K.torso(-4, -31), 9, 9, L.dark); // 어깨 갑옷
     if (L.hat === 'hood') S.poly([[-13, 4], [-16, -10], [-10, -25], [1, -31], [12, -25], [13, -6], [8, 4]].map(q => onHead(...q)), L.dark);
     pixelClock(S, onHead(3, -13), 5.6, { ticks: false });
     if (L.hat === 'helm') {
@@ -239,6 +246,15 @@ function drawPixelFoe(ctx, x, y, e) {
       S.limb(onHead(1, -29), onHead(-6, -35), 5, 6, ['#ff7a6a', '#c93f49', '#7f2430']); S.limb(onHead(-6, -35), onHead(-16, -30), 6, 2, ['#ff7a6a', '#c93f49', '#7f2430'], null); // 깃털 장식
     }
     if (L.hat === 'wide') { S.poly([[-22, -15], [-8, -24], [1, -34], [10, -24], [25, -14], [12, -18], [-8, -18]].map(q => onHead(...q)), ['#d8bd7c', '#a08350', '#6b5433']); S.line(onHead(-8, -22), onHead(10, -22), '#c93f49'); }
+    if (L.hat === 'bucket') { // 눈구멍만 남은 통짜 투구
+      S.poly([[-13, 0], [-14, -24], [-8, -31], [8, -31], [15, -24], [15, -18], [-2, -18], [-2, 0]].map(q => onHead(...q)), ['#dbe3ec', '#93a1b5', '#566378']);
+      S.poly([[-2, -9], [15, -9], [14, 0], [-2, 1]].map(q => onHead(...q)), ['#dbe3ec', '#93a1b5', '#566378']);
+    }
+    if (L.hat === 'mask') { // 뾰족한 두건과 입가리개
+      S.poly([[-12, 2], [-14, -14], [-22, -27], [-4, -28], [9, -24], [13, -17], [-1, -18], [-3, 2]].map(q => onHead(...q)), L.dark);
+      S.poly([[-3, -10], [12, -9], [9, 0], [-3, 2]].map(q => onHead(...q)), L.dark);
+    }
+    S.turn = 1;
     if (armed && isBow) {
       const { look, length } = WEAPONS.bow, side = { x: dir.y, y: -dir.x }, end = s => ({ x: w.x + side.x * s * length / 2 - dir.x * (8 + draw * 5), y: w.y + side.y * s * length / 2 - dir.y * (8 + draw * 5) });
       const a = end(1), b = end(-1), wood = ['#c79a68', look.blade, look.edge], q = [a, between(a, along(6), 0.5), along(4), between(b, along(6), 0.5), b];
@@ -252,6 +268,11 @@ function drawPixelFoe(ctx, x, y, e) {
         S.limb(along(-w.length * 0.35), along(w.length - 20 * s), 4, 4, ['#7a5d4c', '#54413a', '#33272a']);
         S.limb(along(w.length - 24 * s), along(w.length - 16 * s), 4, 11, metal); S.limb(along(w.length - 16 * s), along(w.length), 11, 1.5, metal, null);
         S.limb(along(w.length - 27 * s), along(w.length - 25 * s), 7, 7, ['#ff7a6a', '#c93f49', '#7f2430']);
+      } else if (e.type.weapon === WEAPONS.mace) { // 태엽 톱니가 달린 철퇴
+        S.limb(along(-w.length * 0.2), along(w.length - 8 * s), 4.5, 4.5, ['#6b4a3c', look.grip, '#241916']);
+        S.limb(along(w.length - 13 * s), along(w.length - 6 * s), 15, 15, ['#e6ecf2', look.blade, look.edge]);
+        for (const off of [-9, 9]) { const q = along(w.length - 9 * s); S.limb({ x: q.x + dir.y * off, y: q.y - dir.x * off }, { x: q.x + dir.y * off * 1.3, y: q.y - dir.x * off * 1.3 }, 5, 3, BRASS, null); }
+        S.limb(along(w.length - 5 * s), along(w.length), 5, 3, BRASS, null);
       } else {
         S.limb(along(4 * s), along(w.length - 8 * s), look.wide + 1, look.wide + 2, metal); S.limb(along(w.length - 8 * s), along(w.length), look.wide + 2, 1.5, metal, null);
         S.limb(along(-9 * s), along(3 * s), 4.5, 4.5, ['#6b4a3c', look.grip, '#241916']);
@@ -259,5 +280,11 @@ function drawPixelFoe(ctx, x, y, e) {
       }
     }
     reachArm(S, shoulder, armed ? { x: w.x, y: w.y } : { x: 10, y: hip.y + 2 }, 17, 9, L.cloth, BRASS);
+    if (L.shield && armed) { // 몸을 가리는 큰 방패. 내려가 있으면 빈틈이다
+      const { shieldX: sx, shieldY: sy } = p, low = y => Math.min(-2, sy + y);
+      S.poly([[sx - 7, sy - 32], [sx + 2, sy - 37], [sx + 9, sy - 30], [sx + 12, sy], [sx + 9, low(28)], [sx + 1, low(36)], [sx - 7, low(30)]].map(([x, y]) => ({ x, y })), ['#dbe3ec', '#7f8fa8', '#465268']);
+      S.line({ x: sx + 2, y: sy - 32 }, { x: sx + 2, y: low(32) }, '#465268');
+      S.limb({ x: sx + 4, y: sy - 1 }, { x: sx + 4, y: sy + 1 }, 13, 13, BRASS); S.limb({ x: sx + 5, y: sy }, { x: sx + 5, y: sy }, 6, 6, ['#fff2cc', '#f3e8cc', '#cdb894'], null);
+    }
   });
 }

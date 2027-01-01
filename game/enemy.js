@@ -1,5 +1,7 @@
 // 적: 상태, 움직임, 피격. 적의 데이터는 enemy-types.js에 있다.
 //   상태: idle 대기 → chase 추적 → attack 공격 → chase ... / stagger 휘청임 / dead 쓰러짐
+const TELL = 0.22;        // 휘두르기 몇 초 전에 무기를 한 번 더 당기며 번뜩이는지. 모든 공격이 같아서 몸으로 익힐 수 있다
+const ROUSE = 0.9;        // 보스의 페이즈가 바뀔 때 자세를 바꾸는 시간(초)
 const PARRY_FORCE = 6000; // 패링이 상대 무기에 더하는 충격
 
 // 여러 적을 함께 움직인다. 한 번에 하나씩만 공격을 시작해 패링과 위빙의 박자가 겹치지 않는다
@@ -32,6 +34,9 @@ class Enemy {
     this.timer = 0;          // 현재 상태(stagger, dead)의 시간
     this.cooldown = 0.35;    // 다음 공격까지 기다리는 시간
     this.turning = 0;
+    this.phase = 0;          // 보스의 페이즈 (type.phases의 몇 번째인지). 되돌아가지 않는다
+    this.rousing = 0;        // 페이즈가 바뀌며 자세를 바꾸는 남은 시간
+    this.opening = false;    // 새 페이즈의 첫 공격을 아직 쓰지 않았는지
     this.action = null;      // 진행 중인 공격
     this.lastAttack = null;
     this.posture = new Posture(this.type.posture);
@@ -65,25 +70,54 @@ class Enemy {
     }
     else if (this.pressed) { /* 눌린 무기를 빼내지 못한다 */ }
     else if (this.state === 'attack') {
-      const before = this.action.phase;
+      const before = this.action.phase, since = this.action.time;
       this.action.update(dt);
+      if (before === 'windup') this.foretell(since);
       if (this.action.attack.shot && before === 'windup') this.aim(player);
       if (before === 'windup' && this.action.phase === 'active') this.release();
       const { lunge, active } = this.action.attack;
       if (lunge && this.action.phase === 'active') this.vx = this.facing * lunge.x / active; // 몸을 던진다
       // 판정이 끝난 뒤 무기의 운동량이 몸을 끌고 간다 (판정 중에는 움직이지 않아 예측과 일치)
       if (before === 'active' && this.action.phase === 'recovery') {
-        if (this.action.attack.follow) { this.startAttack(this.action.attack.follow); return this.settle(dt, map); } // 연속 공격은 빈틈 없이 이어진다
+        if (this.action.attack.follow) { // 연속 공격은 빈틈 없이 이어지고, 앞의 한 대라도 맞혔으면 빈틈을 감춘다
+          const { scored } = this.action; this.startAttack(this.action.attack.follow); this.action.scored = scored; return this.settle(dt, map);
+        }
         const { attack } = this.action, ground = attackValue(attack, 'stun') === 'heavy' && Combat.groundHit(attack, this.origin, this.facing);
         if (ground) Events.emit('groundHit', { ...ground, feel: HitFeel.of(attack) });
         if (lunge) this.vx *= 0.3; else Body.push(this, this.facing * this.swingMomentum * WeaponPhysics.carry);
       }
       if (this.action.phase === 'done') this.endAttack();
-    } else {
+    } else if (this.rousing > 0 || this.nextPhase()) { this.rousing -= dt; }
+    else {
       EnemyAI.decide(this, player, dt, crowded);
       if (this.want && this.grounded && !this.groundAhead(map)) this.want = 0; // 낭떠러지로 걸어 나가지 않는다
     }
     this.settle(dt, map);
+  }
+  // 지금의 싸우는 방식. 보스는 페이즈마다 달라진다
+  get tactics() { return this.type.phases?.[this.phase] ?? this.type; }
+  // 다친 만큼 다음 페이즈로 넘어간다. 넘어갔으면 true
+  nextPhase() {
+    const next = this.type.phases?.[this.phase + 1];
+    if (!next || this.anatomy.vitality > next.below) return false;
+    this.phase++; this.rousing = ROUSE; this.opening = true; this.cooldown = 0.1; this.lastAttack = null;
+    Events.emit('bossPhase', { ...this.origin, height: this.h, phase: this.phase, say: next.say });
+    return true;
+  }
+  // 공격 예고: 돌진은 발로 땅을 긁고, 모든 공격은 휘두르기 TELL초 전에 무기 끝이 번뜩인다
+  foretell(since) {
+    const { attack, time } = this.action, crossed = at => since < at && time >= at;
+    if (attack.scrape) for (let at = 0.2; at < attack.windup - TELL; at += 0.2) if (crossed(at)) Events.emit('scrape', { ...this.origin, facing: this.facing });
+    if (!crossed(attack.windup - TELL)) return;
+    const s = Combat.segment(this.weapon, this.origin, this.facing);
+    Events.emit('enemyTell', { x: s.x2, y: s.y2, red: attack.canParry === false });
+  }
+  // 휘두르기 직전에 무기를 반대쪽으로 더 당겼다가 놓는다. 그림에만 쓴다
+  coiled(weapon) {
+    const { attack, time, phase } = this.action, t = (time - attack.windup + TELL) / TELL;
+    if (phase !== 'windup' || attack.shot || t <= 0) return weapon;
+    const [a, b] = attack.path, k = Math.sin(Math.PI * t), back = (key, rate, most) => clamp((b[key] - a[key]) * rate, -most, most) * k;
+    return { ...weapon, x: weapon.x - back('x', 0.3, 16), angle: weapon.angle - back('angle', 0.14, 0.35) };
   }
   groundAhead(map) {
     const x = this.want > 0 ? this.x + this.w + 6 : this.x - 8;
@@ -104,7 +138,7 @@ class Enemy {
     if (this.pressed) { // 밟힌 무기는 아래로 눌린다
       this.weapon = { ...this.weapon, y: this.weapon.y + 60 * dt, angle: this.weapon.angle - 0.9 * dt * Math.sign(this.weapon.length) };
     } else if (this.action) {
-      this.weapon = this.action.weapon(rest);
+      this.weapon = this.coiled(this.action.weapon(rest));
       const { aim, time, attack } = this.action; // 활은 겨눈 쪽으로 기울인다
       if (aim && this.action.phase !== 'recovery') this.weapon = { ...this.weapon, angle: lerp(this.weapon.angle, Math.atan2(aim.vx * this.facing, aim.vy), Math.min(1, time / (attack.windup * 0.4))) };
     }
@@ -147,12 +181,12 @@ class Enemy {
   endAttack() {
     this.action = null;
     this.state = 'chase';
-    const [least, spread] = this.type.cooldown ?? [0.3, 0.4];
-    this.cooldown = (least + this.random() * spread) * (this.enraged ? 0.6 : 1);
+    const [least, spread] = this.tactics.cooldown ?? [0.3, 0.4];
+    this.cooldown = least + this.random() * spread;
     this.canStagger = true;
   }
 
-  get enraged() { return this.anatomy.vitality < (this.type.rage ?? 0); } // 궁지에 몰린 보스는 쉴 틈이 짧아진다
+  get enraged() { return this.phase > 1; } // 마지막 페이즈의 보스는 얼굴까지 붉게 달아오른다
   get speed() { return this.type.speed * this.type.physique.agility * this.anatomy.scale('move'); }
   get grip() { return this.type.grip * this.anatomy.scale('grip'); }
   get armored() { return !!this.action?.armored; }
@@ -233,7 +267,7 @@ class Enemy {
   }
 
   animate(dt) {
-    let clip = this.state === 'chase' ? (this.vx ? 'walk' : 'idle') : this.state, fade = this.state === 'stagger' ? 0.08 : 0.2, snap = this.state === 'stagger' || this.state === 'dead';
+    let clip = this.state === 'chase' ? (this.rousing > 0 ? 'rouse' : this.vx ? 'walk' : 'idle') : this.state, fade = this.state === 'stagger' ? 0.08 : 0.2, snap = this.state === 'stagger' || this.state === 'dead';
     if (this.state === 'attack') {
       const { phase, progress, attack } = this.action, ready = phase === 'windup';
       clip = attack.clips[ready ? 'ready' : 'strike'];

@@ -4,59 +4,92 @@
 //   keepAway 이보다 가까우면 물러난다, cooldown [공격 사이에 쉬는 최소 시간, 더해질 수 있는 시간], turnTime 돌아서는 시간
 //   parryStun, vaultStun, clashStun 패링당했을 때, 넘어갈 때 짚였을 때, 무기가 부딪쳐 졌을 때 휘청이는 시간
 //   wary 빈틈이 없을 때 맞으면 받는 피해와 자세 피해의 비율. 버튼 연타로 이길 수 없게 한다. 없으면 그대로 다친다
-//   relentless 연속 공격이 패링 한 번에 멈추지 않는다, rage 생명이 이 비율 아래면 쉬는 시간이 짧아진다, boss 큰 생명 표시와 이름
-// 일반 몬스터(검병, 창병, 궁수)는 약하다: 패링이나 위빙 한 번이면 큰 빈틈이 생기고 몇 번 베면 쓰러진다. 긴장은 엘리트(시침의 기사)와 보스가 맡는다
+//   relentless 연속 공격이 패링 한 번에 멈추지 않는다, boss 큰 생명 표시와 이름
+//   style 싸우는 방식. 화면에는 나오지 않는다. 실루엣과 자세만 보고 알 수 있어야 한다
+//   phases 보스의 페이즈 [{ below 생명이 이 비율 이하가 되면 시작, attacks 쓰는 공격, main 그중 자주 쓰는 공격, cooldown, closeRange, keepAway, patience 자주 쓰는 공격의 기회를 이만큼(초) 더 기다린다, say 바뀔 때 나오는 말 }]. 적지 않은 값은 적의 값을 쓴다
+// 이동 속도, 선딜, 휘두르는 시간, 후딜, 거리, 쉬는 시간은 적마다 모두 다르다 (tests/run.js가 확인한다)
+// 일반 몬스터는 약하다: 패링이나 위빙 한 번이면 큰 빈틈이 생기고 몇 번 베면 쓰러진다. 긴장은 엘리트(시침의 기사)와 보스가 맡는다
 const ENEMY_TYPES = {
+  // 느리지만 강한 적: 거대한 시침을 땅에 끌며 다가온다. 느리게 들어 올리지만 한 번 맞으면 치명적이다
   clockKnight: {
-    name: '시침의 기사', w: 46, h: 130,
+    name: '시침의 기사', style: '느리지만 강함', w: 46, h: 130,
     // 태엽으로 움직이는 몸이라 피(태엽 기름)가 잘 새지 않고 뼈대가 단단하다
-    physique: { health: 100, durability: { head: 150, torso: 170, arm: 70, leg: 75 }, boneStrength: 2, cutResistance: 1,
+    physique: { health: 100, durability: { head: 115, torso: 130, arm: 60, leg: 65 }, boneStrength: 2, cutResistance: 1,
       bleedingResistance: 2.5, impactResistance: 1.6, weight: 130, agility: 1, recoverySpeed: 1.4,
       armor: { head: ARMOR.clockFace, torso: ARMOR.clockPlate } },
     weapon: WEAPONS.clockHand,
+    wary: { cut: 0.55, pierce: 0.55, blunt: 0.55, posture: 0.5 },
     strength: 12, grip: 16000, // 플레이어와 같은 뜻 (engine/character.js 참고)
     motion: { drive: 60000, brake: 110000, turn: 110000, air: 20000, glide: 5000 },
     parryStun: 1.6, vaultStun: 0.9, clashStun: 0.8, // 패링당했을 때, 넘어갈 때 짚였을 때 휘청이는 시간
-    speed: 130, sight: 420, territory: 480, // territory: 처음 자리에서 벗어날 수 있는 거리
-    closeRange: 110, turnTime: 0.25,
+    speed: 68, cooldown: [0.4, 0.45], sight: 460, territory: 480, // territory: 처음 자리에서 벗어날 수 있는 거리
+    closeRange: 110, turnTime: 0.4,
     posture: { max: 150, delay: 2, recover: 18, breakTime: 2.6 }, // 자세 게이지 (engine/impact.js)
-    rest: { x: 24, y: -80, angle: 2.95, length: 120 },
+    rest: { x: -6, y: -62, angle: -1.15, length: 120 }, // 땅에 끈다
     dropped: { x: 40, y: -8, angle: 1.57, length: 120 }, // 쓰러졌을 때
     attacks: [ATTACKS.thrust, ATTACKS.slam, ATTACKS.sweep],
     clips: CLOCK_KNIGHT_CLIPS, draw: ArtStyle.pick(drawClockKnight, drawPixelKnight)
   },
 
-  // 1. 검병: 느리고 큰 베기. 패링을 연습하는 상대
+  // 공격 뒤의 빈틈이 큰 적: 긴 검을 어깨에 얹고 온몸으로 휘두른다. 패링을 연습하는 상대
   swordsman: {
-    name: '멈춘 검병', w: 34, h: 94,
+    name: '멈춘 검병', style: '빈틈이 큼', w: 34, h: 94,
     physique: { durability: { head: 42, torso: 50, arm: 24, leg: 26 }, boneStrength: 1.4, bleedingResistance: 2, weight: 75, recoverySpeed: 0.9 },
     weapon: WEAPONS.sabre, strength: 5, grip: 12000,
     motion: { drive: 60000, brake: 90000, turn: 90000, air: 20000, glide: 5000 },
-    wary: { cut: 0.12, pierce: 0.12, blunt: 0.12, posture: 0.15 },
+    wary: { cut: 0.05, pierce: 0.05, blunt: 0.05, posture: 0.08 },
     parryStun: 2.1, vaultStun: 0.9, clashStun: 0.7,
-    speed: 125, sight: 460, territory: 700, closeRange: 78, turnTime: 0.25, cooldown: [0.95, 0.6],
+    speed: 130, sight: 460, territory: 700, closeRange: 86, turnTime: 0.25, cooldown: [0.9, 0.5],
     posture: { max: 40, delay: 2.5, recover: 10, breakTime: 2.8 },
-    rest: { x: 14, y: -50, angle: 1.0, length: 74 }, dropped: { x: 30, y: -6, angle: 1.57, length: 74 },
+    rest: { x: 8, y: -60, angle: 4.0, length: 80 }, dropped: { x: 30, y: -6, angle: 1.57, length: 80 },
     attacks: [ATTACKS.chop, ATTACKS.doubleCut],
-    clips: FOE_CLIPS, draw: ArtStyle.pick(drawFoe, drawPixelFoe), look: FOE_LOOKS.swordsman
+    clips: SWORDSMAN_CLIPS, draw: ArtStyle.pick(drawFoe, drawPixelFoe), look: FOE_LOOKS.swordsman
   },
-  // 2. 창병: 검이 닿지 않는 거리에서 찌른다. 위빙으로 흘리고 파고드는 상대
+  // 돌진형: 창을 앞으로 겨눈 채 물러나 거리를 만들고 달려든다. 위빙으로 흘리고 파고드는 상대
   spearman: {
-    name: '멈춘 창병', w: 34, h: 94,
+    name: '멈춘 창병', style: '돌진', w: 34, h: 94,
     physique: { durability: { head: 34, torso: 44, arm: 24, leg: 26 }, boneStrength: 1.4, bleedingResistance: 2, weight: 78, recoverySpeed: 0.9 },
     weapon: WEAPONS.spear, strength: 6, grip: 12000,
     motion: { drive: 60000, brake: 90000, turn: 90000, air: 20000, glide: 5000 },
-    wary: { cut: 0.3, pierce: 0.3, blunt: 0.3, posture: 0.2 },
+    wary: { cut: 0.2, pierce: 0.2, blunt: 0.2, posture: 0.1 },
     parryStun: 1.8, vaultStun: 1.2, clashStun: 0.7,
-    speed: 115, sight: 520, territory: 700, closeRange: 165, turnTime: 0.35, cooldown: [1.05, 0.6],
+    speed: 165, sight: 560, territory: 700, closeRange: 330, keepAway: 190, turnTime: 0.35, cooldown: [1.05, 0.5],
     posture: { max: 40, delay: 2.5, recover: 10, breakTime: 2.8 },
-    rest: { x: 4, y: -58, angle: 1.9, length: 112 }, dropped: { x: 30, y: -6, angle: 1.57, length: 112 },
-    attacks: [ATTACKS.doubleJab, ATTACKS.pierce, ATTACKS.lowSweep],
-    clips: FOE_CLIPS, draw: ArtStyle.pick(drawFoe, drawPixelFoe), look: FOE_LOOKS.spearman
+    rest: { x: -14, y: -52, angle: 1.48, length: 112 }, dropped: { x: 30, y: -6, angle: 1.57, length: 112 },
+    attacks: [ATTACKS.pierce, ATTACKS.doubleJab, ATTACKS.lowSweep],
+    clips: SPEARMAN_CLIPS, draw: ArtStyle.pick(drawFoe, drawPixelFoe), look: FOE_LOOKS.spearman
   },
-  // 3. 궁수: 멀리서 화살을 쏜다. 화살의 미래를 보는 상대. 붙으면 약하다
+  // 방어형: 큰 방패 뒤에서 천천히 다가온다. 방패를 내리고 칠 때까지 기다리거나, 계속 두드려 자세를 무너뜨린다
+  guardsman: {
+    name: '멈춘 방패병', style: '방어', w: 40, h: 96,
+    physique: { durability: { head: 40, torso: 48, arm: 28, leg: 30 }, boneStrength: 1.6, bleedingResistance: 2, weight: 105, recoverySpeed: 0.9 },
+    weapon: WEAPONS.mace, strength: 7, grip: 16000,
+    motion: { drive: 60000, brake: 90000, turn: 90000, air: 20000, glide: 5000 },
+    wary: { cut: 0.02, pierce: 0.02, blunt: 0.02, posture: 0.25 },
+    parryStun: 2, vaultStun: 1.3, clashStun: 0.6,
+    speed: 92, sight: 440, territory: 420, closeRange: 72, turnTime: 0.5, cooldown: [1.5, 0.7],
+    posture: { max: 62, delay: 1.6, recover: 16, breakTime: 2.8 },
+    rest: { x: -8, y: -50, angle: 3.0, length: 54 }, dropped: { x: 30, y: -6, angle: 1.57, length: 54 },
+    attacks: [ATTACKS.shieldBash, ATTACKS.maceDrop],
+    clips: GUARDSMAN_CLIPS, draw: ArtStyle.pick(drawFoe, drawPixelFoe), look: FOE_LOOKS.guardsman
+  },
+  // 빠른 적: 몸을 낮추고 달려와 여러 번 베고 물러난다. 한 번만 막으면 무너진다
+  assassin: {
+    name: '멈춘 자객', style: '빠름', w: 30, h: 84,
+    physique: { durability: { head: 24, torso: 30, arm: 18, leg: 20 }, boneStrength: 1.2, bleedingResistance: 2, weight: 56, recoverySpeed: 1 },
+    weapon: WEAPONS.stiletto, strength: 2, grip: 9000,
+    motion: { drive: 90000, brake: 110000, turn: 120000, air: 20000, glide: 5000 },
+    wary: { cut: 0.08, pierce: 0.08, blunt: 0.08, posture: 0.08 },
+    parryStun: 1.7, vaultStun: 1, clashStun: 0.8,
+    speed: 280, sight: 540, territory: 600, closeRange: 185, keepAway: 130, turnTime: 0.14, cooldown: [0.55, 0.35],
+    posture: { max: 26, delay: 2.5, recover: 10, breakTime: 2.4 },
+    rest: { x: -16, y: -36, angle: -1.2, length: 38 }, dropped: { x: 26, y: -6, angle: 1.57, length: 38 },
+    attacks: [ATTACKS.fangs, ATTACKS.dart],
+    clips: ASSASSIN_CLIPS, draw: ArtStyle.pick(drawFoe, drawPixelFoe), look: FOE_LOOKS.assassin
+  },
+  // 원거리: 멀리서 화살을 쏜다. 화살의 미래를 보는 상대. 붙으면 약하다
   archer: {
-    name: '멈춘 궁수', w: 32, h: 92,
+    name: '멈춘 궁수', style: '원거리', w: 32, h: 92,
     physique: { durability: { head: 24, torso: 32, arm: 20, leg: 22 }, bleedingResistance: 2, weight: 62 },
     weapon: WEAPONS.bow, strength: 3, grip: 9000,
     motion: { drive: 60000, brake: 90000, turn: 90000, air: 20000, glide: 5000 },
@@ -68,9 +101,9 @@ const ENEMY_TYPES = {
     clips: FOE_CLIPS, draw: ArtStyle.pick(drawFoe, drawPixelFoe), look: FOE_LOOKS.archer
   },
 
-  // 첫 번째 보스: 시침의 기사와 같은 몸과 기술에, 지금까지 배운 것을 모두 쓰게 하는 공격을 더했다
+  // 첫 번째 보스: 페이즈마다 싸우는 방식이 바뀐다. 1 기본 공격 → 2 물러나서 돌진 → 3 앞뒤를 쓸어 버리는 광역 공격
   gatekeeper: {
-    name: '자정의 문지기', boss: true, w: 58, h: 158, scale: 1.22,
+    name: '자정의 문지기', style: '보스', boss: true, w: 58, h: 158, scale: 1.22,
     palette: { coat: '#2b1a33', sleeve: '#3a2445', sleeveB: '#1c1022', cape: '#7a2435', glow: '#ff7a4d' },
     physique: { health: 100, durability: { head: 260, torso: 360, arm: 130, leg: 140 }, boneStrength: 2.4, cutResistance: 1,
       bleedingResistance: 9, impactResistance: 1.6, weight: 170, agility: 1, recoverySpeed: 1.3, armor: { head: ARMOR.clockFace } },
@@ -78,11 +111,16 @@ const ENEMY_TYPES = {
     motion: { drive: 80000, brake: 140000, turn: 140000, air: 20000, glide: 5000 },
     wary: { cut: 0.3, pierce: 0.3, blunt: 0.3, posture: 0.3 },
     parryStun: 1.1, vaultStun: 0.9, clashStun: 0.6,
-    speed: 165, sight: 620, territory: 900, closeRange: 130, turnTime: 0.22, cooldown: [0.45, 0.45],
-    relentless: true, rage: 0.5,
+    speed: 165, sight: 620, territory: 900, closeRange: 130, turnTime: 0.22, cooldown: [0.6, 0.4],
+    relentless: true,
     posture: { max: 280, delay: 3, recover: 10, breakTime: 3 },
     rest: { x: 28, y: -98, angle: 2.95, length: 145 }, dropped: { x: 46, y: -8, angle: 1.57, length: 145 },
     attacks: [ATTACKS.bossCleave, ATTACKS.bossFlurry, ATTACKS.bossCharge, ATTACKS.bossLeap, ATTACKS.bossReap],
+    phases: [
+      { attacks: [ATTACKS.bossCleave, ATTACKS.bossFlurry] },
+      { below: 0.7, attacks: [ATTACKS.bossCharge, ATTACKS.bossCleave, ATTACKS.bossFlurry], main: [ATTACKS.bossCharge], cooldown: [0.55, 0.35], keepAway: 230, closeRange: 320, patience: 0.8, say: '문지기가 물러서며 시침 끝을 겨눈다.' },
+      { below: 0.4, attacks: [ATTACKS.bossReap, ATTACKS.bossLeap, ATTACKS.bossFlurry], main: [ATTACKS.bossReap, ATTACKS.bossLeap], cooldown: [0.4, 0.3], say: '멈춘 시계가 달아오른다. 광장 전체가 시침의 길이다.' }
+    ],
     clips: CLOCK_KNIGHT_CLIPS, draw: ArtStyle.pick(drawClockKnight, drawPixelKnight)
   }
 };
@@ -90,6 +128,7 @@ for (const [id, type] of Object.entries(ENEMY_TYPES)) {
   type.id = id; // 학습도 이름에 쓰인다 (예: clockKnight_slam)
   type.physique = Anatomy.physique(type.physique);
   type.injuries ??= {};
+  type.phases = type.phases?.map(p => ({ ...type, ...p })); // 적지 않은 값은 적의 값을 쓴다
   const problem = Anatomy.problem(type.physique, type.injuries);
   if (problem) throw new Error(`적 '${id}': ${problem}`);
 }

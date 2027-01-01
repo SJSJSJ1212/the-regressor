@@ -5,7 +5,7 @@ const root = path.join(__dirname, '..'), html = fs.readFileSync(path.join(root, 
 const files = [...html.matchAll(/src="([^"]+)"/g)].map(m => m[1]).filter(f => !/main|title|hud|inventory|feedback|scenery|sound|pixel\/ui/.test(f));
 const box = vm.createContext({ console });
 for (const f of files) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), box, { filename: f });
-const G = vm.runInContext('({ Input, PlayerEngine, Characters, KEYS, Stage, buildLevel, TILE, CollisionWorld, Regression, AttackLearning, LearningSystem, LEARNING_STAGES, LEARNING, SlowMotion, ENEMY_TYPES, Events, Projectile, PlayRecord, updateEnemies, resolveBattle, Combat })', box);
+const G = vm.runInContext('({ Input, PlayerEngine, Characters, KEYS, Stage, buildLevel, TILE, CollisionWorld, Regression, AttackLearning, LearningSystem, LEARNING_STAGES, LEARNING, SlowMotion, ENEMY_TYPES, Events, Projectile, PlayRecord, updateEnemies, resolveBattle, Combat, Enemy, TileMap, MOVESETS, ATTACKS, Damage, WeaponPhysics, Anatomy })', box);
 const DT = 1 / 120;
 
 // skill: miss 박자를 놓칠 확률, 모르는 공격일수록 자주 놓친다. style: parry, weave, mix, guard, mash

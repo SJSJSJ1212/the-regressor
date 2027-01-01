@@ -1,18 +1,22 @@
 // 시침의 기사: 시계 얼굴에 찢어진 외투, 거대한 시곗바늘을 든 적의 그림과 몸동작
-// lean 몸 기울기, crouch 몸 낮춤, foot 앞뒤 발 벌림, step 걸음 높이, tilt 머리 기울기
-const KNIGHT_STAND = { lean: 0.05, crouch: 0, foot: 13, step: 0, tilt: 0 };
+// lean 몸 기울기, crouch 몸 낮춤, foot 앞뒤 발 벌림, step 걸음 높이, tilt 머리 기울기, turn 몸을 돌려 좁아 보이는 정도(1 옆모습)
+const KNIGHT_STAND = { lean: 0.14, crouch: 4, foot: 15, step: 0, tilt: 0.08, turn: 1 };
 const knight = changes => ({ ...KNIGHT_STAND, ...changes });
 
 const CLOCK_KNIGHT_CLIPS = {
-  idle: { duration: 3, loop: true, keys: [knight({}), knight({ crouch: 3, tilt: 0.06 })] },
-  walk: { duration: 0.9, loop: true, keys: [
-    knight({ lean: 0.12, foot: 20 }), knight({ lean: 0.14, foot: 0, step: 7, crouch: -2 }),
-    knight({ lean: 0.12, foot: -20 }), knight({ lean: 0.14, foot: 0, step: -7, crouch: -2 })] },
-  thrustReady: { duration: 1, loop: false, keys: [knight({ lean: -0.2, crouch: 12, foot: 22, tilt: 0.15 })] },
+  idle: { duration: 3, loop: true, keys: [knight({}), knight({ crouch: 8, tilt: 0.16 })] },
+  walk: { duration: 1.3, loop: true, keys: [
+    knight({ lean: 0.2, foot: 22, crouch: 6 }), knight({ lean: 0.16, foot: 0, step: 9, crouch: -2 }),
+    knight({ lean: 0.2, foot: -22, crouch: 6 }), knight({ lean: 0.16, foot: 0, step: -9, crouch: -2 })] },
+  thrustReady: { duration: 1, loop: false, keys: [knight({ lean: -0.3, crouch: 14, foot: 26, tilt: 0.15, turn: 0.8 })] },
   thrustStrike: { duration: 1, loop: false, keys: [knight({ lean: 0.42, crouch: 14, foot: 32, tilt: -0.2 })] },
-  slamReady: { duration: 1, loop: false, keys: [knight({ lean: -0.22, crouch: -4, foot: 16, tilt: -0.15 })] },
+  slamReady: { duration: 1, loop: false, keys: [knight({ lean: -0.34, crouch: -6, foot: 18, tilt: -0.2 })] },
   slamStrike: { duration: 1, loop: false, keys: [knight({ lean: 0.5, crouch: 18, foot: 28, tilt: -0.1 })] },
-  sweepReady: { duration: 1, loop: false, keys: [knight({ lean: 0.3, crouch: 26, foot: 26, tilt: -0.25 })] },
+  sweepReady: { duration: 1, loop: false, keys: [knight({ lean: 0.34, crouch: 28, foot: 28, tilt: -0.25, turn: 0.45 })] }, // 몸을 돌려 감는다
+  chargeReady: { duration: 0.8, loop: false, keys: [knight({ lean: 0.3, crouch: 20, foot: 26, tilt: -0.2 }), knight({ lean: 0.48, crouch: 32, foot: 38, tilt: -0.35 })] }, // 몸을 낮추며 땅을 민다
+  chargeStrike: { duration: 1, loop: false, keys: [knight({ lean: 0.62, crouch: 20, foot: 40, tilt: -0.4 })] },
+  leapReady: { duration: 0.6, loop: false, keys: [knight({ lean: 0.2, crouch: 24, foot: 18, tilt: -0.3 }), knight({ lean: 0.34, crouch: 42, foot: 20, tilt: -0.45 })] }, // 뛰어오르기 전에 깊이 웅크린다
+  rouse: { duration: 0.9, loop: false, keys: [knight({ lean: 0.4, crouch: 26, foot: 20, tilt: 0.5 }), knight({ lean: -0.3, crouch: -8, foot: 24, tilt: -0.4 }), knight({ lean: -0.34, crouch: -8, foot: 24, tilt: -0.45 })] }, // 몸을 폈다가 하늘을 본다
   sweepStrike: { duration: 1, loop: false, keys: [knight({ lean: 0.2, crouch: 24, foot: 32, tilt: -0.1 })] },
   stagger: { duration: 1, loop: false, keys: [knight({ lean: -0.38, crouch: 12, foot: 20, tilt: -0.35 })] },
   dead: { duration: 0.5, loop: false, keys: [knight({ lean: -0.2, crouch: 20 }), knight({ lean: 0.9, crouch: 50, foot: 24, tilt: 0.5 })] }
@@ -61,6 +65,7 @@ function drawClockKnight(ctx, x, y, e) {
   const w = { ...e.weapon, x: e.weapon.x / scale, y: e.weapon.y / scale, length: e.weapon.length / scale }, dir = { x: Math.sin(w.angle), y: Math.cos(w.angle) };
   const along = d => ({ x: w.x + dir.x * d, y: w.y + dir.y * d });
   arm(along(-w.length * 0.15), C.sleeveB);
+  ctx.save(); ctx.scale(p.turn ?? 1, 1);
 
   // 찢어진 외투
   shape(C.coat, () => {
@@ -78,8 +83,8 @@ function drawClockKnight(ctx, x, y, e) {
   ctx.save();
   ctx.translate(neck.x + 3, neck.y - 16); ctx.rotate(p.lean * 0.4 + p.tilt);
   if (C.glow) { // 머리 뒤의 부서진 시계 고리
-    ctx.strokeStyle = paint(e.enraged ? C.glow : '#b88d45'); ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(-3, -3, 30, 2.4, 6.6); ctx.stroke();
-    for (let i = 0; i < 6; i++) { const a = 2.5 + i * 0.78; line([{ x: -3 + Math.cos(a) * 30, y: -3 + Math.sin(a) * 30 }, { x: -3 + Math.cos(a) * 39, y: -3 + Math.sin(a) * 39 }], 3, e.enraged ? C.glow : '#b88d45'); }
+    ctx.strokeStyle = paint(e.phase > 0 ? C.glow : '#b88d45'); ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(-3, -3, 30, 2.4, 6.6); ctx.stroke();
+    for (let i = 0; i < 6; i++) { const a = 2.5 + i * 0.78; line([{ x: -3 + Math.cos(a) * 30, y: -3 + Math.sin(a) * 30 }, { x: -3 + Math.cos(a) * 39, y: -3 + Math.sin(a) * 39 }], 3, e.phase > 0 ? C.glow : '#b88d45'); }
   }
   shape('#b88d45', () => ctx.arc(0, 0, 19, 0, 7));
   shape('#f0e6cd', () => ctx.arc(0, 0, 15, 0, 7));
@@ -90,6 +95,7 @@ function drawClockKnight(ctx, x, y, e) {
   line([{ x: 0, y: 0 }, { x: 7, y: -4 }], 3, '#4a2338');
   line([{ x: 0, y: 0 }, { x: -2, y: 10 }], 2, '#4a2338');
   line([{ x: -12, y: -8 }, { x: -6, y: -5 }, { x: -7, y: 1 }], 1.2, '#8d7a63'); // 금
+  ctx.restore();
   ctx.restore();
 
   // 시곗바늘 무기: 날 끝은 실제 판정의 끝과 같다

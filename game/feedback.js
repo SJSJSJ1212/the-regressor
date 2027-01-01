@@ -39,6 +39,23 @@ const Feedback = {
     this.shake.add(4 + p.impact * 7, 0, 0.8);
   },
   heavyStep(p) { Effects.dust(p.x, p.y, 0, 3); this.shake.add(1.2, 0, 0.6); },
+  scrape(p) { // 돌진하기 전에 발로 땅을 긁는다
+    Effects.dust(p.x - p.facing * 14, p.y, -p.facing, 7);
+    this.shake.add(1, 0, 0.5);
+  },
+  // 모든 공격이 휘두르기 직전에 같은 간격으로 번뜩인다. 붉은색은 막을 수 없다
+  enemyTell(p) {
+    const color = p.red ? '#ff5a46' : '#ffe9b0', size = p.red ? 1.35 : 1;
+    Effects.add(0.16, (ctx, t) => {
+      const long = (12 + 26 * (1 - Math.abs(2 * t - 1))) * size;
+      for (const [x, y] of [[1, 0], [0, 1]]) { Brush.blade(ctx, [p.x - x * long, p.y - y * long], [p.x + x * long, p.y + y * long], 8 * size, color, 0.9); Brush.blade(ctx, [p.x - x * long * 0.6, p.y - y * long * 0.6], [p.x + x * long * 0.6, p.y + y * long * 0.6], 4 * size, '#ffffff'); }
+    });
+  },
+  bossPhase(p) { // 보스의 싸우는 방식이 바뀐다
+    Effects.ring(p.x, p.y - p.height * 0.6, 260, '#ff7a4d'); Effects.ground(p.x, p.y, 1.3);
+    this.shake.add(9);
+    Hud.tell(p.say);
+  },
   swing(p) { if (p.grounded) Effects.dust(p.x - p.facing * 12, p.y, -p.facing, 3); }, // 내딛는 발의 먼지
   swingHeavy(p) { if (p.grounded) Effects.dust(p.x - p.facing * 12, p.y, -p.facing, 8); },
   groundHit(p) { Effects.ground(p.x, p.y, 0.6 + 0.8 * p.feel.weight); this.shake.add(p.feel.shake * 0.6, 0, 0.9); }, // 헛쳐도 땅이 울린다

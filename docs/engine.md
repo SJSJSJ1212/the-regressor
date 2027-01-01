@@ -84,7 +84,8 @@
 방어할 수 없는 공격은 `canGuard: false`로 정합니다.
 
 ## 적의 공격에 쓸 수 있는 것
-- `follow`: 빈틈 없이 이어지는 다음 공격. `lunge`: 몸을 던지는 거리와 뛰어오르기. `shot`: 화살. `below`: 다쳤을 때만 쓰는 공격
+- `follow`: 빈틈 없이 이어지는 다음 공격. `lunge`: 몸을 던지는 거리와 뛰어오르기. `shot`: 화살. `scrape`: 준비하는 동안 발로 땅을 긁는다(돌진의 예고)
+- 적의 `attacks`, `main`, `cooldown`, `closeRange`, `keepAway`, `patience`가 싸우는 방식을 정합니다. 보스는 `phases`에 페이즈마다 다르게 적습니다(`game/enemy-types.js` 맨 위 설명). 페이즈는 다친 만큼 넘어가고 되돌아가지 않으며, 회귀하면 함께 돌아옵니다
 - 예측 그림과 맞을 시간 계산은 `Combat.future`가 함께 맡으므로 새 공격에도 저절로 맞습니다.
 - 화살(`game/projectile.js`)은 적과 같은 이름의 값을 가져서 패링, 위빙, 방어, 학습이 그대로 적용됩니다.
 

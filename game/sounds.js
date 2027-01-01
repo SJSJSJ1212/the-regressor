@@ -43,6 +43,9 @@ const SOUNDS = {
   blunt: [crack('sine', 110, 40, 0.18, 0.9), crack('noise', 620, 120, 0.12, 0.8)],                                                         // 퍽 하고 울린다
   groundHit: [crack('sine', 84, 30, 0.24, 0.8), crack('noise', 480, 80, 0.2, 0.6), layer('noise', 2200, 900, 0.16, 0.12, 0.05)],           // 땅을 친 뒤 돌조각이 구른다
   enemyReady: [layer('triangle', 620, 640, 0.07, 0.16), layer('triangle', 470, 480, 0.09, 0.16, 0.1)], // 시계 초침
+  enemyTell: [layer('triangle', 2100, 2300, 0.05, 0.2), layer('triangle', 3150, 3150, 0.07, 0.08, 0.02)], // 휘두르기 직전의 번뜩임
+  scrape: [layer('noise', 700, 220, 0.12, 0.45), layer('sine', 80, 50, 0.1, 0.3)], // 땅을 긁는 발
+  bossPhase: [layer('sine', 98, 92, 1.8, 0.8), layer('triangle', 147, 220, 0.9, 0.35), layer('noise', 300, 1800, 0.5, 0.35)], // 다시 울리는 종
   enemySwing: [whoosh('noise', 420, 2000, 0.17, 0.85), whoosh('sawtooth', 95, 50, 0.17, 0.18)],
   enemyDown: [crack('sine', 120, 28, 0.55, 1), crack('noise', 2400, 90, 0.5, 0.9), crack('triangle', 1320, 420, 0.5, 0.22, 0.03), layer('triangle', 620, 70, 0.8, 0.3, 0.05), layer('noise', 5200, 2200, 0.3, 0.14, 0.12), layer('sine', 1040, 260, 0.9, 0.12, 0.1)], // 낮은 한 방, 깨지는 쇠, 흩어지는 태엽
   death: [crack('noise', 1500, 130, 0.34, 0.95), crack('sine', 130, 30, 0.5, 0.9), layer('sawtooth', 220, 45, 0.55, 0.22)],
