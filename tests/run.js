@@ -1547,6 +1547,10 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     for (const l of LESSONS) { assert.equal(a.coach.lesson, l); a.coach.note('dash'); assert.equal(a.coach.count, 0); for (let i = 0; i < l.times; i++) a.coach.note(l.on[0]); for (let t = 0; t < 1.5; t += DT) a.coach.update(DT); } assert.equal(a.done(), 1); assert.equal(a.foes[0].lesson, null, '이제 마왕은 온 힘으로 싸운다');
     const b = begin(); for (let t = 0; t < (PATIENCE + 1) * LESSONS.length; t += 0.05) b.coach.update(0.05); assert.equal(b.done(), 1, '아무도 여기서 막히지 않는다');
   },
+  '포탈과 시간의 틈새는 점으로만 그리고, 열린 만큼 보인다'() {
+    const draw = (kind, open) => { let dots = 0; const ctx = new Proxy({ fillRect: (x, y, w, h) => { assert([x, y, w, h].every(Number.isFinite), kind); dots++; } }, { get: (o, k) => { if (['stroke', 'arc', 'ellipse', 'createRadialGradient', 'createLinearGradient'].includes(k)) throw Error(`${kind} ${k}`); return o[k] ?? (() => {}); }, set: () => true }); Gates[kind](ctx, 400, 400, open, 3.3); return dots; };
+    const was = Brush.blocky; Brush.blocky = true; for (const kind of ['portal', 'rift']) { assert.equal(draw(kind, 0), 0); assert(draw(kind, 1) > draw(kind, 0.3) && draw(kind, 0.3) > 0, kind); } Brush.blocky = was;
+  },
   '용사: 회귀자와 같은 몸과 얼굴에 갑옷만 다르고, 고를 수 있는 캐릭터 목록에는 나오지 않는다'() {
     const h = Characters.get('hero'); assert.equal(h.weapons[0].moveset, HERO.weapons[0].moveset); assert.equal(h.specialAbility.regression, HERO.specialAbility.regression); assert(h.secret || h.story);
     assert(!Object.keys(HERO_ARMOR).some(k => /helm|face|head/i.test(k)), '투구는 없다'); assert(Object.values(h.physique?.armor ?? {}).length > 0 && !h.physique.armor.head, '머리에는 아무것도 쓰지 않는다');
