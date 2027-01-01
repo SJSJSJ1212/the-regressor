@@ -1,7 +1,16 @@
 // 서 있을 때와 걸을 때 검을 앞으로 내려 든다 (hero.js의 대기 그림과 같은 자리). 그래서 연타의 시작과 끝이 튀지 않는다
 const HERO_REST = { x: -16, y: -50, angle: 0.977, length: 78 };
 const HERO_CLIPS = { ...HUMANOID_CLIPS, ...Object.fromEntries(['idle', 'walk'].map(name => [name, { ...HUMANOID_CLIPS[name], keys: HUMANOID_CLIPS[name].keys.map(k => ({ ...k, sword: HERO_REST.angle })) }])) };
-const HERO_SWORD = { ...MOVESETS.sword, rest: HERO_REST };
+// 회귀자의 4연타: 내려베기, 왼쪽 횡베기, 오른쪽 횡베기, 360도 회전베기. 속도와 피해는 검 4연타(movesets.js) 그대로이고, 판정이 지나는 길만 그림(hero-motions.js)에 맞췄다
+const HERO_PATHS = {
+  slash2: [{ at: 0, x: 16, y: -54, angle: FRONT, length: 82 }, { at: 1, x: -16, y: -54, angle: FRONT, length: -78 }],
+  slash3: [{ at: 0, x: -16, y: -54, angle: FRONT, length: -78 }, { at: 1, x: 22, y: -54, angle: FRONT, length: 84 }],
+  slash4: [{ at: 0, x: -14, y: -54, angle: FRONT, length: -84 }, { at: 0.3, x: 20, y: -54, angle: FRONT, length: 90 }, { at: 0.65, x: -14, y: -54, angle: FRONT, length: -88 }, { at: 1, x: 20, y: -52, angle: FRONT, length: 90 }]
+};
+const HERO_SWORD = { rest: HERO_REST, combo: MOVESETS.sword.combo.map(a => {
+  const path = HERO_PATHS[a.id]; if (!path) return a;
+  const { at, ...ready } = path[0]; return { ...a, ready, path, clips: { ready: 'cut3Ready', strike: 'cut3Strike' } };
+}) };
 
 // Character 01: 회귀자. 가볍고 빠르며, 죽음으로 공격을 배운다
 // 적지 않은 값은 기본값을 쓴다 (목록과 설명은 engine/character.js)
@@ -25,5 +34,6 @@ Characters.define({
     regression: true, // 쓰러지면 세이브 포인트로 회귀한다
     learning: true    // 겪은 공격을 기억해 미래를 본다 (game/learning.js)
   },
-  look: { clips: HERO_CLIPS, reach: humanoidReach, draw: ArtStyle.pick(drawCoatSwordsman, drawPixelHero) }
+  look: { clips: HERO_CLIPS, reach: humanoidReach, draw: ArtStyle.pick(drawCoatSwordsman, drawPixelHero),
+    get ownSlash() { return ArtStyle.pixel; } } // 검기를 그림이 직접 그린다 (pixel/hero-slash.js)
 });

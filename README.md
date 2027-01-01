@@ -108,5 +108,5 @@ GitHub Pages로 공개하려면 저장소의 Settings → Pages에서 배포할 
 
 ## 그래픽 스타일 (픽셀 시범)
 - 타이틀의 Settings 또는 ESC 메뉴의 `그래픽`에서 픽셀과 기존 그림을 바꿉니다. 게임 도중에도 됩니다. 주소에 `?style=classic`이나 `?style=pixel`을 붙여도 됩니다.
-- `game/pixel/`: `style.js` 전환, `sprite.js` 점 찍는 도구, `hero.js` 회귀자(설명은 `docs/hero-sprite.md`), `people.js` 신체 강화형과 일반 적, `knight.js` 시침의 기사와 보스, `ui.js` HUD와 소품. 메뉴 모양은 `style.css`의 `.pixel`
+- `game/pixel/`: `style.js` 전환, `sprite.js` 점 찍는 도구, `hero.js` 회귀자와 `hero-slash.js` 푸른 검기(설명은 `docs/hero-sprite.md`), `people.js` 신체 강화형과 일반 적, `knight.js` 시침의 기사와 보스, `ui.js` HUD와 소품. 메뉴 모양은 `style.css`의 `.pixel`
 - 회귀자의 동작은 `hero-motions.js`에서 고칩니다. 다른 인물의 얼굴은 `people.js`의 글자 그림, 색은 색 묶음만 고치면 바뀝니다. 기존 그림과 같은 뼈대를 쓰므로 판정은 그대로입니다.

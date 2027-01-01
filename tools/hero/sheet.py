@@ -1,18 +1,12 @@
 # 스프라이트 시트 한 벌을 만든다: python3 sheet.py <결과 폴더>
-import sys,os,json,subprocess,tempfile
+import sys,os,json
 sys.path.insert(0,'.')
 from anim import *
 OUT=sys.argv[1];os.makedirs(OUT+'/strips',exist_ok=True)
 FPS=dict(idle=(8,True),walk=(10,True),run=(14,True),attack=(16,False),roll=(16,False),hurt=(12,False),death=(10,False))
 A={n:make(n) for n in ORDER if n!='attack'}
-# 4연타는 게임이 실제로 그리는 그림을 그대로 쓴다. 시간도 게임의 공격 시간이다
-_d=tempfile.mkdtemp();subprocess.run(['node','frames.js',_d],check=True)
-_raw=np.fromfile(_d+'/combo.raw','uint8').reshape(-1,CH,CW,4);_meta=json.load(open(_d+'/combo.json'))
-ms={}
-for k in range(4):
-    A[f'attack{k+1}']=list(_raw[k*8:k*8+8]);ms[f'attack{k+1}']=[round(m[2]*1000) for m in _meta[k*8:k*8+8]]
-    FPS[f'attack{k+1}']=(20,False)
-ORDER=['idle','walk','run','attack1','attack2','attack3','attack4','roll','hurt','death']
+ms={}  # 4연타는 attack_sheet.py가 따로 만든다
+ORDER=['idle','walk','run','roll','hurt','death']
 dur=lambda n,i:ms[n][i] if n in ms else round(1000/FPS[n][0])
 f0=H0;fm=(f0[...,3]>0)&(yy>=14)&(yy<=33)&(xx>=20)&(xx<=39)   # 눈썹, 눈, 코, 입, 피부
 face=f0[14:34,20:40];fmb=face[...,3]>0
@@ -62,7 +56,7 @@ t+=['[resource]','animations = ['+', '.join(an)+']','']
 open(OUT+'/regressor_godot.tres','w').write('\n'.join(t))
 open(OUT+'/README.md','w').write('''# 회귀자 스프라이트 시트
 
-- `regressor.png`: 전체 시트 2048×1920, 한 칸 256×192, 배경 투명
+- `regressor.png`: 전체 시트 2048×1152, 한 칸 256×192, 배경 투명
 - `strips/`: 동작별 가로 한 줄 PNG
 - 캐릭터 중심은 칸 안의 x=128, 바닥선은 y=184 (모든 프레임 공통)
 - 텍스처 필터는 반드시 Nearest(Point)로 둔다.
@@ -70,7 +64,7 @@ open(OUT+'/README.md','w').write('''# 회귀자 스프라이트 시트
 | 줄 | 동작 | 프레임 | 권장 속도 | 반복 |
 |---|---|---|---|---|
 '''+''.join(f'| {r} | {n} | {len(A[n])} | {"프레임별 시간(json)" if n in ms else str(FPS[n][0])+" fps"} | {"예" if FPS[n][1] else "아니오"} |\n' for r,n in enumerate(ORDER))+'''
-attack1~4는 이어지는 4연타(내려베기, 올려베기, 돌려베기, 크게 내려찍기)다. 각각 준비 3, 휘두름 2, 회수 3프레임이고 프레임별 시간은 게임의 공격 속도와 같다.
+4연타는 `attack_combo_sheet.png`에 따로 있다(한 칸 384×256, 중심 x=192, 바닥선 y=232).
 
 hurt는 4칸만 쓰고 오른쪽 4칸은 비어 있다.
 
@@ -93,4 +87,4 @@ def gif(names,fn,Z=2,bg=(52,58,70)):
             ImageDraw.Draw(im).text((8,8),n.upper(),fill='white',font_size=18)
             imgs.append(im.convert('RGB').quantize(128,dither=0));durs.append(max(20,round(dur(n,i)/10)*10) if (FPS[n][1] or j<len(seq)-1 or n in('attack1','attack2','attack3')) else 600)
     imgs[0].save(fn,save_all=True,append_images=imgs[1:],duration=durs,loop=0,disposal=1)
-gif(ORDER,OUT+'/preview.gif');gif(ORDER[3:7],OUT+'/combo.gif')
+gif(ORDER,OUT+'/preview.gif')

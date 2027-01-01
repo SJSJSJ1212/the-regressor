@@ -281,7 +281,7 @@ function render(alpha) {
   drawBody(player);
   Scenery.drawWet(ctx, canvas, camX, camY);
   near.filter(e => !e.action?.attack.shot).forEach(e => Effects.drawTrail(ctx, e.action, e.origin, e.facing, e.action?.attack.canParry === false ? TRAILS.red : e.type.trail ?? TRAILS.enemy));
-  Effects.drawTrail(ctx, player.action, player.origin, player.facing, TRAILS.player);
+  if (!player.character.look.ownSlash || !player.arms.held) Effects.drawTrail(ctx, player.action, player.origin, player.facing, TRAILS.player);
   [player, ...enemies].forEach(b => drawWeaponOnGround(ctx, b.arms.loose));
   Effects.draw(ctx);
   Hud.drawRewind(ctx, player.origin);
