@@ -5,15 +5,15 @@ const world = vm.createContext({ console, URLSearchParams });
 for (const f of ['engine/loop', 'engine/frame-stats', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/effects', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
   'engine/animation', 'engine/combat', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
   'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/pixel/style', 'game/pixel/sprite', 'game/pixel/people', 'game/pixel/knight', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut', 'game/skills/time-slip', 'game/models/chaerin', 'game/characters/chaerin',
-  'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/scenery', 'game/secret-codes', 'game/title'])
+  'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/rain/props', 'game/rain/street', 'game/rain/light', 'game/rain/weather', 'game/scenery', 'game/secret-codes', 'game/title'])
   vm.runInContext(fs.readFileSync(path.join(root, f + '.js'), 'utf8'), world, { filename: f });
 const { GameLoop, FrameStats, Snapshot, SecretCodes, TIME_SLIP, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS,
   ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS,
   LEARNING, Prediction, Regression, SOUNDS, Events,
   AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
-  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Brush, Trail, Effects, Animator, humanoidJoints } =
-  vm.runInContext('({ Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Brush, Trail, Effects, Animator, humanoidJoints })', world);
+  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite } =
+  vm.runInContext('({ Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -771,6 +771,38 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     try { Scenery.layer(10, 10, () => painted++); restored(); assert.equal(painted, 2); } finally { delete world.document; }
     Object.assign(Scenery, { w: 1280, h: 720, sky: {}, far: { width: 1600 }, near: { width: 1600 } });
     Scenery.drawBackground(ctx, 0, 0, { height: 720 }); assert.equal(calls[0], '0,0,1280,720'); assert(calls.includes('image'));
+  },
+  '거리의 소품은 땅 위에만 놓이고, 불빛은 모두 사람 키보다 높다'() {
+    const map = buildLevel(); Street.init(map); Lights.init(Street.props);
+    assert(Street.props.length > 60); assert(Object.values(STREET).flat().every(([kind]) => Props[kind]), '그릴 수 없는 소품이 표에 있다');
+    for (const p of Street.props) { const c = Math.floor(p.x / TILE); if (['pipe', 'fan', 'tube'].includes(p.kind)) assert(Street.sheltered(c), p.kind); else assert(map.isSolid(c, p.y / TILE) && !map.isSolid(c, p.y / TILE - 1), `${p.kind} ${p.x}`); }
+    for (const l of Lights.list) if (l.kind !== 'tube') assert(l.ground - l.y > make().h + 30, `${l.kind}: 공격 예고와 겹치는 높이`);
+  },
+  '비는 지붕에서 멈추고, 웅덩이는 비를 맞는 큰길에만 고인다'() {
+    const map = buildLevel(); Street.init(map); const tunnel = Street.ground.findIndex((g, c) => Street.sheltered(c)), x = (tunnel + 1.5) * TILE;
+    assert(tunnel > 0); assert(Weather.roofAt(x) < Street.ground[tunnel + 1], '통로 안에는 비가 오지 않는다');
+    assert(Street.puddles.length > 10);
+    for (const p of Street.puddles) for (const at of [p.x, p.x + p.w]) { const c = Math.floor(at / TILE); assert.equal(Street.ground[c], Street.road); assert(!Street.sheltered(c)); }
+  },
+  '젖은 땅을 걸으면 물이 튀고, 웅덩이에서는 물결이 생기고, 통로 안에서는 튀지 않는다'() {
+    const map = buildLevel(); Street.init(map); Weather.clear();
+    const walk = from => { Weather.clear(); const b = { origin: { x: from, y: Street.road }, grounded: true }; for (let i = 0; i < 12; i++) { Weather.tread(b); b.origin = { x: b.origin.x + 5, y: Street.road }; } return { bits: Weather.bits.length, rings: Weather.rings.length }; };
+    const pool = Street.puddles[0], wet = walk(pool.x + 8); assert(wet.bits > 0 && wet.rings > 0);
+    const inside = Street.ground.findIndex((g, c) => Street.sheltered(c) && g === Street.road) + 1; assert.equal(walk(inside * TILE).bits, 0);
+    assert(wet.bits <= 20, '작게 튄다');
+  },
+  '비와 물방울의 수는 정해진 만큼을 넘지 않는다 (성능)'() {
+    const map = buildLevel(); Street.init(map); Weather.clear(); Weather.drops = []; Object.assign(Weather, { w: 1280, h: 720 });
+    const crowd = Array.from({ length: 12 }, (_, i) => ({ origin: { x: 300 + i * 40, y: Street.road }, grounded: true }));
+    try { for (let i = 0; i < 1200; i++) { crowd.forEach(b => { b.origin = { x: b.origin.x + 6, y: Street.road }; }); Weather.update(DT, 0, 240, crowd); assert(Weather.bits.length < 170 && Weather.rings.length <= 40); } }
+    finally { Weather.w = 0; Weather.clear(); }
+    assert.equal(Weather.drops.length, RAIN.near);
+  },
+  '빛은 몸의 가장자리에만 닿고, 빛이 오는 쪽을 물들인다'() {
+    const S = new PixelSprite(40, 40, 20, 30), ink = S.color('#101010'); for (let y = 10; y < 20; y++) for (let x = 10; x < 20; x++) S.put(x, y, ink);
+    S.light({ moon: { color: [200, 220, 240], rim: 0.8 }, near: { dx: 50, amount: 0.9, color: [255, 190, 110] } }, 1); // 빛은 왼쪽에 있다
+    const at = (x, y) => S.data[y * 40 + x], red = c => c & 255, blue = c => c >> 16 & 255;
+    assert.equal(at(14, 14), ink, '안쪽은 그대로'); assert(red(at(10, 14)) > blue(at(10, 14)) + 40, '왼쪽은 노란 등불'); assert(blue(at(19, 14)) > red(at(19, 14)), '오른쪽은 푸른 달빛');
   },
   '부산 배경 그림은 4배로, 아트 픽셀 칸에 맞춰 가로로 이어 그린다'() {
     const calls = [], ctx = { fillRect() {}, save() {}, restore() {}, drawImage: (img, x, y, w, h) => calls.push([img.id, x, y, w, h].join()) };

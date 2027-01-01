@@ -15,6 +15,7 @@ class PixelSprite {
   }
   // 새 그림을 시작한다. 지난번에 그린 자리만 지운다
   begin({ scale = 1, spin = 0 } = {}) {
+    this.lit = false;
     this.turn = 1; // 몸을 돌린 정도. 1보다 작으면 옆으로 좁아진다. 무기를 그리기 전에 1로 되돌린다
     if (this.x1 >= this.x0) for (let y = this.y0; y <= this.y1; y++) this.data.fill(0, y * this.w + this.x0, y * this.w + this.x1 + 1);
     this.x0 = this.w; this.y0 = this.h; this.x1 = this.y1 = -1;
@@ -108,6 +109,7 @@ class PixelSprite {
       this.target = this.canvas.getContext('2d', { willReadFrequently: true });
       this.image = new ImageData(new Uint8ClampedArray(this.data.buffer), this.w, this.h);
     }
+    if (PixelSprite.rim && !this.lit) { this.light(PixelSprite.rim, facing); this.lit = true; } // 가로등과 달빛 (rain/light.js)
     const { x0, y0 } = this, w = this.x1 - x0 + 1, h = this.y1 - y0 + 1;
     this.target.putImageData(this.image, 0, 0, x0, y0, w, h);
     ctx.save();

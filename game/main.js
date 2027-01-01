@@ -96,7 +96,7 @@ function restart() {
   record.reset();
   stage.told = []; shots = []; ended = false;
   Hud.reset();
-  Effects.clear(); camera.shake.clear();
+  Effects.clear(); Weather.clear(); camera.shake.clear();
   camera.snap(player, level);
 }
 // 전투 회귀: 저장한 순간의 값을 그대로 다시 넣는다. 화면만 짧게 어두워졌다가 푸르게 밝아진다
@@ -106,7 +106,7 @@ function recall() {
   showMoment();
 }
 function showMoment() {
-  Effects.clear(); camera.shake.clear();
+  Effects.clear(); Weather.clear(); camera.shake.clear();
   slow.clear();
   hitStop.clear();
   hitStop.start(RECALL.hold); // 돌아온 장면을 알아볼 틈
@@ -120,7 +120,7 @@ function regress() {
   shots = regression.regress();
   if (had && !regression.moment) Hud.say('벗어날 수 없는 순간이라 시간의 틈으로 돌아왔습니다');
   if (had && regression.latest === regression.moment) { showMoment(); return; } // 저장한 순간으로
-  Effects.clear(); camera.shake.clear();
+  Effects.clear(); Weather.clear(); camera.shake.clear();
   camera.snap(player, level);
   Hud.rewind = player.has('regression') ? 0.5 : 0;
   Hud.comboTime = 0;
@@ -186,7 +186,8 @@ function toggleMute() {
 }
 
 function update(dt) {
-  if (title.isOpen) { // 타이틀에서는 메뉴만 움직인다
+  if (title.isOpen) { // 타이틀에서는 메뉴와 비만 움직인다
+    Scenery.update(dt, titleCamera());
     if ($('code').hidden) TitleView.control(title); // 코드창이 열려 있으면 글자 입력이 메뉴를 건드리지 않게
     else if (Input.wasPressed('Escape')) openCode(false);
     Input.endStep();
@@ -195,7 +196,7 @@ function update(dt) {
   const paused = isPaused(), stopped = hitStop.active && !paused;
   const realTime = paused ? 0 : stopped ? dt / slow.scale : slow.tick(dt); // 히트스톱 동안에는 슬로우모션의 시간이 줄지 않는다
   camera.shake.update(realTime);
-  if (stopped) { hitStop.tick(realTime); Effects.update(realTime * Effects.frozen); return; } // 히트스톱 (누른 키는 지우지 않고 보관)
+  if (stopped) { hitStop.tick(realTime); Effects.update(realTime * Effects.frozen); Scenery.update(realTime * Effects.frozen, camera); return; } // 히트스톱 (누른 키는 지우지 않고 보관)
   if (Input.wasPressed('Escape') && $('result').hidden) openPanel(isPaused() ? null : 'menu');
   else if (!isPaused()) {
     const worldDt = dt * player.worldScale; // 시간 감속 중에는 세상만 느리고 플레이어는 그대로다
@@ -214,6 +215,7 @@ function update(dt) {
     Feedback.update(player, dt);
     Feedback.bleed([player, ...enemies], dt);
     Effects.update(dt);
+    Scenery.update(dt, camera, [player, ...enemies]);
     Hud.update(dt);
     const fallen = player.y > world.bottom;
     if (fallen && !player.dead && !player.has('regression')) player.die(1);
@@ -232,10 +234,16 @@ function finish() {
   openPanel('result');
 }
 
-// 타이틀 뒤의 배경
+// 타이틀 뒤의 배경: 비 오는 첫 거리를 천천히 훑는다
+const titleCamera = () => ({ x: pixelSnap((calmMotion.matches ? 0 : performance.now() / 60) % (level.width - VIEW_W)), y: level.height - VIEW_H });
 function renderTitle() {
+  const { x, y } = titleCamera();
   ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
-  Scenery.drawBackground(ctx, performance.now() / 60, level.height - VIEW_H, level);
+  Scenery.drawBackground(ctx, x, y, level);
+  ctx.translate(-x, -y);
+  Scenery.drawTiles(ctx, level, x, y); Scenery.drawWet(ctx, canvas, x, y);
+  ctx.translate(x, y);
+  Scenery.drawForeground(ctx, x, y, level); Scenery.drawVignette(ctx);
 }
 function render(alpha) {
   const started = performance.now();
@@ -252,6 +260,7 @@ function render(alpha) {
   ctx.translate(-camX, -camY);
   Scenery.drawTiles(ctx, level, camX, camY);
   stage.draw(ctx, performance.now() / 1000);
+  Scenery.drawShadows(ctx, [player, ...enemies.filter(e => e.state !== 'dead' && Math.abs(e.x - camX - VIEW_W / 2) < VIEW_W)], level);
   if (player.has('regression')) {
     Hud.drawSavePoint(ctx, regression.rest.point);
     if (regression.moment) Hud.drawMoment(ctx, regression.moment.point, player.h);
@@ -260,13 +269,14 @@ function render(alpha) {
   near.forEach(e => learningSystem.draw(ctx, e, world)); // 회귀자의 눈에 보이는 미래
   learningSystem.drawFlights(ctx, [...near.map(e => e.arms.loose), ...shots], world);
   const drawBody = b => { // 히트스톱 동안 맞은 쪽은 제자리에서 떤다
-    ctx.save(); ctx.translate(Brush.snap(hitStop.jolt(b) * shaking), 0); b.draw(ctx, alpha); ctx.restore();
+    ctx.save(); ctx.translate(Brush.snap(hitStop.jolt(b) * shaking), 0); Lights.dress(b, () => b.draw(ctx, alpha)); ctx.restore();
   };
   near.forEach(drawBody);
   near.forEach(e => Hud.drawDanger(ctx, e));
   shots.forEach(s => s.draw(ctx));
   learningSystem.drawAwakening(ctx, enemies, player);
   drawBody(player);
+  Scenery.drawWet(ctx, canvas, camX, camY);
   near.filter(e => !e.action?.attack.shot).forEach(e => Effects.drawTrail(ctx, e.action, e.origin, e.facing, TRAILS.enemy));
   Effects.drawTrail(ctx, player.action, player.origin, player.facing, TRAILS.player);
   [player, ...enemies].forEach(b => drawWeaponOnGround(ctx, b.arms.loose));
@@ -292,6 +302,7 @@ function render(alpha) {
   }
   ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
   Scenery.drawForeground(ctx, camX, camY, level);
+  Scenery.drawVignette(ctx);
   if ((slow.active && !slow.quiet) || player.timeSlip) Hud.drawSlow(ctx, VIEW_W, VIEW_H);
   Hud.drawBlur(ctx, VIEW_W, VIEW_H, player.dead ? 0 : player.anatomy.blur, calmMotion.matches);
   Hud.drawDeathFade(ctx, VIEW_W, VIEW_H, Math.max((player.deadTime - 0.6) / 0.5, 0));
@@ -335,7 +346,8 @@ new ResizeObserver(resize).observe($('screen')); // 창 크기뿐 아니라 레�
 ['keydown', 'pointerdown'].forEach(type => addEventListener(type, () => sound.unlock()));
 
 Input.attach(window);
-Scenery.init(VIEW_W, VIEW_H);
+Scenery.calm = calmMotion.matches;
+Scenery.init(VIEW_W, VIEW_H, level);
 ArtStyle.load(storage, location.search);
 ['12px Galmuri11', '10px Galmuri9'].forEach(font => document.fonts?.load(font, '가A')); // 캔버스 글씨는 미리 불러와야 보인다
 applyStyle();

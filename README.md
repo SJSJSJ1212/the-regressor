@@ -90,6 +90,7 @@ GitHub Pages로 공개하려면 저장소의 Settings → Pages에서 배포할 
 ## 구조
 - `engine/` 다른 횡스크롤 게임에도 쓸 수 있는 부품 (플레이어 엔진, 입력, 물리, 카메라, 애니메이션, 판정, 효과음, 기억, 예측)
 - `game/` 회귀자 전용 내용 (캐릭터 데이터, 적, 공격 데이터, 맵, 효과음 데이터, 화면)
+- `game/rain/` 비 오는 밤: 소품 배치, 빛과 그림자, 비와 물 (설명은 `docs/engine.md`)
 - `walk-test.html` 주인공 걷기 테스트 페이지(게임과 따로 열어 보는 확인용). `art/hero/provided/build.py`가 시트를 정리한다
 - `art/hero/` 주인공 픽셀 아트 작업물 (`make_hero.py`는 1차 시안 생성기, `provided/`는 제공받은 시트)
 - 게임 중 `F3`: FPS와 그리기 시간 표시

@@ -100,3 +100,11 @@
 
 ## 공격 밟기 (`engine/attack-step.js`)
 공격 데이터에 `canStep: true`를 적습니다. 밟는 부분을 따로 정하려면 `stepCollider: { from, to, lift, depth, grace }`를 추가합니다.
+
+## 비 오는 밤 (`game/rain/`)
+보이기만 하고 판정에는 닿지 않습니다. `game/scenery.js`가 순서대로 부릅니다.
+- `street.js`: 구역마다 둘 소품의 표 `STREET`. `['lamp', 8, { side: -1 }]`처럼 종류, 가로 칸, 옵션을 적습니다. 새 구역은 표에 번호만 더하면 되고, 땅이 없는 자리의 소품은 저절로 빠집니다
+- `props.js`: 소품 그림. `light.js`: 빛의 색과 세기(`LIGHTS`), 달빛(`MOON`), 그림자. `weather.js`: 비의 양과 세기(`RAIN`), 물 튀김, 안개, 바닥에 비친 모습
+- 밝은 불빛은 사람 키보다 높이 둡니다. 공격 예고의 금빛과 붉은빛, 미래의 푸른 잔상과 헷갈리지 않게 하려는 것이고 테스트가 지킵니다
+- 비와 물은 몸 위에, 공격 궤적과 예고와 HUD 아래에 그립니다
+- 배경 층은 `Scenery.artConfig`에 적습니다

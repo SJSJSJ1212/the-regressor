@@ -1,11 +1,14 @@
-// 배경과 지형 그림: 새벽 도시 위에 멈춘 거대한 시계가 떠 있는 세계
+// 배경과 지형 그림: 비가 그치지 않는 밤, 무너진 부산. 거리와 빛과 비는 game/rain/의 파일이 나눠 맡고 여기서 순서대로 그린다
 const Scenery = {
   // 배경은 시작할 때 한 번만 그려 두고 매 프레임 복사한다 (성능)
-  init(viewW, viewH) {
+  init(viewW, viewH, map) {
     this.w = viewW; this.h = viewH;
     this.sky = this.layer(viewW, viewH, c => this.paintSky(c));
     this.far = this.layer(1600, viewH, c => { this.paintBridge(c); this.paintCity(c, 7, '#638999', 190, 150, null); });
     this.near = this.layer(1600, viewH, c => this.paintCity(c, 23, '#3f6478', 190, 180, '#f3c98b'));
+    const make = (w, h, paint) => this.layer(w, h, paint);
+    Street.init(map); Lights.init(Street.props);
+    Street.paint(make); Lights.paint(make); Weather.paint(make, viewW, viewH);
     this.loadArt(); // 부산 폐허 배경 그림. 불러오기 전이나 실패하면 위에서 코드로 그린 배경을 쓴다
   },
   layer(w, h, paint) {
@@ -87,16 +90,19 @@ const Scenery = {
       x += w;
     }
   },
-  // 부산 폐허 배경 그림 (tools/backgrounds/make_bg.py가 만든다). 한 화면은 320x180 픽셀이고 scale배로 그린다
+  // 비 오는 밤의 배경 그림 (tools/backgrounds/make_rain.py가 만든다). 한 화면은 320x180 픽셀이고 scale배로 그린다
   // parallax: 카메라가 움직일 때 가로로 따라가는 비율, vertical: 카메라가 올라갈 때 내려가는 비율, y: 기준 세로 위치(px)
+  // rain: 이 층 앞에 내리는 먼 비의 번호(RAIN.far), mist: 이 층 앞에 깔리는 안개 { y, speed, alpha }
   artConfig: {
-    scale: 4, dir: 'assets/backgrounds/busan_ruins/',
+    scale: 4, dir: 'assets/backgrounds/busan_rain/',
     back: [
-      { file: '01_far_sky.png', parallax: 0.04, vertical: 0, y: 0 },
-      { file: '02_far_skyline.png', parallax: 0.12, vertical: 0.12, y: 0 },
-      { file: '03_mid.png', parallax: 0.3, vertical: 0.3, y: -32 } // 도로 윗선이 바닥 타일 윗면(화면 y 576)과 만나게 올린다
+      { file: '01_sky.png', parallax: 0.04, vertical: 0, y: 0 },
+      { file: '02_skyline.png', parallax: 0.1, vertical: 0.1, y: 0 },
+      { file: '03_ruins.png', parallax: 0.2, vertical: 0.2, y: -20, rain: 0 },
+      { file: '04_street.png', parallax: 0.34, vertical: 0.34, y: -32, mist: { y: 424, speed: 9, alpha: 0.8 } }, // 도로 윗선이 바닥 타일 윗면(화면 y 576)과 만나게 올린다
+      { file: '05_near.png', parallax: 0.6, vertical: 0.6, y: -32, rain: 1, mist: { y: 448, speed: 20, alpha: 0.9 } }
     ],
-    front: { file: '04_foreground.png', parallax: 1.25, vertical: 1, y: 0 } // 바닥 타일 위에 얹히는 잔해. 캐릭터의 발보다 아래에 있다
+    front: { file: '06_front.png', parallax: 1.25, vertical: 1, y: 0 } // 바닥 타일 위에 얹히는 잔해. 캐릭터의 발보다 아래에 있다
   },
   art: null,
   loadArt() {
@@ -113,11 +119,15 @@ const Scenery = {
     for (let x = -(scroll % w); x < this.w; x += w) ctx.drawImage(l.image, x, y, w, h);
   },
   drawBackground(ctx, camX, camY, map) {
-    ctx.fillStyle = '#6b99a3'; ctx.fillRect(0, 0, this.w, this.h); // 배경 그림이 없어도 이전 화면은 반드시 지운다
+    ctx.fillStyle = '#131d2a'; ctx.fillRect(0, 0, this.w, this.h); // 배경 그림이 없어도 이전 화면은 반드시 지운다
     if (this.art) {
       const drop = map.height - this.h - camY;
       ctx.save(); ctx.imageSmoothingEnabled = false;
-      this.art.back.forEach(l => this.drawArtLayer(ctx, l, camX, drop));
+      for (const l of this.art.back) {
+        this.drawArtLayer(ctx, l, camX, drop);
+        if (l.rain !== undefined) Weather.drawFar(ctx, camX, camY, l.rain);
+        if (l.mist) Weather.drawMist(ctx, camX, l.mist.y + drop * l.vertical, l.parallax, l.mist.speed, l.mist.alpha);
+      }
       ctx.restore();
       return;
     }
@@ -140,37 +150,27 @@ const Scenery = {
     for (let x = -(scroll % image.width); x < this.w; x += image.width) ctx.drawImage(image, 0, top, image.width, rows, x, y + top, image.width, rows);
   },
 
-  // 화면에 보이는 타일만 그린다
+  // ---- 지형, 빛, 비. 아래 함수들은 main.js의 render가 이 순서로 부른다 ----
+  calm: false, // 움직임 줄이기를 켠 사용자: 깜빡임과 흔들림을 멈춘다
+  update(dt, camera, bodies) {
+    Weather.update(dt, camera.x, camera.y, bodies);
+    Lights.update(Weather.time, this.calm);
+  },
+  // 지형과 소품은 미리 그려 둔 그림을 붙이기만 한다
   drawTiles(ctx, map, camX, camY) {
-    const s = map.size;
-    const c0 = Math.max(0, Math.floor(camX / s)), c1 = Math.min(map.cols - 1, Math.floor((camX + this.w) / s));
-    const r0 = Math.max(0, Math.floor(camY / s)), r1 = Math.min(map.rows.length - 1, Math.floor((camY + this.h) / s));
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-      const x = c * s, y = r * s;
-      if (map.isPlatform(c, r)) this.drawPlatform(ctx, x, y, s);
-      else if (map.isSolid(c, r)) this.drawBlock(ctx, map, c, r, x, y, s);
-    }
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    Street.draw(ctx, camX, camY, this.w, this.h);
+    Street.drawMoving(ctx, camX, this.w, Weather.time, this.calm);
+    Lights.draw(ctx, camX, this.w);
+    ctx.restore();
   },
-  drawPlatform(ctx, x, y, s) {
-    ctx.fillStyle = '#14131b'; ctx.fillRect(x, y + 9, s, 5);          // 녹슨 철판 발판: 밑면과 받침
-    ctx.fillRect(x + s / 2 - 2, y + 12, 4, 9);
-    ctx.fillStyle = '#6e4a34'; ctx.fillRect(x, y, s, 10);
-    ctx.fillStyle = '#b0623a'; ctx.fillRect(x, y, s, 3);               // 불빛을 받는 윗면
+  drawShadows(ctx, bodies, map) { Lights.drawShadows(ctx, bodies, map); },
+  // 몸을 다 그린 뒤, 공격 궤적과 예고보다 먼저. 비와 물이 전투 신호를 가리지 않는다
+  drawWet(ctx, canvas, camX, camY) {
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(camX, camY);
+    Weather.drawReflection(ctx, canvas, camX, camY);
+    ctx.restore();
+    Weather.drawRipples(ctx); Weather.drawNear(ctx);
   },
-  drawBlock(ctx, map, c, r, x, y, s) {
-    ctx.fillStyle = '#15141b'; ctx.fillRect(x, y, s + 0.5, s + 0.5); // 타일 사이 틈 방지 (검은 콘크리트)
-    ctx.fillStyle = '#211f29';                                      // 콘크리트 블록 무늬
-    const shift = r % 2 ? 0 : s / 2;
-    ctx.fillRect(x + 2, y + 3, s - 4, s / 2 - 4);
-    ctx.fillRect(x + 2, y + s / 2 + 2, s / 2 - 4 + shift / 4, s / 2 - 4);
-    if (!map.isSolid(c, r - 1)) { // 윗면
-      ctx.fillStyle = '#3a3944'; ctx.fillRect(x, y, s + 0.5, 11);
-      ctx.fillStyle = '#7a5b50'; ctx.fillRect(x, y, s + 0.5, 4);        // 불빛이 닿는 갈라진 윗면
-      if ((c * 7 + r * 3) % 5 === 0) { // 틈새에 삐져나온 철근
-        ctx.strokeStyle = '#54372a'; ctx.lineWidth = 2; ctx.beginPath();
-        [[-6, -9], [0, -13], [5, -8]].forEach(([dx, dy]) => { ctx.moveTo(x + 22, y + 1); ctx.lineTo(x + 22 + dx, y + dy); });
-        ctx.stroke();
-      }
-    }
-  }
+  drawVignette(ctx) { if (!Weather.vignette) return; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(Weather.vignette, 0, 0, this.w, this.h); ctx.restore(); }
 };
