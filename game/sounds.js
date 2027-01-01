@@ -7,6 +7,9 @@ const SOUNDS = {
   jump: [layer('triangle', 240, 470, 0.12, 0.2), layer('noise', 700, 1400, 0.08, 0.1)],
   land: [layer('noise', 420, 130, 0.11, 0.35), layer('sine', 110, 55, 0.1, 0.35)],
   landHeavy: [layer('noise', 300, 70, 0.28, 0.9), layer('sine', 90, 34, 0.32, 0.9)],
+  fallHurt: [crack('sine', 96, 30, 0.4, 1), crack('noise', 700, 90, 0.3, 0.9)], // 다리로 떨어진 충격
+  liftStart: [layer('noise', 260, 420, 0.5, 0.35), layer('sawtooth', 52, 74, 0.7, 0.16), layer('triangle', 210, 180, 0.12, 0.3)], // 문이 닫히고 모터가 돈다
+  liftStop: [layer('noise', 380, 160, 0.3, 0.35), layer('triangle', 988, 988, 0.35, 0.16, 0.1), layer('triangle', 784, 784, 0.5, 0.16, 0.32)], // 층에 닿은 종소리
   heavyStep: [layer('sine', 75, 38, 0.13, 0.5), layer('noise', 220, 90, 0.09, 0.3)],
   parryStart: [layer('noise', 900, 2100, 0.09, 0.25)],
   clash: [layer('triangle', 1700, 900, 0.3, 0.4), layer('square', 640, 310, 0.12, 0.2), layer('noise', 3600, 700, 0.14, 0.8)],

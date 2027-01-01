@@ -26,7 +26,7 @@ class Enemy {
     this.y = this.prevY = this.spawn.y - this.h;
     this.home = this.spawn.x;
     this.vx = this.vy = 0;
-    this.grounded = true;
+    this.grounded = true; this.stairs = false;
     this.contacts = Collision.noContacts();
     this.facing = -1;
     this.anatomy = new Anatomy(this.type.physique, this.type.injuries);
@@ -94,7 +94,7 @@ class Enemy {
       if (this.action.phase === 'done') this.endAttack();
     } else if (this.rousing > 0 || this.nextPhase()) { this.rousing -= dt; }
     else {
-      EnemyAI.decide(this, player, dt, crowded);
+      EnemyAI.decide(this, player, dt, crowded, map);
       if (this.want && this.grounded && !this.groundAhead(map)) this.want = 0; // 낭떠러지로 걸어 나가지 않는다
     }
     this.settle(dt, map);
@@ -142,7 +142,7 @@ class Enemy {
   }
   groundAhead(map) {
     const x = this.want > 0 ? this.x + this.w + 6 : this.x - 8;
-    return map.colliders({ x, y: this.y + this.h + 2, w: 2, h: 4 }).length > 0;
+    return map.colliders({ x, y: this.y + this.h + 2, w: 2, h: 4 }).length > 0 || (map.stairAt?.(x, this.y + this.h - 40, this.y + this.h + 40) ?? null) !== null;
   }
   settle(dt, map) { // 몸과 무기를 움직인다
     Body.drive(this, this.want, this.type.motion, dt);

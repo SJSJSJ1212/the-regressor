@@ -16,7 +16,7 @@ const Lights = {
   init(props) {
     this.list = props.filter(p => LIGHTS[p.kind]).map((p, i) => {
       const kind = LIGHTS[p.kind], side = p.side ?? 1, [x, y] = kind.at({ ...p, side });
-      return { ...kind, kind: p.kind, x, y, ground: p.y, color: p.color === 'red' ? RED_NEON : kind.color, seed: i * 1.7, level: 1 };
+      return { ...kind, kind: p.kind, x, y, ground: p.floor ?? p.y, color: p.color === 'red' ? RED_NEON : kind.color, seed: i * 1.7, level: 1 };
     });
   },
   // 비에 번진 빛: 등 둘레의 빛무리와 아주 옅은 빛기둥. 흩뿌린 점 없이 여러 단계로 사그라진다
@@ -48,7 +48,7 @@ const Lights = {
       for (let x = Math.max(0, Math.floor(lx - far - ox)); x < Math.min(w, lx + far - ox); x++) {
         const dx = Math.abs(x + ox + 0.5 - lx), c = Math.floor((x + ox) / t), g = (Street.ground[c] ?? 9999) / 2, inside = Street.sheltered(c);
         if (l.sheet === 'tube' && !inside) continue;
-        for (let y = Math.max(0, ly - (down ? 3 : 62)); y < Math.min(h, foot + 46); y++) {
+        for (let y = Math.max(0, ly - (down ? 3 : 62)); y < Math.min(h, foot + (g === foot ? 46 : 12)); y++) {
           const i = y * w + x; if (!data[i * 4 + 3]) continue;
           const dy = y - ly, deep = y - g; let k;
           if (down) { const wide = 12 + Math.max(0, dy) * 1.12; k = Math.max(0, 1 - dx / wide) ** (inside ? 1.5 : 1) * (inside ? 0.9 : 1.6) / (1 + ((dx * dx + dy * dy) / 8100)); }
@@ -95,11 +95,11 @@ const Lights = {
       const { x, y } = b.origin, s = map.size, c = Math.floor(x / s); let r = Math.floor((y + 2) / s);
       while (r < map.rows.length && !map.isSolid(c, r) && !map.isPlatform(c, r)) r++;
       if (r >= map.rows.length) continue;
-      const ground = r * s, lift = clamp(1 - (ground - y) / 220, 0, 1), thin = map.isPlatform(c, r), wide = b.w * 0.9;
+      const ground = b.stairs ? y : r * s, lift = clamp(1 - (ground - y) / 220, 0, 1), thin = b.stairs || map.isPlatform(c, r), wide = b.w * 0.9;
       const cast = (dx, long, alpha) => {
         ctx.globalAlpha = alpha * lift;
         for (let i = 0; i < (thin ? 2 : 6); i++) { const at = dx + long * i / 5, w = wide * (1 - i * 0.07) * (0.6 + 0.4 * lift), a = pixelSnap(x + at - w / 2), z = pixelSnap(x + at + w / 2);
-          const from = Math.max(a, this.edge(map, c, r, -1)), to = Math.min(z, this.edge(map, c, r, 1)); if (to > from) ctx.fillRect(from, ground + i * 2, to - from, 2); }
+          const from = b.stairs ? a : Math.max(a, this.edge(map, c, r, -1)), to = b.stairs ? z : Math.min(z, this.edge(map, c, r, 1)); if (to > from) ctx.fillRect(from, ground + i * 2, to - from, 2); }
       };
       cast(0, -14 * MOON.side, 0.4);
       for (const l of this.touching(x, y - 20).slice(0, 2)) cast(0, clamp(l.dx / l.high * 120, -90, 90), 0.62 * l.amount);

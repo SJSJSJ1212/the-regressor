@@ -2,18 +2,18 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const root = path.join(__dirname, '..');
 const world = vm.createContext({ console, URLSearchParams, performance });
-for (const f of ['engine/loop', 'engine/music', 'engine/frame-stats', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/effects', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
+for (const f of ['engine/loop', 'engine/music', 'engine/frame-stats', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/elevator', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/effects', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
   'engine/animation', 'engine/combat', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
   'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/attacks-parasite', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/pixel/style', 'game/pixel/sprite', 'game/pixel/people', 'game/pixel/knight', 'game/pixel/hero-art', 'game/pixel/hero-motions', 'game/pixel/hero-slash', 'game/pixel/hero-smear', 'game/pixel/hero', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut', 'game/skills/time-slip', 'game/models/chaerin', 'game/characters/chaerin',
-  'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/models/parasite', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/hud', 'game/pixel/ui', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/music', 'game/rain/props', 'game/rain/street', 'game/rain/light', 'game/rain/weather', 'game/scenery', 'game/secret-codes', 'game/title'])
+  'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/models/parasite', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/hud', 'game/pixel/ui', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/music', 'game/rain/props', 'game/rain/buildings', 'game/rain/street', 'game/rain/light', 'game/rain/weather', 'game/scenery', 'game/secret-codes', 'game/title'])
   vm.runInContext(fs.readFileSync(path.join(root, f + '.js'), 'utf8'), world, { filename: f });
-const { GameLoop, FrameStats, Snapshot, SecretCodes, TIME_SLIP, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS,
+const { GameLoop, FrameStats, Snapshot, SecretCodes, TIME_SLIP, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, Elevator, LIFT, Buildings, BUILDINGS, HUNG, buildLevel, TILE, HUMANOID_CLIPS,
   ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS,
   LEARNING, Prediction, Regression, SOUNDS, Events,
   AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
   Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO } =
-  vm.runInContext('({ Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO })', world);
+  vm.runInContext('({ Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, Elevator, LIFT, Buildings, BUILDINGS, HUNG, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -258,7 +258,7 @@ const tests = {
     l.levels.swordsman_chop = l.levels.parasiteTree_treeSlam = 2; assert(s.experience(ENEMY_TYPES.swordsman, ATTACKS.chop).includes("'내려베기'가 ")); l.levels.gatekeeper_bossCharge = 2; assert(s.experience(ENEMY_TYPES.gatekeeper, ATTACKS.bossCharge).includes("'시침 돌진'이 "));
   },
   '맵의 줄 길이와 동작 데이터가 올바르다'() {
-    LEVEL_SECTIONS.forEach((s, i) => { assert.equal(s.length, 14); s.forEach((r, j) => assert.equal(r.length, 20, `구역 ${i + 1}, ${j + 1}번째 줄`)); });
+    LEVEL_SECTIONS.forEach((s, i) => { assert(s.length >= 14 && s.length <= LEVEL_ROWS); assert(s.slice(-3).every(r => r === '#'.repeat(20)), `구역 ${i + 1}: 바닥 구멍`); assert(!s.join('').includes('='), '떠 있는 발판'); s.forEach((r, j) => assert.equal(r.length, 20, `구역 ${i + 1}, ${j + 1}번째 줄`)); });
     assert.equal(buildLevel().rows.length, LEVEL_ROWS);
     for (const [name, clip] of [...Object.entries(HUMANOID_CLIPS), ...Object.entries(CLOCK_KNIGHT_CLIPS)]) clip.keys.forEach(k => Object.values(k).forEach(v => assert(Number.isFinite(v), name)));
   },
@@ -828,7 +828,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
   '거리의 소품은 땅 위에만 놓이고, 불빛은 모두 사람 키보다 높다'() {
     const map = buildLevel(); Street.init(map); Lights.init(Street.props);
     assert(Street.props.length > 60); assert(Object.values(STREET).flat().every(([kind]) => Props[kind]), '그릴 수 없는 소품이 표에 있다');
-    for (const p of Street.props) { const c = Math.floor(p.x / TILE); if (['pipe', 'fan', 'tube'].includes(p.kind)) assert(Street.sheltered(c), p.kind); else assert(map.isSolid(c, p.y / TILE) && !map.isSolid(c, p.y / TILE - 1), `${p.kind} ${p.x}`); }
+    for (const p of Street.props) { const c = Math.floor(p.x / TILE); if (HUNG.includes(p.kind)) assert(Street.sheltered(c), p.kind); else assert(map.isSolid(c, p.y / TILE) && !map.isSolid(c, p.y / TILE - 1), `${p.kind} ${p.x}`); }
     for (const l of Lights.list) if (l.kind !== 'tube') assert(l.ground - l.y > make().h + 30, `${l.kind}: 공격 예고와 겹치는 높이`);
   },
   '비는 지붕에서 멈추고, 웅덩이는 비를 맞는 큰길에만 고인다'() {
@@ -1307,15 +1307,59 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
   },
   '맵을 처음부터 끝까지 갈 수 있다'() {
     for (const c of [HERO, HEAVY]) {
-      const map = buildLevel(), s = map.find('P'), p = make((s.col + 0.5) * TILE, (s.row + 1) * TILE, c), end = map.width - 2 * TILE;
-      Input.down.KeyD = true;
-      run(p, map, 130, q => { // 앞이 벽이거나 낭떠러지면 점프하는 간단한 로봇
+      const map = buildLevel(), s = map.find('P'), p = make((s.col + 0.5) * TILE, (s.row + 1) * TILE, c), end = map.width - 2 * TILE, stage = new Stage(map, Stage.spawn(map)), ground = new CollisionWorld([map, stage.lifts]);
+      Input.down.KeyD = true; let high = Infinity;
+      run(p, ground, 130, q => { // 앞이 벽이면 점프하는 간단한 로봇. 엘리베이터에서는 기다리게 된다
         const col = Math.floor((q.x + q.w + 14) / TILE), feet = Math.floor((q.y + q.h - 1) / TILE);
-        const gap = ![1, 2, 3, 4, 5, 6, 7, 8, 9].some(k => map.isSolid(col, feet + k) || map.isPlatform(col, feet + k));
-        if (q.grounded && (map.isSolid(col, feet) || gap)) press('Space'); else if (q.grounded) Input.down.Space = false;
+        if (q.grounded && map.isSolid(col, feet)) press('Space'); else if (q.grounded) Input.down.Space = false;
+        stage.lifts.update(DT, q); high = Math.min(high, q.y + q.h);
       });
+      assert.equal(high <= (LEVEL_ROWS - 3 - 15) * TILE, true, '옥상을 지난다'); assert(p.anatomy.unhurt, '정해진 길에서는 다치지 않는다');
       assert.equal(p.x + p.w, end, `${c.id} ${p.x / TILE}칸에서 멈춤`);
     }
+  },
+  '떠 있는 덩어리가 없다: 땅에 이어지지 않은 지형은 안쪽 벽이나 기둥이 있는 건물의 층뿐이다'() {
+    const map = buildLevel(); Buildings.init(map); const seen = new Set(), todo = [];
+    for (let c = 0; c < map.cols; c++) todo.push([c, map.rows.length - 1]);
+    while (todo.length) { const [c, r] = todo.pop(), k = c + ',' + r; if (c < 0 || r < 0 || c >= map.cols || r >= map.rows.length || seen.has(k) || !(map.isSolid(c, r) || map.isStair(c, r))) continue; seen.add(k); todo.push([c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1], [c + 1, r - 1], [c - 1, r - 1], [c + 1, r + 1], [c - 1, r + 1]); }
+    for (let c = 0; c < map.cols; c++) for (let r = 0; r < map.rows.length; r++) if (map.isSolid(c, r) && !seen.has(c + ',' + r)) assert(Buildings.has(c, r), `${c}칸 ${r}줄`);
+  },
+  '계단: 걸어서 오르내리고, 발은 늘 계단 면에 있고, 위와 아래에서 걸리지 않는다'() {
+    const stair = i => '.'.repeat(8 - i) + '/' + (i ? '.'.repeat(6 + 2 * i) : '######') + '%' + '.'.repeat(8 - i), map = new TileMap([...Array(4).fill('.'.repeat(24)), ...[0, 1, 2, 3].map(stair), '#'.repeat(24)], 48);
+    for (const c of Object.values(Characters.all)) for (const dir of [1, -1]) {
+      const p = make(dir > 0 ? 100 : 1050, 384, c), seen = new Set(); Input.down[dir > 0 ? 'KeyD' : 'KeyA'] = true; let top = 999, last = p.x;
+      run(p, map, 3.6, (q, i) => { if (i < 5) return; assert(q.grounded, `${c.id} ${q.x} 떠 있다`); assert(i < 40 || q.x > 1080 || q.x < 20 || (q.x - last) * dir > 1, `${c.id} ${q.x} 걸렸다`); last = q.x; top = Math.min(top, q.y + q.h); seen.add(q.state.name); });
+      assert.equal(top, 192, '꼭대기'); assert.equal(p.y + p.h, 384); assert([...seen].every(s => s === 'run' || s === 'idle'), [...seen].join());
+    }
+    const q = make(350, 384); q.y = 150; q.grounded = false; run(q, map, 0.8); assert(q.grounded && q.stairs, '떨어지면 계단에 선다'); const at = q.y; run(q, map, 1); assert.equal(q.y, at, '서 있으면 미끄러지지 않는다');
+    press('Space'); run(q, map, 0.1); assert(!q.grounded && q.y < at - 40, '계단에서 뛴다'); Input.clear();
+    const under = make(470, 384); run(under, map, 0.2); assert.equal(under.y + under.h, 384, '계단 밑에 서 있으면 끌려 올라가지 않는다');
+    const foe = new Enemy(ENEMY_TYPES.swordsman, { x: 200, y: 384 }), prey = make(450, 192); for (let t = 0; t < 4; t += DT) { prey.update(DT, map); foe.update(DT, map, prey); } assert(foe.y + foe.h < 290, '적도 계단을 오른다');
+  },
+  '엘리베이터: 안에 서 있으면 다른 층으로, 문 앞에 서면 그 층으로 온다. 회귀하면 함께 돌아간다'() {
+    const map = new TileMap(['..........', '...E......', ...Array(4).fill('##...#....'), '#.........', '#.........', '#..E......', '##########'], 48);
+    const lift = new Elevator(map, map.findAll('E')), box = new CollisionWorld([map, lift]), step = (p, s, each) => run(p, box, s, q => { each?.(q); lift.update(DT, q); });
+    for (const l of Elevator.of(buildLevel())) for (const y of l.stops) assert(!buildLevel().colliders({ x: l.x + 1, y: y - LIFT.room - 12, w: l.w - 2, h: LIFT.room + 12 }).length, '칸이 천장에 끼지 않는다');
+    assert.equal(lift.stops.join(), '96,432'); const p = make(168, 432); step(p, 0.3); assert(!lift.moving, '지나가는 사람은 태우지 않는다');
+    step(p, 3.5, q => { assert(q.y + q.h <= lift.y + 0.01 && (!lift.moving || lift.y > 431 || q.grounded), '바닥을 뚫지 않는다'); }); assert.equal(p.y + p.h, 96); assert.equal(lift.y, 96); const still = p.y; step(p, 2); assert.equal(p.y, still, '내릴 때까지 기다린다');
+    const low = make(330, 432); step(low, 0.5); assert(lift.moving, '아래층에서 부른다'); const shut = lift.colliders().filter(b => b.h === LIFT.door); assert.equal(shut.length, lift.doors.length, '움직이는 동안 문이 모두 닫힌다'); step(low, 3); assert.equal(lift.y, 432);
+    lift.reset(); const hop = make(168, 432); step(hop, 3.5, (q => { if (q.grounded) press('Space'); assert(q.x === 153, '옆으로 튕기지 않는다'); })); assert(lift.y === 96); Input.clear();
+    const level = buildLevel(), stage = new Stage(level, Stage.spawn(level)), r = new Regression(p, [], [stage]); stage.lifts.list[0].y = 700; r.regress(); assert.equal(stage.lifts.list[0].y, stage.lifts.list[0].stops.at(-1));
+  },
+  '연결 통로에서 골목으로 떨어져도 갇히지 않는다'() {
+    const map = buildLevel(), stage = new Stage(map, Stage.spawn(map)), ground = new CollisionWorld([map, stage.lifts]), p = make((13 * 20 + 8) * TILE, (LEVEL_ROWS - 3) * TILE);
+    Input.down.KeyD = true; run(p, ground, 12, q => stage.lifts.update(DT, q)); assert(p.x > 14 * 20 * TILE, `${p.x / TILE}칸`);
+  },
+  '낙하 피해: 한 층은 괜찮고, 두 층 넘게 떨어지면 다리를 다치고, 아파트 옥상에서는 뼈가 부러진다'() {
+    const from = (height, c = HERO) => { const heard = [], listen = n => heard.push(n); Events.on(listen); const map = new TileMap([...Array(30).fill('.'.repeat(10)), '#'.repeat(10)], 48), p = make(200, 1440 - height, c); p.grounded = false; run(p, map, 2); Events.handlers.splice(Events.handlers.indexOf(listen), 1); return { p, heard, legs: ['leftLeg', 'rightLeg'].map(id => p.anatomy.parts[id]) }; };
+    assert(from(240).p.anatomy.unhurt); assert(from(240 + 153).p.anatomy.unhurt, '뛰어서 내려와도'); const two = from(480); assert(!two.p.anatomy.unhurt && two.legs.every(l => l.bone > 0) && two.heard.includes('fallHurt'));
+    const roof = from(720); assert(roof.legs.filter(l => l.bone === 0).length === 1 && roof.heard.includes('fracture')); assert(roof.p.anatomy.scale('move') < 1 && !roof.p.dead && roof.p.anatomy.bleeding === 0);
+    assert(from(1000).legs.every(l => l.bone === 0), '더 높으면 두 다리'); assert(!from(1300).p.dead); assert(from(720, HEAVY).legs.every(l => l.bone > 0), '단단한 몸은 버틴다');
+    const p = make(); press('Space'); run(p, flat, 1.5); assert(p.anatomy.unhurt); 
+  },
+  '적은 벽과 층 바닥 너머의 플레이어를 알아채지 못한다'() {
+    const map = new TileMap([...Array(4).fill('.'.repeat(20)), '#'.repeat(20), ...Array(4).fill('.'.repeat(20)), '#'.repeat(20)], 48), e = new Enemy(ENEMY_TYPES.swordsman, { x: 500, y: 432 });
+    for (let i = 0; i < 60; i++) e.update(DT, map, make(600, 192)); assert.equal(e.state, 'idle'); e.update(DT, map, make(700, 432)); assert.equal(e.state, 'chase');
   },
   '게임은 언제나 픽셀 아트이고, 예전에 고른 그림 설정을 따르지 않는다'() {
     const draw = ArtStyle.pick(() => '기존', () => '픽셀');
@@ -1431,9 +1475,10 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
   },
 };
 
+const only = process.argv.slice(2), chosen = Object.entries(tests).filter(([name]) => !only.length || only.some(word => name.includes(word))); // node tests/run.js 계단 엘리베이터: 이름에 이 말이 든 것만
 let failed = 0;
-for (const [name, test] of Object.entries(tests)) {
+for (const [name, test] of chosen) {
   try { test(); console.log('통과  ' + name); } catch (e) { failed++; console.log('실패  ' + name + '\n      ' + e.message); }
 }
-console.log(`\n${Object.keys(tests).length - failed}/${Object.keys(tests).length} 통과`);
+console.log(`\n${chosen.length - failed}/${chosen.length} 통과`);
 process.exit(failed ? 1 : 0);

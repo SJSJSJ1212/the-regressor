@@ -129,5 +129,47 @@ const Props = {
     put(x - 1, y - 96, 2, 96, NIGHT.dark); put(x + 1, y - 96, 1, 96, NIGHT.mid); put(x - 4, y - 99, 8, 3, NIGHT.stone);
     for (let k = 0; k < 4; k++) put(x - 1, y - 30 - k * 8, 3, 4, k % 2 ? NIGHT.stone : NIGHT.rustLight);
   },
+  // ── 건물 안팎 ──
+  car(put, x, y, { seed = 1 } = {}) { // 버려진 차. 창은 깨지고 바퀴는 주저앉았다
+    const body = ['#2a3b49', '#3a3136', '#2c3a38', '#313640'][seed % 4], lit = ['#4a6272', '#5a474c', '#46594f', '#4e5663'][seed % 4], dir = seed % 2 ? 1 : -1, at = (a, b, w, h, c) => put(dir > 0 ? x + a : x - a - w, y - b, w, h, c);
+    at(-34, 15, 68, 10, body); at(-34, 15, 68, 1, lit); at(-36, 11, 2, 5, NIGHT.stone); at(34, 11, 2, 5, NIGHT.stone); at(-34, 6, 68, 2, NIGHT.ink);
+    for (let k = 0; k < 11; k++) at(-20 + Math.min(k, 7), 16 + k, 40 - Math.min(k, 7) - Math.round(k * 0.9), 1, body);
+    at(-13, 27, 24, 1, lit); at(-15, 24, 12, 8, NIGHT.ink); at(0, 24, 12, 8, NIGHT.ink); at(-14, 24, 4, 2, NIGHT.stone); at(7, 19, 4, 3, NIGHT.mid); at(-2, 15, 1, 9, NIGHT.ink);
+    for (const a of [-24, 15]) { at(a, 8, 10, 8, NIGHT.ink); at(a + 2, 6, 6, 4, NIGHT.mid); at(a + 4, 5, 2, 2, NIGHT.pale); }
+    at(31, 13, 3, 2, NIGHT.pale); at(-34, 13, 2, 2, NIGHT.rustLight); at(-28, 12, 9, 3, NIGHT.rust); at(20, 14, 6, 2, NIGHT.rust);
+  },
+  shutter(put, x, y) { // 반쯤 내려진 셔터
+    put(x - 19, y - 62, 38, 62, NIGHT.ink); put(x - 20, y - 66, 40, 5, NIGHT.stone); put(x - 20, y - 66, 40, 1, NIGHT.pale); put(x + 19, y - 62, 1, 62, NIGHT.stone); put(x - 20, y - 62, 1, 62, NIGHT.dark);
+    for (let k = 0; k < 9; k++) { put(x - 19, y - 61 + k * 4, 38, 3, k % 3 ? NIGHT.mid : '#273743'); put(x - 19, y - 61 + k * 4, 38, 1, NIGHT.stone); } put(x - 12, y - 52, 9, 7, NIGHT.rust); put(x + 5, y - 40, 6, 6, NIGHT.ink);
+  },
+  shelf(put, x, y, { seed = 1 } = {}) { // 약탈당한 진열대
+    put(x - 15, y - 42, 2, 42, NIGHT.stone); put(x + 13, y - 42, 2, 42, NIGHT.pale);
+    for (const k of [40, 28, 16, 4]) { put(x - 15, y - k, 30, 1, NIGHT.pale); put(x - 15, y - k + 1, 30, 1, NIGHT.ink); for (let i = 0; i < 4; i++) if ((k + i * 5 + Math.floor(x)) % 3 === 0) put(x - 11 + i * 6, y - k - 5, 4, 5, i % 2 ? NIGHT.rust : NIGHT.stone); }
+    this.glass(put, x + 4, y, { seed });
+  },
+  counter(put, x, y) { put(x - 20, y - 19, 40, 19, NIGHT.deep); put(x - 21, y - 21, 42, 2, NIGHT.stone); put(x - 21, y - 21, 42, 1, NIGHT.pale); put(x + 19, y - 19, 1, 19, NIGHT.stone); put(x - 14, y - 16, 12, 12, NIGHT.dark); put(x + 2, y - 16, 12, 12, NIGHT.dark); put(x + 5, y - 28, 10, 7, NIGHT.mid); put(x + 7, y - 31, 6, 3, NIGHT.stone); },
+  door(put, x, y, { seed = 1 } = {}) { // 현관문
+    const wide = 20; put(x - 12, y - 55, 24, 55, NIGHT.ink); put(x - 10, y - 53, wide, 53, seed % 3 ? '#2b3a42' : '#3b3033'); put(x + 9, y - 53, 1, 53, NIGHT.pale); put(x - 10, y - 53, wide, 1, NIGHT.stone);
+    put(x - 7, y - 48, 14, 16, NIGHT.mid); put(x - 7, y - 26, 14, 20, NIGHT.mid); put(x + 5, y - 29, 2, 4, NIGHT.pale); put(x - 3, y - 43, 6, 3, NIGHT.pale); if (seed % 2) { put(x - 6, y - 40, 5, 6, '#8b8672'); put(x - 5, y - 38, 3, 1, NIGHT.ink); }
+  },
+  mailbox(put, x, y) { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const a = x - 15 + i * 10, b = y - 50 + j * 9; put(a, b, 9, 8, NIGHT.stone); put(a, b, 9, 1, NIGHT.pale); put(a + 2, b + 2, 5, 1, NIGHT.ink); if ((i * 3 + j) % 4 === 1) put(a + 2, b + 1, 4, 5, '#8b8672'); } },
+  exitSign(put, x, y) { // 천장에 매달린 비상구 표시. 낮고 어두운 초록
+    put(x - 5, y, 1, 5, NIGHT.ink); put(x + 5, y, 1, 5, NIGHT.ink); put(x - 11, y + 5, 22, 9, '#123029'); put(x - 11, y + 5, 22, 1, '#3f7d68'); put(x + 2, y + 9, 6, 1, '#7fc4a2'); put(x + 5, y + 7, 1, 5, '#7fc4a2'); put(x + 6, y + 8, 1, 3, '#7fc4a2');
+    put(x - 6, y + 6, 2, 2, '#7fc4a2'); put(x - 7, y + 8, 3, 3, '#7fc4a2'); put(x - 8, y + 11, 1, 2, '#7fc4a2'); put(x - 4, y + 11, 1, 2, '#7fc4a2');
+  },
+  parkSign(put, x, y) { // 주차장 기둥 간판
+    put(x - 1, y - 84, 3, 84, NIGHT.dark); put(x + 1, y - 84, 1, 84, NIGHT.stone); put(x - 10, y - 106, 21, 24, '#1f3650'); put(x - 10, y - 106, 21, 1, NIGHT.pale); put(x + 10, y - 106, 1, 24, NIGHT.pale);
+    put(x - 4, y - 102, 3, 16, '#8fa5b0'); put(x - 1, y - 102, 5, 3, '#8fa5b0'); put(x + 3, y - 100, 3, 5, '#8fa5b0'); put(x - 1, y - 95, 5, 3, '#8fa5b0');
+  },
+  tank(put, x, y) { // 옥상 물탱크
+    for (const a of [-18, -1, 15]) { put(x + a, y - 14, 3, 14, NIGHT.dark); put(x + a + 2, y - 14, 1, 14, NIGHT.stone); } this.line(put, x - 17, y - 2, x + 16, y - 13, NIGHT.mid);
+    put(x - 21, y - 50, 42, 36, '#2c4450'); put(x - 21, y - 50, 8, 36, '#20323d'); put(x + 17, y - 50, 4, 36, '#56788a'); put(x - 19, y - 53, 38, 3, '#3c5866'); put(x - 19, y - 53, 38, 1, NIGHT.wet); for (const k of [42, 30, 20]) put(x - 21, y - k, 42, 1, '#1a2a33'); put(x - 6, y - 39, 3, 18, NIGHT.rust); put(x + 6, y - 30, 2, 15, NIGHT.rust);
+  },
+  aircon(put, x, y) { put(x - 13, y - 20, 26, 18, '#33454f'); put(x - 13, y - 20, 26, 1, NIGHT.wet); put(x + 12, y - 20, 1, 18, NIGHT.pale); put(x - 11, y - 2, 4, 2, NIGHT.ink); put(x + 7, y - 2, 4, 2, NIGHT.ink); put(x - 10, y - 17, 13, 12, NIGHT.ink); for (let k = 0; k < 4; k++) put(x - 9, y - 16 + k * 3, 11, 1, NIGHT.stone); put(x + 6, y - 16, 4, 8, NIGHT.mid); put(x - 12, y - 6, 5, 3, NIGHT.rust); },
+  antenna(put, x, y) { put(x, y - 74, 2, 74, NIGHT.mid); put(x + 1, y - 74, 1, 74, NIGHT.pale); [[68, 15], [60, 12], [52, 9], [44, 7]].forEach(([k, n]) => { put(x - n, y - k, n * 2 + 2, 1, NIGHT.pale); put(x - n, y - k - 2, 1, 5, NIGHT.stone); put(x + n + 1, y - k - 2, 1, 5, NIGHT.stone); }); this.line(put, x, y - 40, x - 16, y - 1, NIGHT.mid); this.line(put, x + 1, y - 40, x + 17, y - 1, NIGHT.mid); },
+  laundry(put, x, y) { // 걷지 못한 빨래
+    for (const a of [-26, 26]) { put(x + a, y - 50, 2, 50, NIGHT.dark); put(x + a + 1, y - 50, 1, 50, NIGHT.stone); } for (let i = 0; i < 52; i++) put(x - 25 + i, y - 48 + Math.round(4 * Math.sin(i / 52 * Math.PI)), 1, 1, NIGHT.pale);
+    [[-19, 10, 17, '#4b5a63'], [-5, 9, 13, '#54454a'], [8, 11, 20, '#3c5058']].forEach(([a, w, h, c]) => { put(x + a, y - 45, w, h, c); put(x + a + w - 1, y - 45, 1, h, NIGHT.pale); put(x + a + 2, y - 45 + h, w - 5, 2, c); put(x + a + 3, y - 40, 1, h - 8, NIGHT.mid); });
+  },
   tube(put, x, y) { put(x - 14, y + 2, 28, 3, NIGHT.stone); put(x - 12, y + 5, 24, 1, '#b9d6d6'); } // 통로의 형광등. y는 천장
 };
