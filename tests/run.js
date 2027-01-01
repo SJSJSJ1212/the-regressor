@@ -1426,21 +1426,29 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
       const g = Combat.segment(e.weapon, { x: 0, y: 0 }, 1); S.spin = 0; assert(near(g.x2 / S.scale, g.y2 / S.scale), `${type.id} ${attack.name}의 무기 끝`);
     }
   },
-  '메인 테마는 한 바퀴의 길이만큼 정확히 되풀이되고, 끄면 들리지 않는다'() {
-    const [MusicPlayer, MAIN_THEME] = vm.runInContext('[MusicPlayer, MAIN_THEME]', world), saved = {};
-    assert(fs.existsSync(path.join(root, MAIN_THEME.src)), '음원 파일');
-    const m = new MusicPlayer(MAIN_THEME, { getItem: k => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } });
-    const source = { connect() {}, start(when, at) { this.at = at; }, stop() { this.stopped = true; } };
-    m.audio = { createBufferSource: () => ({ ...source }) };
-    assert.equal(m.level, 0, '타이틀에서는 흐르지 않는다');
-    m.play(null);
-    assert.equal(m.level, MAIN_THEME.volume);
-    m.rewind();
-    const first = m.source;
-    assert(first.loop && first.loopEnd - first.loopStart === MAIN_THEME.length && first.at === first.loopStart + MAIN_THEME.enter && MAIN_THEME.enter < 6, '첫 음(6초) 앞에서 시작한다');
-    m.rewind(); assert(first.stopped && m.source !== first, '다시 시작해도 두 번 겹치지 않는다');
-    m.dim(true); assert(m.level > 0 && m.level < MAIN_THEME.volume);
+  '음악은 정확히 되풀이되고, 스테이지와 보스에 따라 바뀌고, 보스가 절반 약해지면 편곡이 넘어간다'() {
+    const [MusicPlayer, SOUNDTRACK, Soundtrack, Tape] = vm.runInContext('[MusicPlayer, SOUNDTRACK, Soundtrack, Tape]', world), saved = {};
+    for (const [id, t] of Object.entries(SOUNDTRACK)) {
+      assert(t.length > 0 && t.pad >= 1 && t.volume > 0 && t.volume <= 1 && (t.enter ?? 0) < t.length, id);
+      t.layers.forEach(src => assert(fs.existsSync(path.join(root, src)), `${id}의 음원 ${src}`));
+    }
+    const param = () => ({ value: 0, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} }), context = { currentTime: 0, destination: {}, createGain: () => ({ gain: param(), connect() {}, disconnect() {} }) };
+    const m = new MusicPlayer(SOUNDTRACK, { getItem: k => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } });
+    const opened = []; m.open = () => { if (m.context && m.track) opened.push(m.name); m.tape = m.track && { closed: 0, close() { this.closed++; }, out: { to() {} }, intensity(i, s) { this.at = [i, s]; } }; };
+    const boss = { type: {}, anatomy: { vitality: 1 } }, stage = { locked: false, boss };
+    m.unlock(context); assert.equal(m.level, 0, '타이틀에서는 조용하다');
+    const go = () => { Soundtrack.follow(m, stage); return m.name; };
+    assert.equal(go(), 'street'); go(); go(); assert.deepEqual(opened, ['street'], '같은 곡을 다시 틀지 않는다');
+    stage.locked = true; assert.equal(go(), 'street', '곡이 없는 보스는 스테이지의 곡이 이어진다');
+    const old = m.tape; boss.type.music = 'demonKing'; assert.equal(go(), 'demonKing'); assert.equal(old.closed, 1); assert.equal(m.stage, 0);
+    boss.anatomy.vitality = 0.51; go(); assert.equal(m.stage, 0);
+    boss.anatomy.vitality = 0.5; go(); assert.equal(m.stage, 1); assert.deepEqual([...m.tape.at], [1, SOUNDTRACK.demonKing.blend]);
+    boss.anatomy.vitality = 1; go(); assert.equal(m.stage, 0, '회귀하면 처음 편곡으로'); assert.equal(opened.length, 2, '곡은 끊기지 않는다');
+    stage.locked = false; stage.music = null; assert.equal(go(), null); assert.equal(m.level, 0);
+    stage.music = 'street'; go(); m.dim(true); assert(m.level > 0 && m.level < SOUNDTRACK.street.volume);
     m.toggleMute(); assert.equal(m.level, 0); assert.equal(saved['regressor.music-muted'], '1');
+    const tape = new Tape(context, SOUNDTRACK.demonKing, () => new Promise(() => {}), () => {});
+    tape.intensity(1, 8); context.currentTime = 4; assert.deepEqual(tape.layers.map(l => l.mix.value).join(), '0.5,0.5', '절반쯤 넘어가면 두 편곡이 반씩');
   },
 };
 

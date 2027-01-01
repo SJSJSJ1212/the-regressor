@@ -24,7 +24,7 @@ const record = new PlayRecord();
 let shots = [];   // 날아다니는 화살
 let ended = false; // 끝 화면을 이미 보여줬는지
 const camera = new Camera(VIEW_W, VIEW_H);
-const sound = new SoundPlayer(SOUNDS, storage), music = new MusicPlayer(MAIN_THEME, storage);
+const sound = new SoundPlayer(SOUNDS, storage), music = new MusicPlayer(SOUNDTRACK, storage);
 const slow = new SlowMotion(), hitStop = new HitStop();
 Feedback.init(sound, slow, hitStop, camera.shake);
 let regression, learning, learningSystem; // 캐릭터마다 따로 기억한다. startGame이 만든다
@@ -82,14 +82,13 @@ function startGame(character) {
   Hud.reset();
   restart();
   title.close();
-  music.play(sound.audio); // 첫 스테이지에 들어서는 순간 메인 테마가 흐른다
+  stage.fights.forEach(f => music.prepare(f.boss.type.music));
   Input.clear();
 }
 function toTitle() {
   openPanel(null);
   restart();
   title.open('title');
-  music.stop();
 }
 function restart() {
   slow.clear();
@@ -187,6 +186,7 @@ function toggleMusic() {
 }
 
 function update(dt) {
+  if (title.isOpen) music.play(null); else Soundtrack.follow(music, stage); // 장면에 맞는 음악
   if (title.isOpen) { // 타이틀에서는 메뉴와 비만 움직인다
     Scenery.update(dt, titleCamera());
     if ($('code').hidden) TitleView.control(title); // 코드창이 열려 있으면 글자 입력이 메뉴를 건드리지 않게
@@ -352,7 +352,7 @@ $('swap').onclick = () => { openPanel(null); if (!player.swapWeapon()) Hud.say(p
 $('hitbox').onclick = () => { showHitbox = !showHitbox; openPanel(null); };
 $('forget').onclick = () => { learning.forget(); openPanel(null); Hud.say('공격의 경험을 지웠습니다'); };
 new ResizeObserver(resize).observe($('screen')); // 창 크기뿐 아니라 레이아웃이 바뀌어도 캔버스 해상도를 맞춘다
-['keydown', 'pointerdown'].forEach(type => addEventListener(type, () => { sound.unlock(); if (music.wanted && !music.ready) music.play(sound.audio); }));
+['keydown', 'pointerdown'].forEach(type => addEventListener(type, () => { sound.unlock(); music.unlock(sound.audio); }));
 
 Input.attach(window);
 Scenery.calm = calmMotion.matches;
