@@ -1,5 +1,7 @@
 // 효과음 데이터. 숫자를 바꾸면 소리가 바뀐다. (형식 설명은 engine/sound.js)
-const layer = (wave, from, to, time, gain, delay) => ({ wave, from, to, time, gain, delay });
+const layer = (wave, from, to, time, gain, delay, rise) => ({ wave, from, to, time, gain, delay, rise });
+const crack = (wave, from, to, time, gain, delay = 0) => layer(wave, from, to, time, gain, delay, 0);     // 맞는 순간 바로 터지는 소리
+const whoosh = (wave, from, to, time, gain, delay = 0) => layer(wave, from, to, time, gain, delay, 0.5);  // 날이 지나가는 한가운데에서 가장 커지는 소리
 const SOUNDS = {
   step: [layer('noise', 500, 220, 0.06, 0.4)],
   jump: [layer('triangle', 240, 470, 0.12, 0.2), layer('noise', 700, 1400, 0.08, 0.1)],
@@ -15,7 +17,7 @@ const SOUNDS = {
   pickUp: [layer('triangle', 760, 1180, 0.12, 0.25)],
   vault: [layer('noise', 500, 2300, 0.26, 0.4), layer('sine', 130, 70, 0.12, 0.4)],
   fracture: [layer('noise', 2600, 500, 0.07, 0.9), layer('square', 210, 60, 0.09, 0.3)], // 뼈가 부러지는 소리
-  hurt: [layer('noise', 1300, 200, 0.22, 0.8), layer('sine', 170, 50, 0.3, 0.6)],
+  hurt: [crack('noise', 1100, 160, 0.16, 0.9), crack('sine', 165, 44, 0.26, 0.9), crack('triangle', 340, 120, 0.12, 0.25)], // 내가 맞은 소리는 낮고 둔하다
   dash: [layer('noise', 600, 3200, 0.2, 0.45)],
   weave: [layer('noise', 1100, 4200, 0.15, 0.4), layer('sine', 620, 980, 0.12, 0.1)],
   evade: [layer('noise', 5200, 1500, 0.22, 0.35), layer('sine', 1180, 1560, 0.2, 0.14)], // 날이 스쳐 가는 소리
@@ -31,14 +33,19 @@ const SOUNDS = {
   sever: [layer('noise', 3400, 300, 0.2, 0.9), layer('sine', 130, 40, 0.3, 0.7)],
   timeAnchor: [],  // 결과에 따라 save나 deny가 울린다
   swap: [layer('triangle', 640, 980, 0.09, 0.22), layer('noise', 2600, 1200, 0.07, 0.25)],
-  swing: [layer('noise', 1300, 3400, 0.12, 0.35)],
-  swingHeavy: [layer('noise', 700, 2600, 0.2, 0.55), layer('triangle', 170, 80, 0.18, 0.2)],
-  hit: [layer('noise', 2600, 700, 0.09, 0.7), layer('square', 210, 80, 0.09, 0.22), layer('triangle', 1900, 1200, 0.16, 0.12)],
-  hitHeavy: [layer('noise', 1800, 260, 0.2, 0.9), layer('sine', 150, 42, 0.28, 0.8), layer('triangle', 1500, 800, 0.3, 0.16)],
+  swing: [whoosh('noise', 1500, 4600, 0.14, 0.5), whoosh('noise', 5200, 7800, 0.1, 0.16)], // 길이는 휘두르는 시간에 맞춰진다
+  swingHeavy: [whoosh('noise', 520, 2600, 0.18, 0.8), whoosh('noise', 3600, 6200, 0.13, 0.2), whoosh('triangle', 150, 70, 0.18, 0.3)],
+  hit: [crack('noise', 1700, 380, 0.08, 0.85), crack('sine', 190, 62, 0.12, 0.7), crack('triangle', 1900, 1250, 0.14, 0.1)],
+  hitHeavy: [crack('noise', 1300, 180, 0.18, 1), crack('sine', 150, 36, 0.3, 1), crack('square', 88, 40, 0.1, 0.25), crack('triangle', 1500, 800, 0.28, 0.14)],
+  // 상처의 종류. 위의 타격음에 겹쳐 난다
+  cut: [crack('noise', 7200, 2600, 0.07, 0.6), crack('noise', 4200, 1300, 0.13, 0.3, 0.015), crack('triangle', 3100, 2200, 0.1, 0.1)],   // 얇은 날이 스윽 베고 지나간다
+  pierce: [crack('noise', 5200, 700, 0.045, 0.8), crack('sine', 420, 90, 0.07, 0.5), crack('noise', 1200, 320, 0.1, 0.35, 0.04)],         // 짧게 푹 꽂히고 빠진다
+  blunt: [crack('sine', 110, 40, 0.18, 0.9), crack('noise', 620, 120, 0.12, 0.8)],                                                         // 퍽 하고 울린다
+  groundHit: [crack('sine', 84, 30, 0.24, 0.8), crack('noise', 480, 80, 0.2, 0.6), layer('noise', 2200, 900, 0.16, 0.12, 0.05)],           // 땅을 친 뒤 돌조각이 구른다
   enemyReady: [layer('triangle', 620, 640, 0.07, 0.16), layer('triangle', 470, 480, 0.09, 0.16, 0.1)], // 시계 초침
-  enemySwing: [layer('noise', 420, 1700, 0.22, 0.65), layer('sawtooth', 95, 50, 0.2, 0.16)],
-  enemyDown: [layer('noise', 900, 110, 0.6, 0.7), layer('triangle', 520, 70, 0.8, 0.35), layer('sine', 1040, 260, 0.9, 0.12, 0.08)],
-  death: [layer('noise', 1500, 180, 0.3, 0.8), layer('sawtooth', 220, 45, 0.55, 0.28)],
+  enemySwing: [whoosh('noise', 420, 2000, 0.17, 0.85), whoosh('sawtooth', 95, 50, 0.17, 0.18)],
+  enemyDown: [crack('sine', 120, 28, 0.55, 1), crack('noise', 2400, 90, 0.5, 0.9), crack('triangle', 1320, 420, 0.5, 0.22, 0.03), layer('triangle', 620, 70, 0.8, 0.3, 0.05), layer('noise', 5200, 2200, 0.3, 0.14, 0.12), layer('sine', 1040, 260, 0.9, 0.12, 0.1)], // 낮은 한 방, 깨지는 쇠, 흩어지는 태엽
+  death: [crack('noise', 1500, 130, 0.34, 0.95), crack('sine', 130, 30, 0.5, 0.9), layer('sawtooth', 220, 45, 0.55, 0.22)],
   rewind: [layer('sine', 140, 900, 0.45, 0.35), layer('noise', 300, 4200, 0.42, 0.25), layer('triangle', 1320, 1320, 0.3, 0.16, 0.4)],
   save: [layer('triangle', 660, 660, 0.12, 0.25), layer('triangle', 990, 990, 0.25, 0.25, 0.09)],
   deny: [layer('square', 160, 120, 0.13, 0.12)],

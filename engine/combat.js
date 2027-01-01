@@ -26,6 +26,18 @@ const Combat = {
       y2: y1 + Math.cos(weapon.angle) * weapon.length };
   },
 
+  // 날 끝이 움직이는 방향(단위 벡터). 베인 자국과 피가 튀는 방향에 쓴다
+  motion(attack, p, facing) {
+    const at = q => this.segment(this.pathAt(attack, clamp(q, 0, 1)), { x: 0, y: 0 }, facing);
+    const a = at(p - 0.15), b = at(p + 0.15), dx = b.x2 - a.x2, dy = b.y2 - a.y2, d = Math.hypot(dx, dy);
+    return d < 1e-6 ? { x: facing, y: 0 } : { x: dx / d, y: dy / d };
+  },
+  // 휘두르기가 끝날 때 날 끝이 땅에 닿는 공격이면 그 지점, 아니면 null (먼지와 충격파)
+  groundHit(attack, origin, facing) {
+    const { path } = attack, from = this.segment(path[0], origin, facing), to = this.segment(path[path.length - 1], origin, facing);
+    return to.y2 > origin.y - 16 && to.y2 - from.y2 > 60 ? { x: to.x2, y: origin.y } : null;
+  },
+
   // 두 선분이 거리 reach 안에서 만나면 그 지점, 아니면 null
   meeting(a, b, reach) {
     const nearest = (px, py, s) => { // 점에서 가장 가까운 선분 위의 점
@@ -131,7 +143,15 @@ class AttackAction {
     const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
     if (this.phase === 'windup') return Combat.mix(this.from, ready, smooth(p / 0.6)); // 준비 자세로 멈춰 예고
     if (this.phase === 'active') return Combat.pathAt(this.attack, p);
-    return Combat.mix(path[path.length - 1], rest, smooth((p - 0.5) / 0.5));
+    return Combat.mix(this.followThrough(p), rest, smooth((p - 0.4) / 0.6));
+  }
+  // 휘두른 뒤 무기가 관성으로 조금 더 나아갔다가 멈춘 위치. 그림에만 쓰고 판정은 이미 끝났다
+  followThrough(p) {
+    const { path } = this.attack, end = path[path.length - 1], before = path[path.length - 2];
+    const t = 1 - (1 - clamp(p / 0.35, 0, 1)) ** 3, far = (k, most) => clamp((end[k] - before[k]) * 0.16, -most, most);
+    const at = k => ({ x: end.x + far('x', 6) * k, y: end.y + far('y', 5) * k, angle: end.angle + far('angle', 0.34) * k, length: end.length + far('length', 12) * k });
+    const give = [1, 0.5, 0.25].find(k => { const w = at(k); return w.y + Math.cos(w.angle) * w.length < -3; }) ?? 0; // 날이 땅속으로 들어가지 않는 만큼만
+    return at(t * give);
   }
   // 지금 상자에 닿았으면 그 지점, 아니면 null
   contact(origin, facing, box) {

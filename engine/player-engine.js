@@ -59,6 +59,7 @@ class PlayerEngine {
     this.action = null;     // 진행 중인 검 공격
     this.combo = 0;         // 몇 번째 연타인지
     this.comboLeft = 0;     // 연타가 이어지는 남은 시간
+    this.held = null;       // 공격하는 동안 무기 위치에 손을 맞춘 자세
     this.stride = 0;        // 발소리를 내기 위한 이동 거리
     this.anim = new Animator(this.character.look.clips, 'idle');
   }
@@ -287,7 +288,7 @@ class PlayerEngine {
   }
   // 공격에 맞았다 (blow: engine/damage.js). 얼마나 다치는지는 무기와 몸이 정한다. 쓰러졌으면 true
   takeHit(blow) {
-    const { dir, momentum, attack } = blow, { guard } = this.character;
+    const { dir, momentum, attack } = blow, { guard } = this.character, feel = HitFeel.of(attack), hit = { dir, feel, at: blow.at, hitStop: feel.hitStop, target: this };
     const blocked = this.guarding && dir !== this.facing && attack.canGuard !== false; // 앞에서 온 공격만 막는다
     const wound = this.anatomy.receive(blow, blocked ? guard : guardOf(this));
     if (wound.severed) {
@@ -297,7 +298,7 @@ class PlayerEngine {
     if (wound.fatal) { this.die(dir, momentum); return true; }
     if (blocked) {
       Body.push(this, dir * momentum * 0.5);
-      this.emit('guard', { dir, hitStop: attackValue(attack, 'hitStop') });
+      this.emit('guard', hit);
       this.loosen(attackValue(attack, 'posture') * guard.posture);
       return false;
     }
@@ -308,7 +309,8 @@ class PlayerEngine {
       Body.push(this, dir * momentum * WeaponPhysics.shove(blow.weapon));
     }
     this.combo %= this.combos.length; // 콤보가 짧은 것으로 바뀌었을 수 있다
-    this.emit('hurt', { dir, text: wound.text, hitStop: attackValue(attack, 'hitStop') });
+    Body.flinch(this, dir, 120 + 80 * feel.weight);
+    this.emit('hurt', { ...hit, text: wound.text });
     if (wound.fractured) this.emit('fracture', { height: this.h });
     this.loosen(attackValue(attack, 'posture'));
     return false;
@@ -340,35 +342,46 @@ class PlayerEngine {
     this.emit('step');
   }
 
+  get pose() { return this.held ?? this.anim.pose; } // 지금 보여 줄 자세
   animate(dt) {
+    this.held = null;
     if (this.action) { this.animateAttack(dt); return; }
     const a = this.anim, m = this.character.move;
-    const [wanted, fade] = this.state.current.clip(this), clip = this.anatomy.clip(wanted);
+    const [wanted, fade, snap] = this.state.current.clip(this), clip = this.anatomy.clip(wanted);
     const name = clip === 'run' && Math.abs(this.vx) < m.speed * 0.68 ? 'walk' : clip; // 다리를 다쳤거나 막 출발했으면 걷는다
-    a.play(name, fade);
+    a.play(name, fade, false, snap);
     // 발이 미끄러져 보이지 않게 달리는 속도에 맞춰 재생
-    const pace = { run: m.speed, walk: 150, guardWalk: 130 }[name];
-    a.update(dt, pace ? Math.max(0.4, Math.abs(this.vx) / pace) : 1);
+    this.playPaced(name, dt);
+  }
+  playPaced(name, dt) {
+    const pace = { run: this.character.move.speed, walk: 150, guardWalk: 130 }[name];
+    this.anim.update(dt, pace ? Math.max(0.4, Math.abs(this.vx) / pace) : 1);
   }
   animateAttack(dt) {
     const { phase, progress, attack } = this.action;
-    if (phase === 'windup') this.anim.play(attack.clips.ready, attack.windup);
-    else if (phase === 'active') this.anim.play(attack.clips.strike, attack.active * 0.8);
-    else if (progress > 0.5) this.anim.play('idle', attack.recovery * 0.5);
-    this.anim.update(dt);
+    if (phase === 'windup') this.anim.play(attack.clips.ready, attack.windup * 0.75); // 힘을 모은 자세로 잠깐 멈췄다가
+    else if (phase === 'active') this.anim.play(attack.clips.strike, attack.active * 0.7, false, true); // 단번에 휘두르고
+    else if (progress > 0.4) { // 다음 행동(서기, 걷기, 떨어지기)으로 서서히 풀린다
+      const next = !this.grounded ? 'fall' : Math.abs(this.vx) > 60 && this.inputDir ? 'walk' : 'idle';
+      this.anim.play(this.anatomy.clip(next), attack.recovery * 0.55);
+    }
+    this.playPaced(this.anim.name, dt);
     const { rest } = this, w = this.action.weapon(rest); // 검은 실제 판정과 같은 각도로 그린다
     this.anim.pose = { ...this.anim.pose, sword: w.angle, blade: w.length / rest.length };
+    const { look } = this.character, smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+    const follow = phase === 'windup' ? smooth(progress / 0.6) : phase === 'active' ? 1 : 1 - smooth((progress - 0.35) / 0.5);
+    this.held = look.reach ? look.reach(this.anim.pose, w, follow, look.scale) : null; // 손도 판정이 있는 자리를 쥔다
   }
   draw(ctx, alpha) {
     const x = lerp(this.prevX, this.x, alpha) + this.w / 2;
     const y = lerp(this.prevY, this.y, alpha) + this.h;
-    this.character.look.draw(ctx, x, y, this.turn, Body.leaned(this.anim.pose, this), this.drawing);
+    this.character.look.draw(ctx, x, y, this.turn, Body.leaned(this.pose, this), this.drawing);
   }
   get drawing() { return { look: this.character.look, weapon: this.arms.held, spin: this.vault ? this.vault.spin : 0, missing: this.anatomy.missing,
     flow: { x: this.lagVx * this.facing, y: this.grounded ? 0 : this.vy, time: this.anim.time } }; } // flow: 옷자락과 머리카락이 날리는 방향(px/s)
   // 지금 모습을 기억해 두었다가 잔상으로 그리는 함수. tint: 한 가지 색으로 칠할 때
   afterimage(tint) {
-    const { x, y } = this.origin, { turn, drawing, character } = this, { pose } = this.anim;
+    const { x, y } = this.origin, { turn, drawing, character } = this, { pose } = this;
     return ctx => character.look.draw(ctx, x, y, turn, pose, { ...drawing, tint });
   }
 }

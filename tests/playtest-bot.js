@@ -2,7 +2,7 @@
 // 실행: node tests/playtest-bot.js [판 수] [캐릭터]     화면이 없으므로 '재미'가 아니라 '수치'만 알 수 있다
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const files = [...html.matchAll(/src="([^"]+)"/g)].map(m => m[1]).filter(f => !/main|title|hud|inventory|feedback|scenery|sound/.test(f));
+const files = [...html.matchAll(/src="([^"]+)"/g)].map(m => m[1]).filter(f => !/main|title|hud|inventory|feedback|scenery|sound|pixel\/ui/.test(f));
 const box = vm.createContext({ console });
 for (const f of files) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), box, { filename: f });
 const G = vm.runInContext('({ Input, PlayerEngine, Characters, KEYS, Stage, buildLevel, TILE, CollisionWorld, Regression, AttackLearning, LearningSystem, LEARNING_STAGES, LEARNING, SlowMotion, ENEMY_TYPES, Events, Projectile, PlayRecord, updateEnemies, resolveBattle, Combat })', box);

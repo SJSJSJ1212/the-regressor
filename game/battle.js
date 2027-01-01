@@ -4,9 +4,15 @@ const segmentOf = who => Combat.segment(Combat.pathAt(who.action.attack, who.act
 const CLASH_POSTURE = 0.5; // 무기가 부딪쳤을 때 서로 받는 자세 피해의 비율
 // 때린 쪽의 무기, 속도, 힘과 맞은 높이를 모아 타격을 만든다 (engine/damage.js)
 const learnFrom = enemy => Events.emit('experienced', { enemyType: enemy.type, attack: enemy.action.attack }); // 이 공격을 몸으로 겪었다
+// 맞은 자국: 무기가 몸에 닿은 자리와 무기가 지나가는 방향. 이펙트에만 쓴다
+function markOf(who, target, contact) {
+  const { attack, progress } = who.action, inside = target.w * 0.3;
+  const way = who.way ?? Combat.motion(attack, progress, who.facing); // 화살은 날아가던 방향(way)을 스스로 알려준다
+  return { x: clamp(contact.x, target.x + inside, target.x + target.w - inside), y: clamp(contact.y, target.y + 8, target.y + target.h - 12), way };
+}
 function blowFrom(who, target, contact, dir, momentum, source = null) {
   const { attack } = who.action;
-  return { weapon: who.arms.held, attack, speed: WeaponPhysics.speed(attack), power: who.anatomy.scale('power') * who.action.force,
+  return { at: markOf(who, target, contact), weapon: who.arms.held, attack, speed: WeaponPhysics.speed(attack), power: who.anatomy.scale('power') * who.action.force,
     height: (contact.y - target.y) / target.h, dir, momentum, source };
 }
 const isSwinging = who => who.action && who.action.phase === 'active' && !who.action.landed;
@@ -40,10 +46,11 @@ function hitEnemy(player, enemy) {
   const contact = player.action?.contact(player.origin, player.facing, enemy);
   if (!contact) return;
   player.action.landed = true;
-  const { attack } = player.action;
+  const { attack } = player.action, feel = HitFeel.of(attack);
   const warded = enemy.warding; // 빈틈이 없는 상대: 불꽃만 튄다
-  Events.emit(warded ? 'deflect' : attack.heavy ? 'hitHeavy' : 'hit', { ...hitPoint(enemy, player.facing), hitStop: attackValue(attack, 'hitStop') });
-  enemy.takeHit(blowFrom(player, enemy, contact, player.facing, player.swingMomentum * WeaponPhysics.knock));
+  const blow = blowFrom(player, enemy, contact, player.facing, player.swingMomentum * WeaponPhysics.knock);
+  Events.emit(warded ? 'deflect' : attack.heavy ? 'hitHeavy' : 'hit', { ...hitPoint(enemy, player.facing), at: blow.at, feel, target: enemy, hitStop: feel.hitStop * (warded ? 0.7 : 1) }); // 막힌 공격은 덜 멈춘다
+  enemy.takeHit(blow);
 }
 // 닿는 순간 패링 중이고 상대를 보고 있으면 성공
 function parryAttack(player, enemy) {
@@ -75,10 +82,11 @@ function hitPlayer(player, enemy) {
   learnFrom(enemy);
   const dir = Math.sign(player.origin.x - enemy.origin.x) || 1;
   // 쓰러지는지는 캐릭터의 신체와 맞은 부위가 정한다. 회귀자의 몸은 보통 사람이라 급소에 맞으면 한 번에 쓰러진다
-  const fell = player.takeHit(blowFrom(enemy, player, contact, dir, enemy.swingMomentum, enemy.type));
+  const blow = blowFrom(enemy, player, contact, dir, enemy.swingMomentum, enemy.type), feel = HitFeel.of(blow.attack);
+  const fell = player.takeHit(blow);
   enemy.struck?.(); // 화살은 맞으면 사라진다
   if (!fell) return;
-  Events.emit('death', { ...hitPoint(player, dir), enemyType: enemy.type, attack: enemy.action.attack, hitStop: 0.08 });
+  Events.emit('death', { ...hitPoint(player, dir), enemyType: enemy.type, attack: enemy.action.attack, at: blow.at, feel, target: player, hitStop: 0.1 });
 }
 // 몸을 비트는 동안 공격이 닿으면 흘려 보낸다. 그 휘두르기는 끝난 것으로 보고, 짧은 무적과 위빙 상태를 얻는다
 function weaveAttack(player, enemy) {

@@ -23,6 +23,7 @@ class Projectile {
   get tip() { return { x: this.x + 2, y: this.y + 2 }; }
   get flying() { return !this.action.landed && !this.stuck && !this.gone; }
   get origin() { return { x: this.tip.x - this.facing * 60, y: this.tip.y }; } // 날아온 쪽
+  get way() { const d = Math.hypot(this.vx, this.vy) || 1; return { x: this.vx / d, y: this.vy / d }; } // 날아가는 방향
   get swingMomentum() { return WEAPONS.arrow.mass * Math.abs(this.vx) * 8; }
   contact(box) {
     if (!this.flying) return null;

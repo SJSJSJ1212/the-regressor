@@ -24,7 +24,7 @@ const ATTACKS = {
     id: 'thrust', name: '찌르기', kind: 'line',
     windup: 0.55, active: 0.13, recovery: 0.75,
     direction: 'front', range: { min: 90, max: 215 }, radius: 8, canStep: true,
-    damage: 1, force: { pierce: 1, blunt: 0.2 }, stun: 'medium', posture: 30, hitStop: 0.06, superArmor: true, hardness: 1,
+    damage: 1, force: { pierce: 1, blunt: 0.2 }, stun: 'medium', posture: 30, hitStop: 0.07, superArmor: true, hardness: 1,
     ready: { x: -45, y: -62, angle: FRONT, length: 110 },
     clips: { ready: 'thrustReady', strike: 'thrustStrike' },
     path: [
@@ -36,7 +36,7 @@ const ATTACKS = {
     id: 'slam', name: '내려치기', kind: 'overhead',
     windup: 0.7, active: 0.16, recovery: 1.1,
     direction: 'front', range: { min: 0, max: 150 }, radius: 10, canStep: false,
-    damage: 1, force: { cut: 0.5, blunt: 0.8 }, stun: 'heavy', posture: 45, hitStop: 0.08, superArmor: true, hardness: 1.1,
+    damage: 1, force: { cut: 0.5, blunt: 0.8 }, stun: 'heavy', posture: 45, hitStop: 0.1, superArmor: true, hardness: 1.1,
     ready: { x: 6, y: -120, angle: 3.6, length: 160 },
     clips: { ready: 'slamReady', strike: 'slamStrike' },
     path: [
@@ -48,7 +48,7 @@ const ATTACKS = {
     id: 'sweep', name: '횡베기', kind: 'wide',
     windup: 0.65, active: 0.26, recovery: 0.85,
     direction: 'both', range: { min: 0, max: 190 }, radius: 9, canStep: true,
-    damage: 1, force: { cut: 0.8, blunt: 0.3 }, stun: 'medium', posture: 35, hitStop: 0.07, superArmor: true, hardness: 1,
+    damage: 1, force: { cut: 0.8, blunt: 0.3 }, stun: 'medium', posture: 35, hitStop: 0.08, superArmor: true, hardness: 1,
     ready: { x: -8, y: -38, angle: FRONT * 3, length: 200 },
     clips: { ready: 'sweepReady', strike: 'sweepStrike' },
     path: [ // 옆에서 본 회전이라 길이가 -(뒤) → +(앞)로 변한다
@@ -61,7 +61,7 @@ const ATTACKS = {
   chop: {
     id: 'chop', name: '내려베기', kind: 'overhead', windup: 0.55, active: 0.12, recovery: 0.8,
     direction: 'front', range: { min: 0, max: 100 }, radius: 8, canStep: false,
-    force: { cut: 0.9, blunt: 0.2 }, stun: 'medium', posture: 22, hitStop: 0.05, superArmor: true, lunge: { x: 26 },
+    force: { cut: 0.9, blunt: 0.2 }, stun: 'medium', posture: 22, hitStop: 0.06, superArmor: true, lunge: { x: 26 },
     ready: { x: 0, y: -84, angle: 3.7, length: 76 }, clips: { ready: 'highReady', strike: 'highStrike' },
     path: [{ at: 0, x: 0, y: -84, angle: 3.7, length: 76 }, { at: 1, x: 20, y: -52, angle: 1.05, length: 82 }]
   },
@@ -98,7 +98,7 @@ const ATTACKS = {
   pierce: { // 붉은 빛: 막을 수 없다
     id: 'pierce', name: '꿰뚫기', kind: 'line', windup: 0.8, active: 0.14, recovery: 1.1, canParry: false, canGuard: false,
     direction: 'front', range: { min: 90, max: 260 }, radius: 9, canStep: true,
-    damage: 1.2, force: { pierce: 1, blunt: 0.3 }, stun: 'heavy', posture: 30, hitStop: 0.07, superArmor: true, lunge: { x: 70 },
+    damage: 1.2, force: { pierce: 1, blunt: 0.3 }, stun: 'heavy', posture: 30, hitStop: 0.085, superArmor: true, lunge: { x: 70 },
     ready: { x: -44, y: -56, angle: FRONT, length: 112 }, clips: { ready: 'lineReady', strike: 'lineStrike' },
     path: [{ at: 0, x: -44, y: -56, angle: FRONT, length: 112 }, { at: 1, x: 40, y: -58, angle: FRONT, length: 172 }]
   },
@@ -131,7 +131,7 @@ const ATTACKS = {
   bossCleave: { // 강공격: 느리지만 아프다. 패링하면 크게 무너진다
     id: 'bossCleave', name: '자정 내려치기', kind: 'overhead', windup: 0.85, active: 0.16, recovery: 1.15,
     direction: 'front', range: { min: 0, max: 190 }, radius: 11, canStep: false,
-    force: { cut: 0.6, blunt: 0.7 }, stun: 'heavy', posture: 40, hitStop: 0.08, superArmor: true, hardness: 1.1, lunge: { x: 40 },
+    force: { cut: 0.6, blunt: 0.7 }, stun: 'heavy', posture: 40, hitStop: 0.1, superArmor: true, hardness: 1.1, lunge: { x: 40 },
     ready: { x: 4, y: -146, angle: 3.6, length: 170 }, clips: { ready: 'slamReady', strike: 'slamStrike' },
     path: [{ at: 0, x: 4, y: -146, angle: 3.6, length: 170 }, { at: 1, x: 30, y: -86, angle: 1.12, length: 185 }]
   },
@@ -159,21 +159,21 @@ const ATTACKS = {
   bossCharge: { // 돌진: 멀리 있어도 안전하지 않다. 위빙, 점프로 밟기, 패링
     id: 'bossCharge', name: '시침 돌진', kind: 'line', windup: 0.75, active: 0.34, recovery: 1.05,
     direction: 'front', range: { min: 210, max: 620 }, radius: 10, canStep: true,
-    damage: 2.2, force: { pierce: 1, blunt: 0.4 }, stun: 'heavy', posture: 34, hitStop: 0.07, superArmor: true, lunge: { x: 300, aim: { min: 160, max: 460, short: 120 } },
+    damage: 2.2, force: { pierce: 1, blunt: 0.4 }, stun: 'heavy', posture: 34, hitStop: 0.09, superArmor: true, lunge: { x: 300, aim: { min: 160, max: 460, short: 120 } },
     ready: { x: -54, y: -64, angle: FRONT, length: 135 }, clips: { ready: 'thrustReady', strike: 'thrustStrike' },
     path: [{ at: 0, x: -20, y: -64, angle: FRONT, length: 150 }, { at: 1, x: 56, y: -62, angle: FRONT, length: 195 }]
   },
   bossLeap: { // 점프 공격: 뛰어오를 때 본 자리에 떨어진다. 움직이면 빗나간다
     id: 'bossLeap', name: '종탑 낙하', kind: 'overhead', windup: 0.6, active: 0.62, recovery: 1.2, below: 0.75,
     direction: 'front', range: { min: 170, max: 560 }, radius: 12, canStep: false,
-    damage: 1.6, force: { cut: 0.6, blunt: 0.9 }, stun: 'heavy', posture: 45, hitStop: 0.09, superArmor: true, lunge: { x: 260, jump: true, aim: { min: 80, max: 460, short: 95 } },
+    damage: 1.6, force: { cut: 0.6, blunt: 0.9 }, stun: 'heavy', posture: 45, hitStop: 0.1, superArmor: true, lunge: { x: 260, jump: true, aim: { min: 80, max: 460, short: 95 } },
     ready: { x: 4, y: -140, angle: 3.5, length: 165 }, clips: { ready: 'slamReady', strike: 'slamStrike' },
     path: [{ at: 0, x: 4, y: -146, angle: 3.5, length: 165 }, { at: 0.72, x: 4, y: -146, angle: 3.7, length: 165 }, { at: 1, x: 30, y: -80, angle: 1.1, length: 185 }]
   },
   bossReap: { // 붉은 빛: 막을 수 없다. 위빙하거나 밟고 넘는다
     id: 'bossReap', name: '시간 거두기', kind: 'wide', windup: 0.95, active: 0.24, recovery: 1.2, canParry: false, canGuard: false,
     direction: 'both', range: { min: 0, max: 210 }, radius: 11, canStep: true,
-    damage: 0.9, force: { cut: 0.9, blunt: 0.4 }, stun: 'heavy', posture: 40, hitStop: 0.08, superArmor: true,
+    damage: 0.9, force: { cut: 0.9, blunt: 0.4 }, stun: 'heavy', posture: 40, hitStop: 0.095, superArmor: true,
     ready: { x: -8, y: -46, angle: FRONT * 3, length: 210 }, clips: { ready: 'sweepReady', strike: 'sweepStrike' },
     path: [{ at: 0, x: -8, y: -46, angle: FRONT, length: -210 }, { at: 1, x: 14, y: -42, angle: FRONT, length: 255 }]
   }

@@ -1,7 +1,7 @@
 // 모든 플레이어 캐릭터가 함께 쓰는 상태. 수치는 전부 p.character(Character Data)에서 읽는다.
 // 모든 캐릭터가 쓸 새 동작(벽타기, 사다리 등)은 여기에, 한 캐릭터만의 동작은 그 캐릭터의 states에 추가한다.
 //   allow      이 상태에서 할 수 있는 행동 (move, jump, dash, weave, attack, parry, skill, climb)
-//   clip       보여줄 동작 [이름, 전환 시간]
+//   clip       보여줄 동작 [이름, 전환 시간, 확 바뀌는 동작인지(animation.js의 snap)]
 //   moveScale  이동 속도 비율 (생략하면 1)
 //   gravity    공중에서의 중력 배율을 직접 정할 때
 //   lockFacing true면 움직여도 바라보는 방향이 바뀌지 않는다
@@ -15,11 +15,11 @@ const airborne = p => p.grounded ? 'land' : locomotion(p);
 const settleFeet = (p, dt) => Body.drive(p, 0, p.character.move.force, dt);
 
 const PLAYER_STATES = {
-  idle: { allow: FREE, next: locomotion, clip: () => ['idle', 0.16] },
+  idle: { allow: FREE, next: locomotion, clip: () => ['idle', 0.24] },
   run: { allow: FREE, next: locomotion,
     clip: p => {
       if (Math.abs(p.vx) > 60 && (!p.inputDir || p.inputDir * p.vx < 0)) return ['skid', 0.07]; // 미끄러지며 멈춘다
-      return ['run', 0.12]; // 느리면 걷는 동작이 된다 (player-engine.js의 animate)
+      return ['run', 0.14]; // 느리면 걷는 동작이 된다 (player-engine.js의 animate)
     } },
   jump: { allow: AIR, next: airborne, clip: () => ['jump', 0.08] },
   fall: { allow: AIR, next: airborne, clip: () => ['fall', 0.16] },
@@ -28,7 +28,7 @@ const PLAYER_STATES = {
     next: (p, time) => time >= p.landLag || !p.grounded ? locomotion(p) : null },
 
   // 대시: 이동 기술. 짧게 돌진한다. 무적은 없다
-  dash: { allow: ['jump'], gravity: () => 0, clip: () => ['dash', 0.05],
+  dash: { allow: ['jump'], gravity: () => 0, clip: () => ['dash', 0.06, true],
     enter(p) {
       p.facing = p.inputDir || p.facing;
       p.comboLeft = 0;
@@ -70,11 +70,14 @@ const PLAYER_STATES = {
       p.action.update(dt);
       const { attack, phase } = p.action;
       if (before === 'windup' && phase === 'active') {
-        p.emit(attack.heavy ? 'swingHeavy' : 'swing');
+        p.emit(attack.heavy ? 'swingHeavy' : 'swing', { feel: HitFeel.of(attack), seconds: attack.active, grounded: p.grounded });
         if (p.grounded) p.vx = p.facing * Math.max(attack.step, p.vx * p.facing); // 발을 내딛는다
       }
-      if (before === 'active' && phase !== 'active') // 무기의 운동량이 몸을 끌고 간다
+      if (before === 'active' && phase !== 'active') { // 무기의 운동량이 몸을 끌고 간다
         Body.push(p, p.facing * p.swingMomentum * WeaponPhysics.carry);
+        const ground = attack.heavy && p.grounded && Combat.groundHit(attack, p.origin, p.facing);
+        if (ground) p.emit('groundHit', { ...ground, feel: HitFeel.of(attack) });
+      }
     },
     exit(p) { p.action = null; },
     next: p => p.action.phase === 'done' ? locomotion(p) : null },
@@ -103,18 +106,18 @@ const PLAYER_STATES = {
     next: (p, time) => time >= p.character.climb.hang + p.character.climb.pull ? 'idle' : null },
 
   // 무기가 튕겨 나가 자세가 무너졌다
-  recoil: { allow: [], clip: () => ['recoil', 0.04],
+  recoil: { allow: [], clip: () => ['recoil', 0.07, true],
     update: settleFeet,
     next: (p, time) => time >= p.character.combat.recoilTime ? locomotion(p) : null },
 
   // 맞았지만 쓰러지지 않았다 (부위 손상은 anatomy에 남는다). 이 동안에도 무적은 아니다
-  hurt: { allow: [], clip: () => ['hurt', 0.04],
+  hurt: { allow: [], clip: () => ['hurt', 0.07, true],
     enter(p) { p.action = null; p.comboLeft = 0; },
     update: settleFeet,
     next: (p, time) => time >= p.stunTime ? locomotion(p) : null },
 
   // 자세가 무너졌다: 큰 경직. 끝나면 자세가 다시 찬다. 처형 시스템은 p.broken을 확인하면 된다
-  broken: { allow: [], clip: () => ['recoil', 0.06],
+  broken: { allow: [], clip: () => ['recoil', 0.09, true],
     enter(p) { p.action = null; p.comboLeft = 0; p.emit('postureBreak', { height: p.h }); },
     exit(p) { p.posture.refill(); },
     update: settleFeet,

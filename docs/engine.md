@@ -49,6 +49,21 @@
 구간의 단위는 준비 0~1, 휘두르기 1~2, 빈틈 2~3입니다. 예: `cancel: { parry: [[0, 0.6], [2.2, 3]] }`
 자세가 무너졌는지는 플레이어와 적 모두 `broken`으로 확인합니다. 처형 시스템은 이 값에 연결합니다.
 
+## 타격감
+공격 데이터의 `hitStop`(초)만 정하면 `HitFeel.of(attack)`이 나머지를 맞춥니다: 무게(0.03초면 0, 0.11초면 1), 화면 흔들림, 이펙트 크기, 소리의 높낮이와 크기.
+상처의 종류(`cut`, `pierce`, `blunt`)는 `force`에서 나옵니다. 흔들림만 따로 정하려면 공격에 `shake`(px)를 적습니다.
+
+| 바꾸고 싶은 것 | 고칠 곳 |
+|---|---|
+| 일어난 일마다 나오는 이펙트, 슬로우모션, 색 | `game/feedback.js` |
+| 타격 자국의 모양 (스프라이트로 바꿀 때도) | `engine/effects.js`의 `Effects.marks.cut`, `pierce`, `blunt` |
+| 검 궤적의 모양 | `Effects.drawTrail`. 위치는 `Trail`이 공격의 `path`에서 계산합니다 |
+| 소리 | `game/sounds.js`. `cut`, `pierce`, `blunt`는 타격음에 겹칩니다 |
+
+- 이펙트는 `Brush`(poly, blade, dot, ring)로만 그립니다. 픽셀 그림에서는 저절로 점의 칸에 맞습니다.
+- 새 모델은 `look.draw`만 만들면 타격감이 모두 적용됩니다. 사람 뼈대(`humanoidJoints`)를 쓰면 `look.reach: humanoidReach`로 손이 무기 판정의 위치를 따라갑니다. 뼈대가 다르면 생략합니다.
+- 타격 이벤트(`hit`, `hitHeavy`, `hurt`, `death`, `enemyDown`)에는 `at`(맞은 자리 `x, y`, 무기가 지나간 방향 `way`), `feel`, `target`이 들어 있습니다. 피를 흘리거나 떨어져 쓰러진 `enemyDown`에는 없습니다.
+
 ## 메뉴 (`engine/menu.js`, `game/title.js`)
 화면과 항목이 모두 데이터입니다. Continue, New Game+, DLC는 `TITLE_SCREENS.title.items`에 한 줄씩 추가합니다.
 `show`로 숨기고, `locked`로 잠그고, `go`로 다른 화면에 연결하고, `run`으로 할 일을 정합니다.

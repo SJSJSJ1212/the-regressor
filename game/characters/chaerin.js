@@ -22,5 +22,5 @@ Characters.define({
   posture: { max: 200, delay: 0.6, recover: 60, breakTime: 0.6 },
   skills: { timeSlip: TIME_SLIP },                      // Shift
   timeSlip: { scale: 0.5 },
-  look: { clips: HUMANOID_CLIPS, draw: ArtStyle.pick(drawChaerin, drawPixelChaerin), scale: 0.95 }
+  look: { clips: HUMANOID_CLIPS, reach: humanoidReach, draw: ArtStyle.pick(drawChaerin, drawPixelChaerin), scale: 0.95 }
 });

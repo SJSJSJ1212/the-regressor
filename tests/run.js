@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const root = path.join(__dirname, '..');
 const world = vm.createContext({ console, URLSearchParams });
-for (const f of ['engine/loop', 'engine/frame-stats', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
+for (const f of ['engine/loop', 'engine/frame-stats', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/effects', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
   'engine/animation', 'engine/combat', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
   'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/pixel/style', 'game/pixel/sprite', 'game/pixel/people', 'game/pixel/knight', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut', 'game/skills/time-slip', 'game/models/chaerin', 'game/characters/chaerin',
   'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/scenery', 'game/secret-codes', 'game/title'])
@@ -12,8 +12,8 @@ const { GameLoop, FrameStats, SecretCodes, TIME_SLIP, Input, TileMap, Camera, Pl
   LEARNING, Prediction, Regression, SOUNDS, Events,
   AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
-  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics } =
-  vm.runInContext('({ SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics })', world);
+  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Brush, Trail, Effects, Animator, humanoidJoints } =
+  vm.runInContext('({ SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Brush, Trail, Effects, Animator, humanoidJoints })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -86,6 +86,71 @@ const swinging = (attack, mark, character = HERO) => { // 원하는 단계(mark)
 };
 
 const tests = {
+  '타격감: 강한 공격일수록 오래 멈추고 세게 흔들리며, 상처의 종류를 구분한다'() {
+    const [a, , c, d] = MOVESETS.sword.combo.map(x => HitFeel.of(x)), great = HitFeel.of(MOVESETS.greatsword.combo[2]);
+    assert(a.hitStop < c.hitStop && c.hitStop < d.hitStop && d.hitStop < great.hitStop); assert(a.shake < c.shake && c.shake < d.shake && d.shake < great.shake);
+    assert.equal(a.edge, 'cut'); assert.equal(HitFeel.of(ATTACKS.thrust).edge, 'pierce'); assert.equal(HitFeel.of(ATTACKS.bowBash).edge, 'blunt'); assert.equal(HitFeel.of({ shake: 1 }).shake, 1);
+    for (const m of Object.values(MOVESETS)) for (const x of m.combo) { const f = HitFeel.of(x); assert(f.weight >= 0 && f.weight <= 1 && SOUNDS[f.edge] && Effects.marks[f.edge], x.id); }
+    const h = new HitStop(), foe = {}; h.start(0.1, foe); assert(Math.abs(h.jolt(foe)) > 2); assert.equal(h.jolt({}), 0); h.start(0.05, {}); assert.equal(h.target, foe); h.tick(0.2); assert.equal(h.jolt(foe), 0);
+  },
+  '타격 이벤트는 맞은 자리와 무기가 지나간 방향을 알려준다'() {
+    const seen = {}, listen = (n, d) => { seen[n] ??= d; }; Events.on(listen);
+    const e = new Enemy(ENEMY_TYPES.archer, { x: 260, y: 432 }), p = make(200); press('KeyJ');
+    for (let t = 0; t < 1 && !seen.hit; t += DT) { p.update(DT, flat); resolveBattle(p, [e]); Input.endStep(); }
+    const { at, feel, target } = seen.hit; assert.equal(target, e); assert(at.x >= e.x && at.x <= e.x + e.w && at.y >= e.y && at.y <= e.y + e.h); assert(at.way.y > 0.3, '내려베기는 아래로'); assert.equal(feel.edge, 'cut');
+    assert(seen.swing.seconds > 0); e.takeHit({ ...blow('head', { speed: 9000 }), dir: 1, momentum: 9000, at }); assert(seen.enemyDown.hitStop > feel.hitStop); assert(e.vx > 0, '마지막 일격에 밀려난다');
+    e.state = 'chase'; seen.enemyDown = null; e.fallDown(); assert(!seen.enemyDown.feel, '피를 흘려 쓰러지면 타격이 없다');
+    Events.handlers.splice(Events.handlers.indexOf(listen), 1);
+  },
+  '화면 흔들림은 잦아들고, 맵 밖을 보여주지 않는다'() {
+    const s = new CameraShake(); s.add(8, 1); assert(Math.abs(s.x) > 4); s.add(3); assert.equal(s.power, 8); for (let t = 0; t < 0.6; t += DT) s.update(DT); assert.equal(s.power, 0); assert.equal(s.x, 0);
+    assert.equal(CameraShake.within(100, 5, 100), 95); assert.equal(CameraShake.within(0, -5, 100), 5); assert.equal(CameraShake.within(0, 5, 0), 0);
+  },
+  '슬로우모션은 ease 동안 서서히 풀린다'() {
+    const s = new SlowMotion(); s.start({ scale: 0.3, seconds: 0.2, ease: 0.1, quiet: true }); let last = 0.3; assert(s.quiet);
+    for (let i = 0; i < 200 && s.active; i++) { s.tick(DT); assert(s.scale >= last - 1e-9); last = s.scale; } assert.equal(s.scale, 1); assert(!s.quiet);
+    s.start({ scale: 0.3, seconds: 0.2 }); s.start({ scale: 0.5, seconds: 0.1, quiet: true }); assert(!s.quiet, '예측의 슬로우 표시는 지우지 않는다');
+  },
+  '검 궤적은 판정과 같은 자리를 지나고, 휘두른 무기는 자연스럽게 제자리로 돌아온다'() {
+    assert.equal(Trail.kind(ATTACKS.thrust), 'thrust'); assert.equal(Trail.kind(ATTACKS.sweep), 'round'); assert.equal(Trail.kind(ATTACKS.slam), 'arc');
+    const all = [...Object.values(MOVESETS).flatMap(m => m.combo), ...Object.values(ATTACKS)], rest = MOVESETS.sword.rest;
+    for (const a of all) {
+      const act = new AttackAction(a, a.ready); act.time = a.windup + a.active * 0.5; const rows = Trail.rows(a, Trail.span(act), { x: 0, y: 0 }, 1), s = Combat.segment(Combat.pathAt(a, act.progress), { x: 0, y: 0 }, 1);
+      const [x, y] = rows[rows.length - 1].tip; assert(Math.abs(x - s.x2) < 1e-6 && Math.abs(y - s.y2) <= 18.001, a.id);
+      act.time = a.windup + a.active + 1e-7; const end = a.path[a.path.length - 1]; let last = act.weapon(rest); assert(Math.abs(last.angle - end.angle) < 0.01, a.id);
+      for (; act.phase === 'recovery'; act.time += DT) { const w = act.weapon(rest); assert(Math.abs(w.angle - last.angle) < 0.35 && Math.abs(w.length - last.length) < 20, `${a.id} 튐`); last = w; if (act.progress < 0.4 && end.y + Math.cos(end.angle) * end.length < -3) assert(w.y + Math.cos(w.angle) * w.length < 0, `${a.id} 땅속`); }
+      act.time = a.windup + a.active + Trail.fade + 0.01; assert(!Trail.span(act));
+    }
+    assert(Combat.groundHit(MOVESETS.greatsword.combo[2], { x: 0, y: 100 }, 1)); assert(!Combat.groundHit(ATTACKS.thrust, { x: 0, y: 100 }, 1));
+  },
+  '이펙트는 두 그림 스타일 모두에서 그려지고, 픽셀에서는 점의 칸에 맞는다'() {
+    let rects = 0; const good = (...v) => assert(v.every(Number.isFinite), v.join());
+    const grid = (...v) => { good(...v); rects++; v.forEach(n => assert(Math.abs(n / 2 - Math.round(n / 2)) < 1e-9, `${v}`)); };
+    const ctx = { save() {}, restore() {}, beginPath() {}, fill() {}, stroke() {}, moveTo: good, lineTo: good, arc: good, ellipse: good, rect: grid, fillRect: grid };
+    for (const blocky of [false, true]) {
+      Brush.blocky = blocky; Effects.clear(); rects = 0;
+      for (const a of [MOVESETS.sword.combo[0], MOVESETS.sword.combo[2], ATTACKS.thrust, ATTACKS.bowBash]) {
+        Effects.impact({ x: 50, y: 50, way: Combat.motion(a, 0.5, 1) }, HitFeel.of(a), { core: '#fff', edge: '#f00' });
+        for (const k of [0.1, 0.9, 1.2]) { const act = new AttackAction(a, a.ready); act.time = a.windup + a.active * k; Effects.drawTrail(ctx, act, { x: 0, y: 0 }, -1, { core: '#fff', edge: '#f00' }); }
+      }
+      Effects.ground(0, 0, 1); Effects.hit(0, 0, 0, '#fff', 2);
+      for (let i = 0; i < 80; i++) { Effects.draw(ctx); Effects.update(DT); } assert.equal(Effects.items.length + Effects.sparks.length, 0); assert.equal(rects > 0, blocky);
+    }
+    Brush.blocky = false;
+  },
+  '공격하는 동안 손은 판정이 있는 자리를 쥔다'() {
+    for (const c of Characters.list()) for (const a of c.weapons[0].moveset.combo) {
+      const p = swinging(a, 1.5, c); p.animate(DT); const w = p.action.weapon(p.rest), { armF } = humanoidJoints(p.pose), k = c.look.scale ?? 1;
+      assert(Math.hypot(armF.hand.x * k - w.x, armF.hand.y * k - w.y) < 16, `${c.id} ${a.id}`);
+    }
+    const p = make(); press('KeyJ'); run(p, flat, 0.1); assert(p.held); run(p, flat, 1); assert(!p.held);
+  },
+  '걷기와 달리기는 발을 이어 가고, 공격은 걷던 동작으로 부드럽게 돌아간다'() {
+    const a = new Animator(HUMANOID_CLIPS, 'walk'); a.update(0.2); a.play('run'); assert(Math.abs(a.time / HUMANOID_CLIPS.run.duration - 0.25) < 1e-9); a.play('idle'); assert.equal(a.time, 0);
+    const p = make(); press('KeyJ'); let last = null, most = 0;
+    run(p, flat, 1.2, () => { const q = p.anim.pose; if (last && !p.action) for (const k of ['lean', 'armF', 'sword']) most = Math.max(most, Math.abs(q[k] - last[k])); last = p.action ? null : q; });
+    assert(most < 0.1, `공격 뒤 자세가 튄다: ${most}`);
+  },
   '오른쪽으로 달리고 멈춘다'() {
     const p = make(); Input.down.KeyD = true; run(p, flat, 0.5);
     assert.equal(p.vx, HERO.move.speed); assert.equal(p.facing, 1);
@@ -769,7 +834,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     assert(enemyStun('light') < enemyStun('heavy'));
     const mine = stun => { const p = make(200, 432, HEAVY); p.takeHit(tap({ stun })); let t = 0; while (p.state.is('hurt')) { p.update(DT, flat); t += DT; } return t; };
     assert(mine('light') < mine('medium') && mine('medium') < mine('heavy'));
-    for (const a of [...MOVESETS.sword.combo, ...MOVESETS.greatsword.combo, ...KNIGHT]) assert(a.hitStop >= 0.03 && a.hitStop <= 0.08, a.id);
+    for (const a of [...MOVESETS.sword.combo, ...MOVESETS.greatsword.combo, ...KNIGHT]) assert(a.hitStop >= 0.03 && a.hitStop <= 0.12, a.id);
     assert(MOVESETS.sword.combo[0].hitStop < MOVESETS.greatsword.combo[2].hitStop);
     const h = new HitStop(); h.start(0.05); h.start(0.03); h.start(undefined); assert.equal(h.left, 0.05); h.tick(0.06); assert(!h.active);
   },

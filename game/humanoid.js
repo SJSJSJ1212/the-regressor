@@ -32,9 +32,9 @@ const WALK_KEYS = WALK_LEG.map(([hipF, kneeF], i) => {
 const HUMANOID_CLIPS = {
   idle: { duration: 2.6, loop: true, keys: [
     pose({}), pose({ lean: 0.05, head: 0.04, armF: -0.2, armB: 0.16, sword: -0.7 })] },
-  walk: { duration: 0.8, loop: true, keys: WALK_KEYS },
-  run: { duration: 0.48, loop: true, keys: RUN_KEYS },
-  guardWalk: { duration: 0.8, loop: true, keys: WALK_KEYS.map(k => ({ ...k, lean: 0.18, head: 0.12, hipF: k.hipF * 0.6 + 0.2, kneeF: k.kneeF * 0.6 + 0.45, hipB: k.hipB * 0.6 - 0.05, kneeB: k.kneeB * 0.6 + 0.45, armF: 1.1, elbowF: 0.9, armB: 1.0, elbowB: 1.1, sword: 2.6 })) },
+  walk: { duration: 0.8, loop: true, gait: true, keys: WALK_KEYS },
+  run: { duration: 0.48, loop: true, gait: true, keys: RUN_KEYS },
+  guardWalk: { duration: 0.8, loop: true, gait: true, keys: WALK_KEYS.map(k => ({ ...k, lean: 0.18, head: 0.12, hipF: k.hipF * 0.6 + 0.2, kneeF: k.kneeF * 0.6 + 0.45, hipB: k.hipB * 0.6 - 0.05, kneeB: k.kneeB * 0.6 + 0.45, armF: 1.1, elbowF: 0.9, armB: 1.0, elbowB: 1.1, sword: 2.6 })) },
   jump: { duration: 0.2, loop: false, keys: [
     pose({ lean: 0.12, hipF: -0.2, kneeF: 0.3, hipB: 0.5, kneeB: 0.8 }),
     pose({ lean: 0.1, head: -0.15, hipF: -0.35, kneeF: 0.5, hipB: 0.95, kneeB: 1.45,
@@ -114,6 +114,15 @@ function humanoidJoints(p) {
   const legOf = (angle, bend) => { const knee = boneEnd(hip, angle, leg); return { knee, ankle: boneEnd(knee, angle - bend, leg), flat: (angle - bend) * 0.6 }; }; // 신발은 발목을 조금만 따라 기운다
   const armOf = (angle, bend) => { const elbow = boneEnd(shoulder, angle, arm); return { elbow, hand: boneEnd(elbow, angle + bend, forearm) }; };
   return { hip, neck, shoulder, legF: legOf(p.hipF, p.kneeF), legB: legOf(p.hipB, p.kneeB), armF: armOf(p.armF ?? 0, p.elbowF ?? 0), armB: armOf(p.armB ?? 0, p.elbowB ?? 0) };
+}
+// 손(hand)이 정해진 자리에 오도록 앞팔의 각도를 바꾼 자세. 공격할 때 그려진 검과 판정, 궤적이 어긋나지 않는다
+//   amount: 얼마나 따라갈지 0~1. scale: 그림의 크기(look.scale)
+function humanoidReach(p, hand, amount, scale = 1) {
+  const { arm, forearm } = BONES, { shoulder } = humanoidJoints(p), dx = hand.x / scale - shoulder.x, dy = hand.y / scale - shoulder.y;
+  const d = clamp(Math.hypot(dx, dy), 4, arm + forearm - 0.5), bend = Math.acos(clamp((d * d - arm * arm - forearm * forearm) / (2 * arm * forearm), -1, 1));
+  let armF = Math.atan2(dx, dy) - Math.atan2(forearm * Math.sin(bend), arm + forearm * Math.cos(bend));
+  armF += Math.round((p.armF - armF) / (2 * Math.PI)) * 2 * Math.PI; // 가까운 쪽으로 돈다
+  return { ...p, armF: lerp(p.armF, armF, amount), elbowF: lerp(p.elbowF, bend, amount) };
 }
 // 손에 든 검. limb(a, b, 굵기, 색)으로 그린다
 function drawHeldSword(limb, hand, p, weapon, scale) {

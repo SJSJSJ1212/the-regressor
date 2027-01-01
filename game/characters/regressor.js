@@ -20,5 +20,5 @@ Characters.define({
     regression: true, // 쓰러지면 세이브 포인트로 회귀한다
     learning: true    // 겪은 공격을 기억해 미래를 본다 (game/learning.js)
   },
-  look: { clips: HUMANOID_CLIPS, draw: ArtStyle.pick(drawCoatSwordsman, drawPixelRegressor) } // 정식 모델이 나오면 draw만 바꾼다
+  look: { clips: HUMANOID_CLIPS, reach: humanoidReach, draw: ArtStyle.pick(drawCoatSwordsman, drawPixelRegressor) } // 정식 모델이 나오면 draw만 바꾼다
 });

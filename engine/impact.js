@@ -41,11 +41,33 @@ class Posture {
   }
 }
 
-// 히트스톱: 맞은 순간 게임이 아주 잠깐 멈춘다. 시간은 실제 초
+// 타격감: 공격 데이터 하나에서 멈추는 시간, 화면 흔들림, 이펙트와 소리의 크기를 함께 정한다.
+// 무게(weight 0~1)는 hitStop에서 나온다. 그래서 공격의 hitStop만 늘려도 흔들림, 이펙트, 소리가 같이 묵직해진다
+//   edge 상처의 모양: cut 베기, pierce 찌르기, blunt 때리기 (force에서 가장 큰 것. 날이 있는 무기는 묵직해도 베는 느낌이 나도록 때리기는 덜 친다)   shake 화면 흔들림(px). 공격에 직접 적을 수도 있다
+const HitFeel = {
+  light: 0.03, heavy: 0.11, // 무게 0과 1이 되는 hitStop(초)
+  of(attack) {
+    const hitStop = attackValue(attack, 'hitStop'), force = attackValue(attack, 'force');
+    const weight = clamp((hitStop - this.light) / (this.heavy - this.light), 0, 1);
+    const part = k => (force[k] ?? 0) * (k === 'blunt' ? 0.7 : 1), edge = ['cut', 'pierce', 'blunt'].reduce((best, k) => part(k) > part(best) ? k : best);
+    return { edge, weight, hitStop, shake: attack.shake ?? 2.5 + 7.5 * weight };
+  }
+};
+
+// 히트스톱: 맞은 순간 게임이 아주 잠깐 멈춘다. 시간은 실제 초. 멈춘 동안 맞은 쪽(target)은 제자리에서 떤다
 class HitStop {
-  constructor() { this.left = 0; }
+  constructor() { this.clear(); }
   get active() { return this.left > 0; }
-  start(seconds = 0) { this.left = Math.max(this.left, seconds); }
+  start(seconds = 0, target = null) {
+    if (target && seconds >= this.left) this.target = target;
+    if (seconds > this.left) this.left = this.length = seconds;
+  }
   tick(real) { this.left -= real; }
-  clear() { this.left = 0; }
+  clear() { this.left = this.length = 0; this.target = null; }
+  // 그림을 옆으로 미는 거리(px). 오래 멈추는 강한 타격일수록 크게 떨고 점점 잦아든다
+  jolt(who) {
+    if (!this.active || who !== this.target) return 0;
+    const size = 2 + 40 * this.length;
+    return (Math.floor(this.left * 60) % 2 ? 1 : -1) * size * this.left / this.length;
+  }
 }

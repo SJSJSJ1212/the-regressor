@@ -1,5 +1,5 @@
 // 자세(pose) 애니메이션. 자세는 { 관절이름: 숫자 } 형태라 어떤 캐릭터에도 쓸 수 있다.
-// clip = { duration: 초, loop: 반복 여부, keys: [자세, 자세, ...] }
+// clip = { duration: 초, loop: 반복 여부, gait: 걸음걸이인지(걷기, 달리기), keys: [자세, 자세, ...] }
 class Animator {
   constructor(clips, first) {
     this.clips = clips;
@@ -11,12 +11,15 @@ class Animator {
     this.from = this.pose;
   }
   // fadeTime: 이전 동작과 섞이는 시간(초). restart: 같은 동작도 처음부터 다시
-  play(name, fadeTime = 0.09, restart = false) {
+  // snap: true면 처음에 확 바뀌고 끝에서 부드럽게 멈춘다 (타격, 피격처럼 순간적인 동작)
+  play(name, fadeTime = 0.09, restart = false, snap = false) {
     if (name === this.name && !restart) return;
-    this.fadeTime = fadeTime;
+    const before = this.clips[this.name], next = this.clips[name];
+    this.fadeTime = Math.max(0.001, fadeTime);
+    this.snap = snap;
     this.from = this.pose;
     this.name = name;
-    this.time = 0;
+    this.time = before.gait && next.gait ? this.time / before.duration % 1 * next.duration : 0; // 걷기와 달리기 사이에서는 내딛던 발을 이어 간다
     this.fade = 0;
   }
   clone() { return Object.assign(Object.create(Object.getPrototypeOf(this)), this); }
@@ -27,7 +30,7 @@ class Animator {
   update(dt, speed = 1) {
     this.time += dt * speed;
     this.fade = Math.min(1, this.fade + dt / this.fadeTime);
-    const to = this.sample(), blend = this.fade * this.fade * (3 - 2 * this.fade); // 천천히 시작하고 천천히 끝나게
+    const to = this.sample(), f = this.fade, blend = this.snap ? 1 - (1 - f) ** 3 : f * f * (3 - 2 * f); // 보통은 천천히 시작하고 천천히 끝나게
     this.pose = {};
     for (const k in to) this.pose[k] = lerp(this.from[k], to[k], blend);
   }

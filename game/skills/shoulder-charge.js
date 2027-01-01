@@ -15,7 +15,7 @@ const SHOULDER_CHARGE = {
   skill: { name: '어깨 돌진', button: 'skill', charges: 1, cooldown: 4, where: 'ground', refillOn: ['ground'] },
   state: attackSkill({
     id: 'shoulderCharge', windup: 0.28, active: 0.24, recovery: 0.5, radius: 20, step: 720, heavy: true,
-    damage: 0.6, force: { blunt: 0.6 }, stun: 'medium', posture: 45, hitStop: 0.07, superArmor: true, hardness: 1.6, cancel: {},
+    damage: 0.6, force: { blunt: 0.6 }, stun: 'medium', posture: 45, hitStop: 0.085, superArmor: true, hardness: 1.6, cancel: {},
     ready: { x: 0, y: -62, angle: FRONT, length: 18 }, clips: { ready: 'guard', strike: 'dash' },
     path: [{ at: 0, x: 4, y: -62, angle: FRONT, length: 18 }, { at: 1, x: 12, y: -62, angle: FRONT, length: 24 }]
   })

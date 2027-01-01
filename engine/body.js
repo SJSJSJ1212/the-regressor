@@ -23,6 +23,8 @@ const Body = {
     body.lagVx = lerp(body.lagVx ?? 0, body.vx, damp(9, dt));
     body.sway = clamp((body.lagVx - body.vx) * 0.0016, -0.3, 0.3);
   },
+  // 맞은 방향으로 상체가 꺾였다 돌아온다 (그림에만 쓴다). speed: 꺾이는 세기(px/s), 180이면 최대
+  flinch(body, dir, speed) { body.lagVx = body.vx + dir * speed; },
   leaned(pose, body) {
     return body.sway ? { ...pose, lean: pose.lean + body.sway * body.facing } : pose;
   },

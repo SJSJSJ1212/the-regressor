@@ -74,6 +74,8 @@ class Enemy {
       // 판정이 끝난 뒤 무기의 운동량이 몸을 끌고 간다 (판정 중에는 움직이지 않아 예측과 일치)
       if (before === 'active' && this.action.phase === 'recovery') {
         if (this.action.attack.follow) { this.startAttack(this.action.attack.follow); return this.settle(dt, map); } // 연속 공격은 빈틈 없이 이어진다
+        const { attack } = this.action, ground = attackValue(attack, 'stun') === 'heavy' && Combat.groundHit(attack, this.origin, this.facing);
+        if (ground) Events.emit('groundHit', { ...ground, feel: HitFeel.of(attack) });
         if (lunge) this.vx *= 0.3; else Body.push(this, this.facing * this.swingMomentum * WeaponPhysics.carry);
       }
       if (this.action.phase === 'done') this.endAttack();
@@ -140,7 +142,7 @@ class Enemy {
     const a = this.action, { shot, lunge } = a.attack;
     if (shot) { a.landed = true; Events.emit('shoot', { ...this.muzzle, shooter: this, attack: a.attack, aim: a.aim }); return; }
     if (lunge?.jump) { this.vy = -Physics.gravity * a.attack.active / 2; this.grounded = false; }
-    Events.emit('enemySwing', this.origin);
+    Events.emit('enemySwing', { ...this.origin, feel: HitFeel.of(a.attack), seconds: a.attack.active });
   }
   endAttack() {
     this.action = null;
@@ -170,21 +172,27 @@ class Enemy {
 
   // 플레이어와 똑같은 타격(blow)을 받고, 똑같은 방법으로 다친다
   takeHit(blow) {
-    const { dir, momentum, attack } = blow, { warding } = this;
+    const { dir, momentum, attack } = blow, { warding } = this, feel = HitFeel.of(attack);
     const wound = this.anatomy.receive(blow, guardOf(this));
     this.flash = 0.09;
     if (wound.fractured) Events.emit('fracture', { ...this.origin, height: this.h });
-    if (wound.fatal) { this.fallDown(); return; }
+    if (wound.fatal) { // 마지막 일격에 몸이 날아가며 쓰러진다
+      Body.push(this, dir * momentum * WeaponPhysics.shove(blow.weapon) * 1.5);
+      this.fallDown({ dir, feel, at: blow.at, target: this, hitStop: feel.hitStop + 0.04 });
+      return;
+    }
     // 슈퍼아머 공격은 준비·공격 중에 맞아도 멈추지 않는다. 그래서 공격 버튼만 반복하면 진다.
     const open = !this.armored && !warding;
     if (open) Body.push(this, dir * momentum * WeaponPhysics.shove(blow.weapon));
     else this.action?.absorb(this.type.armorForce ?? 1);
+    Body.flinch(this, dir, warding ? 60 : 110 + 70 * feel.weight);
     if (open && this.canStagger) this.stagger(Math.max(stunTime(blow, wound, this.type.physique), this.action ? this.action.remaining : 0));
     this.loosen(attackValue(attack, 'posture') * (warding?.posture ?? 1));
   }
-  fallDown() {
+  // hit: 마지막 일격의 타격감. 피를 흘렸거나 떨어져서 쓰러졌으면 없다
+  fallDown(hit = {}) {
     this.state = 'dead'; this.timer = 0; this.action = null; this.pressed = false;
-    Events.emit('enemyDown', { x: this.origin.x, y: this.origin.y - this.h / 2 });
+    Events.emit('enemyDown', { x: this.origin.x, y: this.origin.y - this.h / 2, height: this.h, boss: !!this.type.boss, ...hit });
   }
   stagger(time) {
     this.timer = time;
@@ -225,13 +233,15 @@ class Enemy {
   }
 
   animate(dt) {
-    let clip = this.state === 'chase' ? (this.vx ? 'walk' : 'idle') : this.state, fade = 0.12;
+    let clip = this.state === 'chase' ? (this.vx ? 'walk' : 'idle') : this.state, fade = this.state === 'stagger' ? 0.08 : 0.2, snap = this.state === 'stagger' || this.state === 'dead';
     if (this.state === 'attack') {
-      const ready = this.action.phase === 'windup';
-      clip = this.action.attack.clips[ready ? 'ready' : 'strike'];
-      fade = ready ? 0.25 : 0.07;
+      const { phase, progress, attack } = this.action, ready = phase === 'windup';
+      clip = attack.clips[ready ? 'ready' : 'strike'];
+      fade = ready ? Math.min(0.3, attack.windup * 0.6) : Math.min(0.1, attack.active * 0.7);
+      snap = !ready;
+      if (phase === 'recovery' && progress > 0.6) { clip = 'idle'; fade = attack.recovery * 0.4; snap = false; } // 빈틈이 끝나 갈 때 서서히 몸을 세운다
     }
-    this.anim.play(clip, fade);
+    this.anim.play(clip, fade, false, snap);
     this.anim.update(dt);
   }
   draw(ctx, alpha) {

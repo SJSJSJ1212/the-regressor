@@ -62,6 +62,7 @@ const CHARACTER_DEFAULTS = {
   specialAbility: { regression: false, learning: false },
   // 스킬 { 이름: { name, button 'skill'(고유 스킬) 또는 'regress', charges, cooldown, where, needs 필요한 고유 능력, clips 쓰는 동작 } }. 동작은 states에 같은 이름의 상태로 적거나, 움직임이 없으면 run(p)만 적는다
   skills: {},
+  // 그림은 look: { clips 동작, draw 그리기 함수, scale 크기, reach(pose, hand, amount, scale) 손을 무기 위치에 맞추는 함수(없으면 동작 그대로) }
   // 이 캐릭터만의 상태. 공통 상태와 이름이 같으면 바꿔 쓴다 (형식은 engine/state-machine.js)
   states: {}
 };
