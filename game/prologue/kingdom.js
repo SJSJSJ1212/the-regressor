@@ -9,7 +9,7 @@ const KINGDOM = {
     fires: [['city', 60, 250, 1, 0.55], ['city', 190, 242, 1, 0.5], ['city', 420, 246, 2, 0.55], ['city', 560, 250, 1, 0.5], ['city', 655, 244, 1, 0.5], ['city', 860, 246, 2, 0.5],
       ['castle', 212, 262, 2, 0.75], ['castle', 385, 138, 1, 0.8], ['castle', 536, 128, 2, 0.8], ['castle', 640, 272, 3, 0.7], ['castle', 796, 100, 2, 0.8], ['castle', 1012, 258, 2, 0.75], ['castle', 1142, 128, 2, 0.8],
       ['near', 262, 274, 2, 0.8], ['near', 352, 280, 1, 0.8], ['near', 790, 272, 2, 0.8], ['near', 862, 268, 3, 0.75], ['near', 1196, 276, 2, 0.8]] },
-  night: { dir: 'assets/backgrounds/castle_night/', rim: { color: [196, 214, 240], rim: 0.7, side: 1 }, clear: '#0b1026', stars: 46, ambient: { sound: 'nightWind', every: 3.2 },
+  night: { dir: 'assets/backgrounds/castle_night/', rim: { color: [196, 214, 240], rim: 0.7, side: 1 }, clear: '#0b1026', stars: 90, ambient: { sound: 'nightWind', every: 3.2 },
     layers: [{ name: 'sky', file: '01_sky.png', parallax: 0, vertical: 0.45, rise: 200 }, { name: 'mountains', file: '02_mountains.png', parallax: 0.05, vertical: 0.5 }, { name: 'town', file: '03_town.png', parallax: 0.12, vertical: 0.6 }, { name: 'towers', file: '04_towers.png', parallax: 0.3, vertical: 0.75 }],
     fires: [] }
 };

@@ -126,7 +126,7 @@ const ENEMY_TYPES = {
     attacks: [ATTACKS.bossCleave, ATTACKS.bossFlurry, ATTACKS.bossCharge, ATTACKS.bossLeap, ATTACKS.bossReap],
     phases: [
       { attacks: [ATTACKS.bossCleave, ATTACKS.bossFlurry] },
-      { below: 0.7, attacks: [ATTACKS.bossCharge, ATTACKS.bossCleave, ATTACKS.bossFlurry], main: [ATTACKS.bossCharge], cooldown: [0.55, 0.35], keepAway: 230, closeRange: 320, patience: 0.8, say: '문지기가 물러서며 시침 끝을 겨눈다.' },
+      { below: 0.7, attacks: [ATTACKS.bossCharge, ATTACKS.bossCleave, ATTACKS.bossFlurry], main: [ATTACKS.bossCharge], cooldown: [0.55, 0.35], keepAway: 230, closeRange: 320, patience: 0.8, say: '문지기가 물러서며 시침 끝을 겨눈다. 붉게 달아오른 끝은 흘려야 한다.' },
       { below: 0.4, attacks: [ATTACKS.bossReap, ATTACKS.bossLeap, ATTACKS.bossFlurry], main: [ATTACKS.bossReap, ATTACKS.bossLeap], cooldown: [0.4, 0.3], say: '멈춘 시계가 달아오른다. 광장 전체가 시침의 길이다.' }
     ],
     clips: CLOCK_KNIGHT_CLIPS, draw: ArtStyle.pick(drawClockKnight, drawPixelKnight)

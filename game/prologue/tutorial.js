@@ -12,7 +12,7 @@ const LESSONS = [
 ];
 const PATIENCE = 50;       // 한 가지를 붙들고 있을 최대 시간(초)
 const LESSON_REST = 1.3;   // 해낸 뒤 다음으로 넘어가기 전의 숨 고르기(초)
-const LESSON_FLOOR = 0.58; // 배우는 동안 마왕의 생명은 이 아래로 내려가지 않는다. 2페이즈(0.5)는 마지막 싸움에서 시작된다
+const LESSON_FLOOR = 0.8;  // 배우는 동안 마왕의 생명은 이 아래로 내려가지 않는다. 2페이즈(0.5)는 마지막 싸움에서 시작된다
 const LAST_WORDS = { text: '몇 번이고 본 검이다. 이제, 끝낸다.', key: '배운 것을 모두 써서 마왕을 쓰러뜨려라' };
 
 class Tutorial {

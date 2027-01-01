@@ -206,8 +206,8 @@ const ATTACKS = {
     }
   },
   // 2페이즈: 돌진
-  bossCharge: { // 멀리 있어도 안전하지 않다. 위빙, 점프로 밟기, 패링. 발을 구르며 몸을 낮추는 것이 예고다
-    id: 'bossCharge', name: '시침 돌진', kind: 'line', windup: 0.9, active: 0.34, recovery: 1.15, scrape: true,
+  bossCharge: { // 멀리 있어도 안전하지 않다. 붉은 빛이라 막을 수 없다. 위빙하거나 밟고 넘는다. 발을 구르며 몸을 낮추는 것이 예고다
+    id: 'bossCharge', name: '시침 돌진', kind: 'line', windup: 0.9, active: 0.34, recovery: 1.15, canParry: false, canGuard: false, scrape: true,
     direction: 'front', range: { min: 130, max: 620 }, radius: 10, canStep: true,
     damage: 2.2, force: { pierce: 1, blunt: 0.4 }, stun: 'heavy', posture: 34, hitStop: 0.09, superArmor: true, lunge: { x: 300, aim: { min: 90, max: 480, short: 120 } },
     ready: { x: -58, y: -54, angle: FRONT, length: 135 }, clips: { ready: 'chargeReady', strike: 'chargeStrike' },

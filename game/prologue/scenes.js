@@ -17,8 +17,8 @@ const SCENES = {
     veil: [[0, 1], [11.6, 1], [14.6, 0]], zoom: [[0, 3], [11.8, 3], [15.6, 1]], smile: [6.4, 12.2],
     lines: [[7.4, 11.6, '드디어 돌아왔다...'], [15.6, 19, '……부산이, 무너져 있다.'], [20.2, 24.2, '가족을 찾아야 한다.']],
     cues: [[11.8, 'cityReveal']] },
-  rift: { seconds: 15.5, bars: true, zoom: [[2, 1], [9, 1.5]], dark: [[9.6, 0], [14, 1]], walk: [[3.2, 3.75, 1]],
-    lines: [[5, 9.4, '멈췄던 시계가, 저 안에서 돌고 있다.']], cues: [[0.7, 'riftOpen'], [6, 'riftPulse'], [9, 'riftPulse']], gate: { kind: 'rift', from: 0.7, ahead: 190 } },
+  rift: { seconds: 15.5, bars: true, zoom: [[2, 1], [9, 1.5]], dark: [[9.6, 0], [14, 1]], walk: [[3.2, 3.42, 1]],
+    lines: [[5, 9.4, '멈췄던 시계가, 저 안에서 돌고 있다.']], cues: [[0.7, 'riftOpen'], [6, 'riftPulse'], [9, 'riftPulse']], gate: { kind: 'rift', from: 0.7, ahead: 210 } },
   end: { seconds: 3, hold: true, dark: [[0, 1]], title: '계속...' }
 };
 

@@ -235,10 +235,10 @@ def castle_night():
     u = np.arange(640)[None, :] / 640; band = np.exp(-((y * 1.0 - .18 - (u - .5) * .5) / .15) ** 2); cloud = noise(r, 640, h2, 5, 5, 5)   # 비스듬히 흐르는 은하수
     S.p[..., :3] = ramp(sky, np.clip(y, 0, 1) ** 1.7); milk = np.round(np.clip(band * (cloud - .36) * 2.5, 0, 1) * 7)[..., None] / 7
     S.p[..., :3] += milk * np.array((58, 62, 92)); dust = np.round(np.clip(band * (noise(r, 640, h2, 7, 9, 4) - .56) * 5, 0, 1) * 4)[..., None] / 4; S.p[..., :3] *= 1 - dust * .35; S.p[..., 3] = 255
-    for _ in range(1150):                                             # 별. 은하수 쪽에 더 많고, 땅 가까이에는 적다
+    for _ in range(3400):                                             # 별. 은하수 쪽에 더 많고, 땅 가까이에는 적다
         sx, sy = r.integers(0, 640), int(r.random() ** 1.25 * (h2 - 130)); near = band[sy, sx]
         if r.random() > .4 + near * .6: continue
-        b = r.random() ** 3; c = mix((96, 112, 160), (236, 240, 255) if r.random() < .8 else (255, 226, 190), b); S.rect(sx, sy, 1, 1, c)
+        b = r.random() ** 2.2; c = mix((96, 112, 160), (236, 240, 255) if r.random() < .8 else (255, 226, 190), b); S.rect(sx, sy, 1, 1, c)
         if b > .78: [S.rect(sx + a, sy + e, 1, 1, mix(c, sky[3], .62)) for a, e in ((1, 0), (-1, 0), (0, 1), (0, -1))]
     mx, my = 520, 250                                                 # 달
     for j in range(-40, 41):

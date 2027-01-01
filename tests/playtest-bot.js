@@ -1,33 +1,36 @@
 // 스테이지를 처음부터 끝까지 플레이하는 로봇. 걸리는 시간, 죽는 곳, 쓰는 기술을 재서 균형을 맞출 때 쓴다.
-// 실행: node tests/playtest-bot.js [판 수] [캐릭터]     화면이 없으므로 '재미'가 아니라 '수치'만 알 수 있다
+// 실행: node tests/playtest-bot.js [판 수] [캐릭터]   데모 전체의 길이: node tests/playtest-bot.js demo [판 수]     화면이 없으므로 '재미'가 아니라 '수치'만 알 수 있다
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const files = [...html.matchAll(/src="([^"]+)"/g)].map(m => m[1]).filter(f => !/main|title|hud|inventory|feedback|scenery|sound|pixel\/ui/.test(f));
+const files = [...html.matchAll(/src="([^"]+)"/g)].map(m => m[1]).filter(f => !/main|title|hud|inventory|feedback|scenery|sound|pixel\/ui|prologue\/(kingdom|gates|screen)/.test(f));
 const box = vm.createContext({ console });
 for (const f of files) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), box, { filename: f });
-const G = vm.runInContext('({ Input, PlayerEngine, Characters, KEYS, Stage, buildLevel, TILE, CollisionWorld, Regression, AttackLearning, LearningSystem, LEARNING_STAGES, LEARNING, SlowMotion, ENEMY_TYPES, Events, Projectile, PlayRecord, updateEnemies, resolveBattle, Combat, Enemy, TileMap, MOVESETS, ATTACKS, Damage, WeaponPhysics, Anatomy })', box);
+const G = vm.runInContext('({ CHAPTERS, SCENES, Tutorial, rememberDemon, Input, PlayerEngine, Characters, KEYS, Stage, buildLevel, TILE, CollisionWorld, Regression, AttackLearning, LearningSystem, LEARNING_STAGES, LEARNING, SlowMotion, ENEMY_TYPES, Events, Projectile, PlayRecord, updateEnemies, resolveBattle, Combat, Enemy, TileMap, MOVESETS, ATTACKS, Damage, WeaponPhysics, Anatomy })', box);
 const DT = 1 / 120;
 
 // skill: miss 박자를 놓칠 확률, 모르는 공격일수록 자주 놓친다. style: parry, weave, mix, guard, mash
-function play({ seed = 1, miss = 0.35, style = 'mix', limit = 1800, character = 'regressor', only = null, tune } = {}) {
+function play({ seed = 1, miss = 0.35, style = 'mix', limit = 1800, character = 'regressor', only = null, tune, chapter = 'busan' } = {}) {
   let r = seed * 7919 % 2147483647; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
   const { Input, Combat } = G, tap = k => { Input.pressed[k] = true; };
   Input.clear(); const down = Input.down; G.Events.handlers.length = 0;
-  const level = G.buildLevel(), world = new G.CollisionWorld([level], level.height + 120), start = level.find('P');
+  const place = G.CHAPTERS[chapter]; character = place.hero ?? character;
+  const level = place.build(), world = new G.CollisionWorld([level], level.height + 120), start = level.find('P');
   const c = G.Characters.get(character), p = new G.PlayerEngine({ x: (start.col + 0.5) * G.TILE, y: (start.row + 1) * G.TILE }, c, G.KEYS);
   let enemies = G.Stage.spawn(level); if (only) enemies = enemies.filter(e => e.type.id === only || e.type.boss);
   const stage = new G.Stage(level, enemies); world.add(stage);
   const learning = new G.AttackLearning(null, 'x', G.LEARNING_STAGES), slow = new G.SlowMotion(), sys = new G.LearningSystem(learning, slow, G.ENEMY_TYPES, () => p.has('learning'));
-  const reg = new G.Regression(p, enemies, [stage]), rec = new G.PlayRecord(), deaths = {}, places = {}; let shots = [], real = 0, wait = 0;
-  G.Events.on((n, d) => { rec.note(n);
+  if (place.hero) G.rememberDemon(learning); const coach = level.find('M') ? new G.Tutorial(stage, p, () => G.rememberDemon(learning, 10)) : null, lessons = {};
+  const exit = level.find('O'), reg = new G.Regression(p, enemies, [stage]), rec = new G.PlayRecord(), deaths = {}, places = {}; let shots = [], real = 0, wait = 0;
+  G.Events.on((n, d) => { rec.note(n); coach?.note(n);
     if (n === 'shoot') shots.push(new G.Projectile(d));
     if (n === 'experienced') sys.experience(d.enemyType, d.attack);
     if (n === 'death') { const k = d.enemyType ? d.enemyType.id + '_' + d.attack.id : '?'; deaths[k] = (deaths[k] ?? 0) + 1; if (d.attack) sys.experience(d.enemyType, d.attack, G.LEARNING.death - (d.bled ? 0 : 1)); const s = Math.floor(p.x / 960) + 1; places[s] = (places[s] ?? 0) + 1; } });
   const plan = new WeakMap(); let idle = 0, best = 0, stall = 0, bossStart = 0, bossWins = [], calm = 0;
-  for (let t = 0; t < limit && !stage.cleared; t += DT) {
+  for (let t = 0; t < limit && !stage.cleared && !(exit && p.x > (exit.col + 0.5) * G.TILE); t += DT) {
     for (const k of ['KeyA', 'KeyD', 'KeyK']) down[k] = false;
     const threats = [...enemies.filter(e => e.action && e.action.phase !== 'recovery'), ...shots.filter(s => s.flying)], ox = p.origin.x;
     let acting = false;
+    if (coach?.active) { const { id } = coach.lesson; lessons[id] = (lessons[id] ?? 0) + DT; if (!coach.rest && coach.time > 1.5 && p.grounded && !p.action) { if (id === 'save') { reg.save(); G.Events.emit('save'); } if (id === 'recall') { reg.regress(); G.Events.emit('recalled'); } } }
     for (const e of threats) {
       const a = e.action, d = Combat.timeToHit(e, p, 0.3); if (d === null) continue;
       if (!plan.has(a)) { const known = learning.level(G.AttackLearning.keyOf(e.type, a.attack)), m = miss * (p.has('learning') ? Math.max(0.3, 1 - known * 0.08) : 0.8);
@@ -65,14 +68,22 @@ function play({ seed = 1, miss = 0.35, style = 'mix', limit = 1800, character = 
     if (stage.update(DT, p) && p.has('regression')) reg.save();
     if (stage.fight > was) bossStart = t; if (stage.fighting && stage.boss.state === 'dead' && bossWins.length <= stage.fight) bossWins[stage.fight] = t - bossStart;
     slow.tick(DT); sys.update([...enemies, ...shots], p); G.resolveBattle(p, enemies, shots);
-    real += DT;
+    real += DT; coach?.update(DT);
     if (p.y > world.bottom || p.deadTime > (p.has('regression') ? 1.1 : 2.6)) { if (p.y > world.bottom) places.pit = (places.pit ?? 0) + 1; reg.regress(); shots = []; }
     Input.endStep();
   }
-  return { cleared: stage.cleared, time: real, bossWins, x: p.x / 960, rec, deaths, places, levels: learning.levels, p, enemies };
+  return { cleared: stage.cleared || !!exit, lessons, time: real, bossWins, x: p.x / 960, rec, deaths, places, levels: learning.levels, p, enemies };
 }
-module.exports = { play, G };
-if (require.main === module) {
+// 데모 전체: 장마다 플레이한 시간과 연출의 길이를 더한다
+function demo(o) {
+  const parts = {}; let time = 0, cleared = true;
+  for (const [name, c] of Object.entries(G.CHAPTERS)) { const run = play({ ...o, chapter: name }), scenes = G.SCENES[c.intro].seconds + G.SCENES[c.done].seconds; parts[name] = +(run.time / 60).toFixed(1); parts[name + ' 연출'] = +(scenes / 60).toFixed(1); time += run.time + scenes; cleared &&= run.cleared; }
+  return { time, cleared, parts };
+}
+module.exports = { play, demo, G };
+if (require.main === module && process.argv[2] === 'demo') {
+  for (const miss of [0.1, 0.35, 0.6]) for (let seed = 1; seed <= Number(process.argv[3] ?? 2); seed++) { const d = demo({ seed, miss }); console.log(`놓침 ${miss * 100}% #${seed}: ${d.cleared ? '완주' : '실패'} ${(d.time / 60).toFixed(1)}분`, JSON.stringify(d.parts)); }
+} else if (require.main === module) {
   const n = Number(process.argv[2] ?? 6), character = process.argv[3] ?? 'regressor', mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
   for (const [name, o] of [['능숙(놓침 10%)', { miss: 0.1 }], ['보통(35%)', { miss: 0.35 }], ['초보(60%)', { miss: 0.6 }], ['패링만', { style: 'parry' }], ['위빙만', { style: 'weave' }], ['방어만', { style: 'guard' }], ['공격 연타', { style: 'mash', limit: 600 }]]) {
     const all = Array.from({ length: n }, (_, i) => play({ seed: i + 1, character, ...o })), sum = k => all.reduce((out, a) => { for (const [x, v] of Object.entries(a[k])) out[x] = +((out[x] ?? 0) + v / n).toFixed(1); return out; }, {});
