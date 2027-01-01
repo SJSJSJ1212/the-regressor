@@ -14,17 +14,17 @@ const DAMAGE = {
   sever: 0.5,    // 한 번에 베인 피해가 내구도의 이만큼이면 팔다리가 잘린다 (신체의 severResistance를 곱한다)
   severBleed: 3  // 잘린 팔다리는 피가 이만큼 더 흐른다
 };
-// 방어 상태마다 받는 비율. 패링은 피해가 없고, 캐릭터의 parry.leak만큼만 충격이 팔로 샌다
+// 방어 상태마다 받는 비율. 캐릭터의 방어(engine/character.js의 guard)도 같은 모양이다
+//   shock 막아 낸 날(베기와 찌르기)의 힘이 충격으로 바뀌어 전해지는 비율. 충격은 타박상과 골절을 남기지만 피는 나지 않는다. 없으면 0
 const GUARDS = {
   open: { cut: 1, pierce: 1, blunt: 1 },
   superArmor: { cut: 1, pierce: 1, blunt: 0.8 }, // 몸에 힘을 주고 버틴다
   opening: { cut: 1.6, pierce: 1.6, blunt: 1.6 }, // 공격이 끝난 빈틈을 맞았다 (반격)
-  exposed: { cut: 1.7, pierce: 1.7, blunt: 1.7 }, // 자세가 무너져 무방비
-  parry: { cut: 0, pierce: 0, blunt: 1 }
+  exposed: { cut: 1.7, pierce: 1.7, blunt: 1.7 } // 자세가 무너졌거나 패링당해 무방비
 };
 
 // 플레이어와 적의 지금 방어 상태. warding: 빈틈이 없을 때 따로 정한 비율 (game/enemy.js)
-const guardOf = who => who.warding ?? (who.broken ? GUARDS.exposed : who.armored ? GUARDS.superArmor : who.action?.phase === 'recovery' ? GUARDS.opening : GUARDS.open);
+const guardOf = who => who.warding ?? (who.broken || who.countered ? GUARDS.exposed : who.armored ? GUARDS.superArmor : who.action?.phase === 'recovery' ? GUARDS.opening : GUARDS.open);
 
 const Damage = {
   // 저항을 만나기 전의 힘
@@ -43,7 +43,8 @@ const Damage = {
     const f = this.force(blow), cutResist = physique.cutResistance * (armor.cut ?? 1);
     const cut = f.cut * guard.cut / cutResist;
     const pierce = f.pierce * guard.pierce / ((cutResist + physique.boneStrength) / 2 * (armor.pierce ?? 1));
-    const blunt = f.blunt * guard.blunt / (physique.impactResistance * (armor.impact ?? 1));
+    const shock = (f.cut + f.pierce) * (guard.shock ?? 0);
+    const blunt = (f.blunt * guard.blunt + shock) / (physique.impactResistance * (armor.impact ?? 1));
     return { cut, pierce, blunt, total: cut + pierce + blunt,
       stress: (blunt + cut * 0.3 + pierce * 0.4) / (DAMAGE.bone * physique.boneStrength),
       bleed: (cut + pierce * 0.8) * blow.weapon.bleeding * DAMAGE.bleed * attackValue(blow.attack, 'bleed') / physique.bleedingResistance };

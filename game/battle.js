@@ -60,12 +60,11 @@ function parryAttack(player, enemy) {
   const dir = Math.sign(enemy.origin.x - player.origin.x) || player.facing;
   if (dir !== player.facing) return;
   learnFrom(enemy);
-  const blow = blowFrom(enemy, player, player.origin, -dir, enemy.swingMomentum, enemy.type);
   a.landed = true;
   const momentum = enemy.swingMomentum, { parry } = player.character;
   const more = !!a.attack.follow && !!enemy.type.relentless; // 아직 이어지는 공격: 짧게 멈춰 박자를 지킨다
   Events.emit('parry', { x: player.origin.x + dir * 34, y: player.origin.y - 58, dir, more, hitStop: parry.hitStop * (more ? 0.6 : 1) });
-  player.parried(-dir, momentum, attackValue(a.attack, 'posture'), blow);
+  player.parried(-dir, momentum);
   enemy.parried(dir, momentum, player.arms.held.hardness, parry);
 }
 // 공격을 밟으면 그 휘두르기는 끝난 것으로 보고 피해를 주지 않는다. 다른 공격에는 여전히 맞는다

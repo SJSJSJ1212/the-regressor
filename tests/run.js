@@ -7,13 +7,13 @@ for (const f of ['engine/loop', 'engine/music', 'engine/frame-stats', 'engine/ev
   'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/attacks-parasite', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/pixel/style', 'game/pixel/sprite', 'game/pixel/people', 'game/pixel/knight', 'game/pixel/hero-art', 'game/pixel/hero-motions', 'game/pixel/hero-slash', 'game/pixel/hero-smear', 'game/pixel/hero', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut', 'game/skills/time-slip', 'game/models/chaerin', 'game/characters/chaerin',
   'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/models/parasite', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/hud', 'game/pixel/ui', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/music', 'game/rain/props', 'game/rain/street', 'game/rain/light', 'game/rain/weather', 'game/scenery', 'game/secret-codes', 'game/title'])
   vm.runInContext(fs.readFileSync(path.join(root, f + '.js'), 'utf8'), world, { filename: f });
-const { GameLoop, FrameStats, Snapshot, SecretCodes, TIME_SLIP, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS,
+const { GameLoop, FrameStats, Snapshot, SecretCodes, TIME_SLIP, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS,
   ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS,
   LEARNING, Prediction, Regression, SOUNDS, Events,
   AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
   Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO } =
-  vm.runInContext('({ Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO })', world);
+  vm.runInContext('({ Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -982,7 +982,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     for (const [key, change] of [['total', { weapon: { power: 20 } }], ['blunt', { weapon: { mass: 12 } }], ['blunt', { weapon: { impact: 2 } }], ['cut', { weapon: { sharpness: 1.5 } }], ['cut', { weapon: { cutting: 2 } }], ['pierce', { weapon: { penetration: 2 } }],
       ['bleed', { weapon: { bleeding: 2 } }], ['bleed', { weapon: { sharpness: 1.5 } }], ['bleed', { weapon: { cutting: 2 } }], ['total', { speed: 1500 }], ['total', { attack: { damage: 2 } }], ['total', { on: { guard: GUARDS.exposed } }]]) assert(more(key, change) > 1.05, key + JSON.stringify(change));
     for (const [key, change] of [['cut', { body: { cutResistance: 2 } }], ['blunt', { body: { impactResistance: 2 } }], ['stress', { body: { boneStrength: 2 } }], ['bleed', { body: { bleedingResistance: 2 } }], ['blunt', { on: { guard: GUARDS.superArmor } }], ['cut', { on: { armor: { cut: 2 } } }], ['total', { power: 0.5 }]]) assert(more(key, change) < 0.95, key + JSON.stringify(change));
-    assert.equal(more('cut', { on: { guard: GUARDS.parry } }), 0);
+    assert.equal(more('cut', { on: { guard: HERO.guard } }), 0); assert.equal(more('bleed', { on: { guard: HERO.guard } }), 0);
     for (const x of Object.values(WEAPONS)) for (const k of ['power', 'mass', 'impact', 'sharpness', 'penetration', 'bleeding', 'cutting']) assert(x[k] > 0, `${x.name}.${k}`);
   },
   '둔기는 부러뜨리고 밀어내고, 검은 베어 피를 내고, 창은 꿰뚫는다'() {
@@ -1062,15 +1062,52 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     Input.clear(); run(hold, flat, DT * 2); assert(!hold.guarding); tapKey('KeyK'); run(hold, flat, DT); assert(!hold.parrying, '방어를 풀자마자 패링할 수 없다'); run(hold, flat, 0.3); tapKey('KeyK'); run(hold, flat, DT); assert(hold.parrying);
     const quick = make(); tapKey('KeyK'); run(quick, flat, 0.25); assert(quick.state.is('parry') && !quick.parrying, '뗐으면 후딜');
   },
-  '방어는 피해와 출혈을 줄이지만 자세를 깎고, 뒤에서 온 공격은 못 막는다'() {
+  '방어는 출혈을 막고 피해를 줄이지만 자세를 깎고, 뒤에서 온 공격은 못 막는다'() {
     const hitBy = (c, guard, extra = {}) => { const p = make(200, 432, c); if (guard) { Input.down.KeyK = true; run(p, flat, 0.3); assert(p.guarding); } p.takeHit(blow('torso', { dir: -1, attack: ATTACKS.sweep, ...extra })); return p; };
     for (const c of [HERO, HEAVY]) {
-      const open = hitBy(c, false), shut = hitBy(c, true); assert(lost(shut) > 0 && lost(shut) < lost(open) * 0.6, `${c.id} ${lost(shut)} ${lost(open)}`); assert(shut.anatomy.bleeding < open.anatomy.bleeding * 0.6); assert(shut.posture.ratio < 1 && shut.guarding && !shut.state.is('hurt'));
+      const open = hitBy(c, false), shut = hitBy(c, true); assert(lost(shut) > 0 && lost(shut) < lost(open) * 0.6, `${c.id} ${lost(shut)} ${lost(open)}`); assert(open.anatomy.bleeding > 0); assert.equal(shut.anatomy.bleeding, 0, '막으면 피가 나지 않는다'); assert(shut.posture.ratio < 1 && shut.guarding && !shut.state.is('hurt'));
     }
     assert(hitBy(HEAVY, true).posture.ratio > hitBy(HERO, true).posture.ratio); const back = hitBy(HEAVY, true, { dir: 1 }); assert(back.state.is('hurt')); assert(hitBy(HEAVY, true, { attack: { ...ATTACKS.sweep, canGuard: false } }).state.is('hurt'));
     const p = make(200, 432, HEAVY); Input.down.KeyK = true; run(p, flat, 0.3); let n = 0; while (!p.broken && !p.dead && n < 30) { p.takeHit(blow('leftArm', { dir: -1, weapon: { ...WEAPONS.clockHand, power: 0.5 } })); n++; } assert(p.broken && n > 2 && n < 12, `${n}번`);
     const lasting = fight(120, p => { Input.down.KeyK = true; }, { seconds: 60 }).p; assert(lasting.dead || !lasting.anatomy.unhurt, '방어만으로는 버틸 수 없다');
-    const good = make(); good.posture.hit(50); good.parried(-1, 0, 30); assert(good.posture.left > 50, '패링하면 자세를 되찾는다');
+    const good = make(); good.posture.hit(50); good.parried(-1, 0); assert(good.posture.left > 50, '패링하면 자세를 되찾는다');
+  },
+  '막을 수 있는 공격은 막으면 피가 나지도 잘리지도 않고 충격만 남는다. 멀쩡한 몸은 한 번 막고 쓰러지지 않는다'() {
+    let broke = 0;
+    for (const c of [HERO, HEAVY]) for (const type of Object.values(ENEMY_TYPES)) for (const first of type.attacks) for (let a = first; a; a = a.follow) {
+      if (a.canGuard === false) continue;
+      for (const part of Object.keys(BODY_PARTS)) {
+        const p = make(200, 432, c), attack = WeaponPhysics.fit(a, type.weapon, type.strength), hit = { weapon: type.weapon, attack, speed: WeaponPhysics.speed(attack), part, dir: -1, momentum: 0 }, name = `${c.id} ${type.id} ${a.id} ${part}`;
+        Input.down.KeyK = true; run(p, flat, 0.3); assert(p.guarding); p.takeHit(hit);
+        assert(!p.dead && !p.anatomy.bleeding && !p.anatomy.parts[part].severed, name); assert(lost(p) > 0 && p.posture.ratio < 1, name);
+        const q = make(200, 432, c); q.takeHit(hit); assert(lost(p) < lost(q) * 0.45 || q.dead, name);
+      }
+    }
+    const worn = make(); Input.down.KeyK = true; run(worn, flat, 0.3); while (!worn.dead && broke < 20 && worn.anatomy.parts.leftArm.bone > 0) { worn.takeHit(blow('leftArm', { dir: -1, attack: { ...ATTACKS.slam, posture: 0 } })); broke++; }
+    assert(broke > 1 && worn.anatomy.parts.leftArm.bone === 0, '거듭 막으면 충격에 뼈가 부러진다');
+    const bled = make(); bled.takeHit(blow('leftArm', { dir: -1, attack: ATTACKS.sweep })); const before = bled.anatomy.bleeding; run(bled, flat, 1); Input.down.KeyK = true; run(bled, flat, 0.3); const now = bled.anatomy.bleeding; bled.takeHit(blow('torso', { dir: -1, attack: ATTACKS.sweep }));
+    assert(before > 0 && now > 0 && bled.anatomy.bleeding === now, '이미 난 피는 그대로이고 새로 나지 않는다');
+  },
+  '패링은 아무것도 잃지 않고, 어떤 방어보다 큰 반격 기회를 준다'() {
+    const low = make(); low.posture.hit(95); low.parried(-1, 20000); assert(low.anatomy.unhurt && !low.broken && low.posture.left > 5, '자세가 바닥이어도 무너지지 않는다'); assert.equal(low.state.name, 'idle');
+    for (const type of Object.values(ENEMY_TYPES)) for (const first of type.attacks) for (let a = first; a; a = a.follow) {
+      if (a.canParry === false || a.follow) continue;
+      const fit = WeaponPhysics.fit(a, type.weapon, type.strength); assert(type.parryStun > fit.active + fit.recovery, `${type.id} ${a.id}: 패링한 뒤의 빈틈이 위빙한 뒤보다 길다`);
+    }
+    const hurt = how => { const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 }); how(e); e.takeHit(blow('torso')); return lost(e); };
+    const weaved = hurt(e => { e.startAttack(ATTACKS.thrust); e.action.time = ATTACKS.thrust.windup + ATTACKS.thrust.active + 0.1; }), countered = hurt(e => e.parried(-1, 5000, 1.2)), shoved = hurt(e => e.stagger(1));
+    assert(countered > weaved && weaved > shoved, `${countered} ${weaved} ${shoved}`);
+    const after = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 }); after.parried(-1, 5000, 1.2); assert(after.countered && guardOf(after) === GUARDS.exposed); after.stagger(0.5); assert(!after.countered);
+    // 튕겨 낸 바로 그 자리에서 공격 버튼만 눌러도 닿는다
+    for (const type of ['clockKnight', 'swordsman', 'guardsman', 'assassin'].map(id => ENEMY_TYPES[id])) {
+      const a = type.attacks[0], e = new Enemy(type, { x: 1400, y: 432 }), p = make(1400 - 95); e.facing = -1; p.facing = 1; e.startAttack(a); let hits = 0;
+      for (let t = 0; t < a.windup * 2 + 2.2 && !hits; t += DT) {
+        if (e.state !== 'stagger' && !p.parrying && Combat.timeToHit(e, p, 0.06) !== null) tapKey('KeyK');
+        if (e.state === 'stagger' && !p.action) tapKey('KeyJ');
+        p.update(DT, arena); e.update(DT, arena, p); resolveBattle(p, [e]); Input.endStep(); hits = e.state === 'stagger' ? e.anatomy.hits : 0;
+      }
+      assert(hits && p.anatomy.unhurt, `${type.id} 반격`);
+    }
   },
   '회피 버튼은 공격이 닿기 직전이면 위빙, 아니면 대시가 되고, 연타로는 위빙이 되지 않는다'() {
     const go = (danger, c = HERO) => { const p = make(300, 432, c); p.danger = danger; press('KeyL'); run(p, flat, DT); return p.state.name; };
@@ -1387,7 +1424,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     assert.equal(m.level, MAIN_THEME.volume);
     m.rewind();
     const first = m.source;
-    assert(first.loop && first.loopEnd - first.loopStart === MAIN_THEME.length && first.at === first.loopStart);
+    assert(first.loop && first.loopEnd - first.loopStart === MAIN_THEME.length && first.at === first.loopStart + MAIN_THEME.enter && MAIN_THEME.enter < 6, '첫 음(6초) 앞에서 시작한다');
     m.rewind(); assert(first.stopped && m.source !== first, '다시 시작해도 두 번 겹치지 않는다');
     m.dim(true); assert(m.level > 0 && m.level < MAIN_THEME.volume);
     m.toggleMute(); assert.equal(m.level, 0); assert.equal(saved['regressor.music-muted'], '1');

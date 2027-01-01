@@ -29,8 +29,8 @@ Characters.define({
   dash: { distance: 150, time: 0.3, curve: 'shove', charges: 1, cooldown: 0.7, recharge: 1 }, // 어깨로 밀고 나간다
   weave: { window: 0.12, time: 0.38, distance: 8, cooldown: 0.7 }, // 몸이 커서 흘리기 어렵다
   posture: { max: 170, breakTime: 1 },
-  parry: { window: 0.11, recovery: 0.55, brace: 40000, stun: 1.4, posture: 55, strain: 0.2 }, // 받아내기 어렵지만 상대가 더 오래 휘청인다
-  guard: { cut: 0.25, pierce: 0.35, blunt: 0.35, posture: 0.8 }, // 버티는 힘이 다르다
+  parry: { window: 0.11, recovery: 0.55, brace: 40000, stun: 1.4, posture: 55 }, // 받아내기 어렵지만 상대가 더 오래 휘청인다
+  guard: { blunt: 0.18, shock: 0.2, posture: 0.8 }, // 버티는 힘이 다르다
   skills: { shoulderCharge: SHOULDER_CHARGE.skill }, // Shift
   states: { shoulderCharge: SHOULDER_CHARGE.state },
   look: { clips: JUGGERNAUT_CLIPS, reach: humanoidReach, draw: ArtStyle.pick(drawHumanoid, drawPixelHeavy), scale: 1.05, bulk: 1.3,

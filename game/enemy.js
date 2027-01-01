@@ -42,6 +42,7 @@ class Enemy {
     this.action = null;      // 진행 중인 공격
     this.lastAttack = null;
     this.posture = new Posture(this.type.posture);
+    this.countered = false;  // 패링당해 휘청이는 중인지. 그동안은 무방비라 더 크게 다친다
     this.canStagger = true;  // 연속으로 휘청이지 않게 공격 한 번마다 회복
     this.seed = this.firstSeed;        // 회귀하면 같은 흐름이 되도록 무작위 값도 상태로 둔다
     this.flash = 0;
@@ -257,6 +258,7 @@ class Enemy {
   }
   stagger(time) {
     this.timer = time;
+    this.countered = false;
     this.state = 'stagger';
     this.action = null;
     this.cooldown = 0.2;
@@ -271,6 +273,7 @@ class Enemy {
     const own = this.arms.held, load = WeaponPhysics.load({ momentum: 0, hardness: own.hardness, grip: this.grip },
       { momentum: momentum * 0.5 + PARRY_FORCE, hardness });
     this.stagger(this.type.parryStun * stun);
+    this.countered = true;
     this.knocked = 0.5;
     Body.push(this, dir * momentum * 1.5);
     if (WeaponPhysics.outcome(load) === 'drop') this.dropWeapon(dir, momentum + PARRY_FORCE);
