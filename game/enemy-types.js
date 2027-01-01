@@ -2,7 +2,7 @@
 //   physique 신체, weapon 무기, strength 힘, grip 쥐는 힘, motion 몸을 움직이는 힘 (플레이어와 같은 뜻: engine/character.js)
 //   speed 걷는 속도, sight 알아채는 거리, sightHeight 알아채는 높이 차이, territory 처음 자리에서 벗어날 수 있는 거리, closeRange 이만큼 다가오면 멈춘다
 //   keepAway 이보다 가까우면 물러난다, cooldown [공격 사이에 쉬는 최소 시간, 더해질 수 있는 시간], turnTime 돌아서는 시간
-//   parryStun, vaultStun, clashStun 패링당했을 때, 넘어갈 때 짚였을 때, 무기가 부딪쳐 졌을 때 휘청이는 시간
+//   parryStun, vaultStun, clashStun 패링당했을 때, 넘어갈 때 짚였을 때, 무기가 부딪쳐 졌을 때 휘청이는 시간. parryStun은 위빙으로 흘린 뒤의 빈틈보다 길어야 한다 (tests/run.js가 지킨다)
 //   wary 빈틈이 없을 때 맞으면 받는 피해와 자세 피해의 비율. 버튼 연타로 이길 수 없게 한다. 없으면 그대로 다친다
 //   relentless 연속 공격이 패링 한 번에 멈추지 않는다, boss 큰 생명 표시와 이름
 //   style 싸우는 방식. 화면에는 나오지 않는다. 실루엣과 자세만 보고 알 수 있어야 한다
@@ -25,7 +25,7 @@ const ENEMY_TYPES = {
     wary: { cut: 0.55, pierce: 0.55, blunt: 0.55, posture: 0.5 },
     strength: 12, grip: 16000, // 플레이어와 같은 뜻 (engine/character.js 참고)
     motion: { drive: 60000, brake: 110000, turn: 110000, air: 20000, glide: 5000 },
-    parryStun: 1.6, vaultStun: 0.9, clashStun: 0.8, // 패링당했을 때, 넘어갈 때 짚였을 때 휘청이는 시간
+    parryStun: 1.9, vaultStun: 0.9, clashStun: 0.8, // 패링당했을 때, 넘어갈 때 짚였을 때 휘청이는 시간
     speed: 68, cooldown: [0.4, 0.45], sight: 460, territory: 480, // territory: 처음 자리에서 벗어날 수 있는 거리
     closeRange: 110, turnTime: 0.4,
     posture: { max: 150, delay: 2, recover: 18, breakTime: 2.6 }, // 자세 게이지 (engine/impact.js)
@@ -114,7 +114,7 @@ const ENEMY_TYPES = {
     weapon: WEAPONS.hourHand, strength: 14, grip: 40000,
     motion: { drive: 80000, brake: 140000, turn: 140000, air: 20000, glide: 5000 },
     wary: { cut: 0.3, pierce: 0.3, blunt: 0.3, posture: 0.3 },
-    parryStun: 1.1, vaultStun: 0.9, clashStun: 0.6,
+    parryStun: 2, vaultStun: 0.9, clashStun: 0.6,
     speed: 165, sight: 620, territory: 900, closeRange: 130, turnTime: 0.22, cooldown: [0.6, 0.4],
     relentless: true,
     posture: { max: 280, delay: 3, recover: 10, breakTime: 3 },
@@ -138,7 +138,7 @@ const ENEMY_TYPES = {
     weapon: WEAPONS.vine, strength: 8, grip: 400000, // 촉수는 손에서 놓칠 수 없다
     motion: { drive: 500000, brake: 800000, turn: 800000, air: 20000, glide: 5000 },
     wary: { cut: 0.25, pierce: 0.25, blunt: 0.25, posture: 0.3 },
-    parryStun: 1.2, vaultStun: 1, clashStun: 0.5,
+    parryStun: 1.95, vaultStun: 1, clashStun: 0.5,
     speed: 105, sight: 1100, territory: 1200, closeRange: 235, turnTime: 0.3, cooldown: [0.7, 0.35],
     relentless: true,
     posture: { max: 230, delay: 3, recover: 9, breakTime: 3 },

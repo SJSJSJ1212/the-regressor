@@ -39,12 +39,13 @@ const CHARACTER_DEFAULTS = {
     ghost: { color: '#a9dcff', life: 0.2, every: 0.04 },  // 잔상
     slow: { scale: 0.35, seconds: 0.12 } },               // 성공한 순간의 슬로우모션. null이면 없음
   dodgeBuffer: 0.08, // 회피를 미리 눌러 둘 수 있는 시간(초)
-  // 방어. 누르고 있는 동안 앞에서 온 공격의 피해와 출혈을 이 비율로 줄이고, 자세 피해는 posture배로 받는다
-  guard: { cut: 0.4, pierce: 0.5, blunt: 0.5, posture: 1.2, moveScale: 0.35 },
-  // 패링. 방어 버튼을 누른 순간부터 window초. rest 방어를 푼 뒤 다시 패링할 수 있을 때까지, reward 성공하면 되찾는 자세
+  // 방어. 누르고 있는 동안 앞에서 온 공격을 무기로 받아 낸다. 칼날은 몸에 닿지 않아(cut, pierce 0) 새로 피가 나거나 잘리지 않는다
+  // 대신 충격은 전해진다: blunt 때리는 힘이 전해지는 비율, shock 막아 낸 날의 힘이 충격으로 바뀌는 비율, posture 자세 피해의 배율
+  guard: { cut: 0, pierce: 0, blunt: 0.22, shock: 0.25, posture: 1.2, moveScale: 0.35 },
+  // 패링. 성공하면 내구도, 출혈, 자세 어느 것도 잃지 않는다. 방어 버튼을 누른 순간부터 window초. rest 방어를 푼 뒤 다시 패링할 수 있을 때까지, reward 성공하면 되찾는 자세
   // window 성공 시간, recovery 실패 후딜, brace 버티는 힘, stun 상대가 휘청이는 시간의 배율, posture 상대의 자세 피해,
-  // hitStop 성공한 순간 멈추는 시간, strain 막은 공격의 자세 피해 중 내가 받는 비율, leak 막은 충격이 팔로 새는 비율
-  parry: { window: 0.14, recovery: 0.42, buffer: 0.05, brace: 14000, stun: 1, posture: 40, hitStop: 0.08, strain: 0.3, leak: 0, rest: 0.25, reward: 25 },
+  // hitStop 성공한 순간 멈추는 시간
+  parry: { window: 0.14, recovery: 0.42, buffer: 0.05, brace: 14000, stun: 1, posture: 40, hitStop: 0.08, rest: 0.25, reward: 25 },
   // 자동 파쿠르: 공중에서 벽 쪽으로 가면 낮은 벽을 잡고 올라간다. null이면 하지 않는다
   // reach 머리 위로 손이 닿는 높이(px), low 이보다 낮은 턱(몸 높이의 비율)은 그냥 넘는다, rise 이보다 빠르게 솟구치는 중에는 잡지 않는다,
   // hang 매달리는 시간, pull 올라가는 시간

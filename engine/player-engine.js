@@ -254,15 +254,12 @@ class PlayerEngine {
       return;
     }
   }
-  // 패링 성공: 받은 운동량만큼 뒤로 밀리지만 바로 움직일 수 있다
-  parried(dir, momentum, posture = 0, blow = null) {
+  // 패링 성공: 받은 운동량만큼 뒤로 밀리지만 다치지 않고, 자세를 되찾고, 바로 움직일 수 있다
+  parried(dir, momentum) {
     const load = WeaponPhysics.load({ momentum: 0, hardness: this.arms.held.hardness, grip: this.character.parry.brace }, { momentum, hardness: 1 });
     Body.push(this, dir * momentum * 0.7 * Math.min(load, 1.5));
     this.state.change(this, 'idle');
-    const { strain, leak, reward } = this.character.parry;
-    if (blow && leak) this.anatomy.receive({ ...blow, part: 'leftArm', power: (blow.power ?? 1) * leak }, GUARDS.parry);
-    this.loosen(posture * strain);
-    this.posture.gain(reward);
+    this.posture.gain(this.character.parry.reward);
   }
   // 자세를 깎는다. 0이 되면 하던 행동이 무엇이든 무너진다
   loosen(amount) { if (this.posture.hit(amount)) this.state.change(this, 'broken'); }
@@ -301,7 +298,8 @@ class PlayerEngine {
     if (wound.fatal) { this.die(dir, momentum); return true; }
     if (blocked) {
       Body.push(this, dir * momentum * 0.5);
-      this.emit('guard', hit);
+      this.emit('guard', { ...hit, text: wound.fractured ? wound.text : '' }); // 충격에 뼈가 부러졌을 때만 말로 알린다
+      if (wound.fractured) this.emit('fracture', { height: this.h });
       this.loosen(attackValue(attack, 'posture') * guard.posture);
       return false;
     }

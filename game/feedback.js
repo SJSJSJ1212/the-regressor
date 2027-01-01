@@ -87,6 +87,7 @@ const Feedback = {
     Effects.hit(p.x - p.dir * 26, p.y - 58, -p.dir, '#ffd27a', 0.8 + 0.8 * p.feel.weight);
     Effects.dust(p.x + p.dir * 6, p.y, p.dir, 4); // 버티며 밀린 발
     this.shake.add(p.feel.shake * 0.6, p.dir * 0.8);
+    if (p.text) Hud.say(p.text);
   },
   grab(p) { Effects.dust(p.x + p.facing * 16, p.y - 84, 0, 3); },
   armor(h) { Effects.ring(h.x, h.y, 110, '#ffb27a'); },

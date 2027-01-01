@@ -22,7 +22,7 @@
 | 위빙 | `weave` (`window`, `invincible`, `hold`, `cooldown`, `clips`, `flow`, `step`, `ghost`, `slow`). `null`이면 못 합니다 |
 | 자세 | `posture` (`max`, `delay`, `recover`, `breakTime`) |
 | 패링 성능 | `parry` (`window`, `recovery`, `brace`, `stun`, `reward`) |
-| 방어 | `guard` (`cut`, `pierce`, `blunt`, `posture`, `moveScale`) |
+| 방어 | `guard` (`cut`, `pierce`, `blunt`, `shock`, `posture`, `moveScale`) |
 | 파쿠르 | `climb` (`reach`, `low`, `rise`, `hang`, `pull`). `null`이면 하지 않습니다 |
 | 신체 특성 | `physique`, `injuries` (아래 표) |
 | 고유 능력 | `specialAbility`, `combat.armorGrip`, `combat.armorForce`, `vault` |
