@@ -90,43 +90,57 @@ const Scenery = {
       x += w;
     }
   },
-  // 비 오는 밤의 배경 그림 (tools/backgrounds/make_rain.py가 만든다). 한 화면은 320x180 픽셀이고 scale배로 그린다
-  // parallax: 카메라가 움직일 때 가로로 따라가는 비율, vertical: 카메라가 올라갈 때 내려가는 비율, y: 기준 세로 위치(px)
-  // rain: 이 층 앞에 내리는 먼 비의 번호(RAIN.far), mist: 이 층 앞에 깔리는 안개 { y, speed, alpha }
+  // 비 오는 밤의 배경 그림 (tools/backgrounds/make_rain.py가 만든다). 한 화면은 640x360점이고, 점 하나는 캐릭터와 같은 2칸이다.
+  // 층은 먼 것부터 차례로 그린다. 서로 얽히지 않으므로 하나만 빼거나 다른 맵에 가져다 써도 된다.
+  // parallax, vertical: 카메라를 따라가는 비율(가로, 세로). top: 그림이 시작되는 줄. drift: 스스로 흐르는 속도. at: 이어 붙이지 않고 이 자리에 한 번만
   artConfig: {
-    scale: 4, dir: 'assets/backgrounds/busan_rain/',
+    scale: 2, dir: 'assets/backgrounds/busan_rain/',
     back: [
-      { file: '01_sky.png', parallax: 0.028, vertical: 0, y: 0 },
-      { file: '02_skyline.png', parallax: 0.1, vertical: 0.1, y: 0 },
-      { file: '03_ruins.png', parallax: 0.2, vertical: 0.2, y: -20, rain: 0 },
-      { file: '04_street.png', parallax: 0.34, vertical: 0.34, y: -32, mist: { y: 424, speed: 9, alpha: 0.8 } }, // 도로 윗선이 바닥 타일 윗면(화면 y 576)과 만나게 올린다
-      { file: '05_near.png', parallax: 0.6, vertical: 0.6, y: -32, rain: 1, mist: { y: 448, speed: 20, alpha: 0.9 } }
+      { name: 'sky', file: '01_sky.png', parallax: 0, vertical: 0 },
+      { name: 'moon', file: '02_moon.png', parallax: 0, vertical: 0, top: 33, at: [630, -150] }, // 빛의 방향이 바뀌지 않게 언제나 오른쪽 위에 있다
+      { name: 'clouds', file: '03_clouds.png', parallax: 0.02, vertical: 0, top: 41, drift: 4 },
+      { name: 'mountains', file: '04_mountains.png', parallax: 0.05, vertical: 0.05, top: 110 },
+      { name: 'farCity', file: '05_far_city.png', parallax: 0.1, vertical: 0.1, top: 72 },
+      { name: 'fogFar', fog: { y: 400, speed: 5, alpha: 0.7 }, parallax: 0.14, vertical: 0.1 },
+      { name: 'midBuildings', file: '06_mid_buildings.png', parallax: 0.2, vertical: 0.2, top: 126 },
+      { name: 'rainFar', rain: 0 },
+      { name: 'street', file: '07_street.png', parallax: 0.34, vertical: 0.34, top: 110 },
+      { name: 'fogNear', fog: { y: 436, speed: 12, alpha: 0.75 }, parallax: 0.42, vertical: 0.34 },
+      { name: 'wires', file: '09_wires.png', parallax: 0.5, vertical: 0.5, top: 92 },
+      { name: 'poles', file: '08_poles.png', parallax: 0.5, vertical: 0.5, top: 84 },
+      { name: 'near', file: '10_near.png', parallax: 0.6, vertical: 0.6, top: 145 },
+      { name: 'rainMid', rain: 1 }
     ],
-    front: { file: '06_front.png', parallax: 1.25, vertical: 1, y: 0 } // 바닥 타일 위에 얹히는 잔해. 캐릭터의 발보다 아래에 있다
+    front: { name: 'front', file: '11_front.png', parallax: 1.25, vertical: 1, top: 335 } // 땅 위에 얹히는 잔해와 풀. 캐릭터의 발보다 아래에 있다
   },
-  art: null,
+  // 잠시 끌 층의 이름. 위의 이름과 'ground', 'grass', 'lights', 'rainNear', 'reflection'을 넣을 수 있다 (예: Scenery.hidden.add('rainNear'))
+  hidden: new Set(),
+  art: null, seen: 720, // seen: 배경이 보이는 맨 아래(화면 y). 땅에 가려질 줄은 그리지 않는다
   loadArt() {
     if (typeof Image === 'undefined') return; // 브라우저가 아니면(자동 테스트) 건너뜀
-    const { dir, back, front } = this.artConfig, all = [...back, front];
-    Promise.all(all.map(l => new Promise((ok, fail) => { const img = new Image(); img.onload = () => ok(img); img.onerror = fail; img.src = dir + l.file; })))
-      .then(imgs => { this.art = { back: back.map((l, i) => ({ ...l, image: imgs[i] })), front: { ...front, image: imgs[imgs.length - 1] } }; })
-      .catch(() => { this.art = null; });
+    const { dir, back, front } = this.artConfig;
+    const load = l => l.file ? new Promise((ok, fail) => { const image = new Image(); image.onload = () => ok({ ...l, image }); image.onerror = fail; image.src = dir + l.file; }) : l;
+    Promise.all([...back, front].map(load)).then(all => { this.art = { back: all.slice(0, -1), front: all[all.length - 1] }; }).catch(() => { this.art = null; });
   },
-  // 그림 한 장을 가로로 이어 붙여 그린다. 아트 픽셀(scale칸) 단위로 움직여서 번지거나 일렁이지 않는다
+  // 그림 한 장을 가로로 이어 붙여 그린다. 점 하나(scale칸) 단위로 움직여서 번지거나 일렁이지 않고, 화면에 보이는 만큼만 복사한다
   drawArtLayer(ctx, l, camX, drop) {
-    const s = this.artConfig.scale, w = l.image.width * s, h = l.image.height * s;
-    const y = Math.round((l.y + drop * l.vertical) / s) * s, scroll = Math.floor(camX * l.parallax / s) * s;
-    for (let x = -(scroll % w); x < this.w; x += w) ctx.drawImage(l.image, x, y, w, h);
+    const s = this.artConfig.scale, { image } = l, top = l.top ?? 0, snap = v => Math.round(v / s) * s, [x0, y0] = l.at ?? [0, 0];
+    const y = snap(y0 + drop * l.vertical) + top * s, rows = Math.min(image.height - top, Math.ceil((this.seen - y) / s)); if (rows <= 0) return;
+    const scroll = Math.floor((camX * l.parallax + (l.drift && !this.calm ? Weather.time * l.drift : 0)) / s);
+    if (l.at) { ctx.drawImage(image, 0, top, image.width, rows, x0 - scroll * s, y, image.width * s, rows * s); return; }
+    for (let x = 0, from = scroll % image.width; x * s < this.w; from = 0) { const n = Math.min(image.width - from, this.w / s - x); ctx.drawImage(image, from, top, n, rows, x * s, y, n * s, rows * s); x += n; }
   },
   drawBackground(ctx, camX, camY, map) {
     ctx.fillStyle = '#131d2a'; ctx.fillRect(0, 0, this.w, this.h); // 배경 그림이 없어도 이전 화면은 반드시 지운다
     if (this.art) {
       const drop = map.height - this.h - camY;
+      this.seen = map === Street.map && Street.covers(camX, this.w) ? Math.min(this.h, Street.road - camY + 2) : this.h;
       ctx.save(); ctx.imageSmoothingEnabled = false;
       for (const l of this.art.back) {
-        this.drawArtLayer(ctx, l, camX, drop);
-        if (l.rain !== undefined) Weather.drawFar(ctx, camX, camY, l.rain);
-        if (l.mist) Weather.drawMist(ctx, camX, l.mist.y + drop * l.vertical, l.parallax, l.mist.speed, l.mist.alpha);
+        if (this.hidden.has(l.name)) continue;
+        if (l.image) this.drawArtLayer(ctx, l, camX, drop);
+        else if (l.fog) Weather.drawMist(ctx, camX, l.fog.y + drop * l.vertical, l.parallax, l.fog.speed, l.fog.alpha);
+        else Weather.drawFar(ctx, camX, camY, l.rain);
       }
       ctx.restore();
       return;
@@ -139,8 +153,8 @@ const Scenery = {
   },
   // 맨 앞 그림: 화면 맨 아래 바닥 쪽에만 있어서 캐릭터를 가리지 않는다
   drawForeground(ctx, camX, camY, map) {
-    if (!this.art) return;
-    ctx.save(); ctx.imageSmoothingEnabled = false;
+    if (!this.art || this.hidden.has('front')) return;
+    ctx.save(); ctx.imageSmoothingEnabled = false; this.seen = this.h;
     this.drawArtLayer(ctx, this.art.front, camX, map.height - this.h - camY);
     ctx.restore();
   },
@@ -160,18 +174,18 @@ const Scenery = {
   // 지형과 소품은 미리 그려 둔 그림을 붙이기만 한다
   drawTiles(ctx, map, camX, camY) {
     ctx.save(); ctx.imageSmoothingEnabled = false;
-    Street.draw(ctx, camX, camY, this.w, this.h);
-    Street.drawMoving(ctx, camX, this.w, Weather.time, this.calm);
-    Lights.draw(ctx, camX, this.w);
+    if (!this.hidden.has('ground')) Street.draw(ctx, camX, camY, this.w, this.h);
+    if (!this.hidden.has('grass')) Street.drawMoving(ctx, camX, this.w, Weather.time, this.calm);
+    if (!this.hidden.has('lights')) Lights.draw(ctx, camX, this.w);
     ctx.restore();
   },
   drawShadows(ctx, bodies, map) { Lights.drawShadows(ctx, bodies, map); },
   // 몸을 다 그린 뒤, 공격 궤적과 예고보다 먼저. 비와 물이 전투 신호를 가리지 않는다
   drawWet(ctx, canvas, camX, camY) {
     ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(camX, camY);
-    Weather.drawReflection(ctx, canvas, camX, camY);
+    if (!this.hidden.has('reflection')) Weather.drawReflection(ctx, canvas, camX, camY);
     ctx.restore();
-    Weather.drawRipples(ctx); Weather.drawNear(ctx);
+    Weather.drawRipples(ctx); Weather.drawNear(ctx, !this.hidden.has('rainNear'));
   },
   drawVignette(ctx) { if (!Weather.vignette) return; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(Weather.vignette, 0, 0, this.w, this.h); ctx.restore(); }
 };

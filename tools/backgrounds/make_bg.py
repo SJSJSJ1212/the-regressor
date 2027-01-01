@@ -301,5 +301,5 @@ def main():
     print('오류', len(errs)); sys.exit(1 if errs else 0)
 
 
-if __name__ == '__main__':  # make_rain.py가 건물과 잔해 그리는 함수를 가져다 쓴다
+if __name__ == '__main__':
     main()

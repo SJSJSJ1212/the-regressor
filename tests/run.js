@@ -857,16 +857,25 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     const at = (x, y) => S.data[y * 40 + x], red = c => c & 255, blue = c => c >> 16 & 255;
     assert.equal(at(14, 14), ink, '안쪽은 그대로'); assert(red(at(10, 14)) > blue(at(10, 14)) + 40, '왼쪽은 노란 등불'); assert(blue(at(19, 14)) > red(at(19, 14)), '오른쪽은 푸른 달빛');
   },
-  '부산 배경 그림은 4배로, 아트 픽셀 칸에 맞춰 가로로 이어 그린다'() {
-    const calls = [], ctx = { fillRect() {}, save() {}, restore() {}, drawImage: (img, x, y, w, h) => calls.push([img.id, x, y, w, h].join()) };
-    const img = (id, width, height) => ({ id, width, height }), map = { height: 960 };
-    Object.assign(Scenery, { w: 1280, h: 720, art: { back: [{ image: img('mid', 1280, 180), parallax: 0.3, vertical: 0.3, y: -32 }], front: { image: img('fg', 1280, 180), parallax: 1.25, vertical: 1, y: 0 } } });
-    Scenery.drawBackground(ctx, 1000, 240, map); // 가로 300px 따라감 → 4px 칸에 맞춰 300, 세로는 -32
-    assert.deepEqual(calls, ['mid,-300,-32,5120,720']);
-    calls.length = 0; Scenery.drawBackground(ctx, 0, 0, map); // 카메라가 맨 위: drop 240 → 0.3배 = 72, y = 40
-    assert.equal(calls[0], 'mid,0,40,5120,720');
-    calls.length = 0; Scenery.drawForeground(ctx, 0, 240, map); assert.equal(calls[0], 'fg,0,0,5120,720');
-    Scenery.art = null; calls.length = 0; Scenery.drawForeground(ctx, 0, 0, map); assert.equal(calls.length, 0); // 그림이 없으면 아무것도 안 그린다
+  '배경의 층은 캐릭터와 같은 크기의 점으로, 화면에 보이는 만큼만 이어 그린다'() {
+    assert.equal(Scenery.artConfig.scale, vm.runInContext('PIXEL', world), '배경과 캐릭터의 점 크기가 같다');
+    const calls = [], ctx = { fillRect() {}, save() {}, restore() {}, drawImage: (img, ...a) => calls.push([img.id, ...a].join()) };
+    const img = (id, width, height) => ({ id, width, height }), map = { height: 960 }, l = { name: 'mid', image: img('mid', 1600, 360), parallax: 0.3, vertical: 0.3, top: 100 };
+    Object.assign(Scenery, { w: 1280, h: 720, art: { back: [l], front: { name: 'front', image: img('fg', 1600, 360), parallax: 1.25, vertical: 1 } } });
+    try {
+      Scenery.drawBackground(ctx, 1001, 240, map); assert.deepEqual(calls, ['mid,150,100,640,260,0,200,1280,520']); // 가로 300칸 = 150점, 빈 윗줄 100줄은 건너뛴다
+      calls.length = 0; Scenery.drawBackground(ctx, 1001, 0, map); assert.equal(calls[0], 'mid,150,100,640,224,0,272,1280,448', '카메라가 올라가면 내려가고, 화면 밖은 그리지 않는다');
+      calls.length = 0; Scenery.drawBackground(ctx, 9000, 240, map); assert.deepEqual(calls, ['mid,1350,100,250,260,0,200,500,520', 'mid,0,100,390,260,500,200,780,520'], '그림의 끝과 처음이 빈틈없이 이어진다');
+      calls.length = 0; Scenery.hidden.add('mid'); Scenery.drawBackground(ctx, 0, 240, map); assert.equal(calls.length, 0, '층 하나만 끌 수 있다');
+      Scenery.drawForeground(ctx, 0, 240, map); assert.equal(calls[0], 'fg,0,0,640,360,0,0,1280,720');
+      Scenery.art = null; calls.length = 0; Scenery.drawForeground(ctx, 0, 0, map); assert.equal(calls.length, 0); // 그림이 없으면 아무것도 안 그린다
+    } finally { Scenery.hidden.clear(); Scenery.art = null; }
+  },
+  '배경의 층은 이름이 겹치지 않고, 가까울수록 카메라를 더 많이 따라간다'() {
+    const all = [...Scenery.artConfig.back, Scenery.artConfig.front], names = all.map(l => l.name), files = all.filter(l => l.file);
+    assert.equal(new Set(names).size, names.length); for (const l of files) assert(fs.existsSync(path.join(root, Scenery.artConfig.dir, l.file)), l.file);
+    files.reduce((a, b) => { assert(b.parallax >= a.parallax, b.name); return b; }); assert.equal(files.find(l => l.name === 'moon').parallax, 0, '달이 움직이면 빛의 방향이 틀어진다');
+    assert(vm.runInContext('MOON', world).side === 1 && Scenery.artConfig.back.find(l => l.name === 'moon').at[0] + 300 > 640, '달은 오른쪽에 있고 달빛도 오른쪽에서 온다');
   },
   '위빙은 제자리에서 모든 공격을 흘리고, 성공하면 0.15초 무적이 된다'() {
     for (const c of [HERO, HEAVY]) for (const a of KNIGHT) {

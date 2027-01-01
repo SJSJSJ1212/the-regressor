@@ -1,8 +1,9 @@
 // 비, 물 튀김, 안개. 게임의 시간으로 흐르므로 슬로우모션과 히트스톱에서는 빗방울도 함께 느려진다
+// 비는 세 겹이다. 멀수록 가늘고 짧고 느리고 흐리다. 먼 비와 중간 비는 건물 사이에, 가까운 비는 캐릭터 앞에 내린다
 const RAIN = {
-  near: 64,          // 가까운 빗방울의 수. 캐릭터 앞을 지나므로 적고 옅게
+  near: 52,          // 가까운 빗방울의 수. 캐릭터 앞을 지나므로 적고 옅게
   nearAlpha: 0.3,
-  far: [{ count: 210, long: 5, color: 'rgba(120,150,172,.30)', speed: 620, follow: 0.15 }, { count: 120, long: 9, color: 'rgba(146,176,196,.34)', speed: 900, follow: 0.5 }],
+  far: [{ count: 250, long: 4, color: [104, 130, 150], alpha: 0.26, speed: 560, follow: 0.15 }, { count: 105, long: 9, color: [134, 162, 182], alpha: 0.34, speed: 880, follow: 0.5 }],
   slant: 0.2,        // 바람에 기운 정도
   splashes: 46,      // 1초에 화면 안의 바닥에서 튀는 수
   ripples: 9         // 1초에 웅덩이에 생기는 물결 수
@@ -13,18 +14,19 @@ const Weather = {
   paint(makeLayer, w, h) { // 화면 크기의 빗줄기 그림. 위아래와 좌우로 이어진다
     this.w = w; this.h = h; const pw = w / 2, ph = h / 2;
     this.far = RAIN.far.map((f, k) => makeLayer(pw, ph, ctx => {
-      const r = Props.random(41 + k); ctx.fillStyle = f.color;
-      for (let i = 0; i < f.count; i++) { const x = Math.floor(r() * pw), y = Math.floor(r() * ph), n = f.long + Math.floor(r() * 4); for (let j = 0; j < n; j++) ctx.fillRect((x - Math.floor(j * RAIN.slant) + pw) % pw, (y + j) % ph, 1, 1); }
+      const r = Props.random(41 + k), tail = f.color.join();
+      for (let i = 0; i < f.count; i++) { const x = Math.floor(r() * pw), y = Math.floor(r() * ph), n = f.long + Math.floor(r() * 4), deep = f.alpha * (0.5 + 0.5 * r());
+        for (let j = 0; j < n; j++) { ctx.fillStyle = `rgba(${tail},${deep * (0.25 + 0.75 * (j + 1) / n)})`; ctx.fillRect((x - Math.floor(j * RAIN.slant) + pw) % pw, (y + j) % ph, 1, 1); } } // 아래(머리)가 밝고 꼬리는 흐리다
     }));
-    this.mist = makeLayer(pw, 90, ctx => { // 땅 가까이에 깔린 안개. 가로로 이어진다
+    this.mist = makeLayer(pw, 90, ctx => { // 땅 가까이에 깔린 안개. 가로로 이어지고, 점을 흩뿌리지 않고 여러 단계로 옅어진다
       for (let y = 0; y < 90; y++) for (let x = 0; x < pw; x += 2) {
-        const u = x / pw * Math.PI * 2, n = 0.5 + 0.22 * Math.sin(u * 2 + y * 0.05) + 0.16 * Math.sin(u * 5 - y * 0.09 + 1) + 0.1 * Math.sin(u * 9 + y * 0.16);
-        const a = Math.floor(n * Math.sin(Math.PI * Math.min(1, y / 82)) ** 1.5 * 9 + BAYER[(y >> 1 & 3) * 4 + (x >> 1 & 3)] / 40) / 9 * 0.34;
-        if (a > 0) { ctx.fillStyle = `rgba(96,126,146,${a})`; ctx.fillRect(x, y, 2, 1); }
+        const u = x / pw * Math.PI * 2, n = 0.5 + 0.2 * Math.sin(u * 2 + y * 0.05) + 0.14 * Math.sin(u * 5 - y * 0.08 + 1) + 0.08 * Math.sin(u * 9 + y * 0.13);
+        const a = Math.round(n * Math.sin(Math.PI * Math.min(1, y / 86)) ** 1.5 * 32) / 32 * 0.36;
+        if (a > 0) { ctx.fillStyle = `rgba(66,90,108,${a})`; ctx.fillRect(x, y, 2, 1); }
       }
     });
-    this.vignette = makeLayer(pw / 2, ph / 2, ctx => { // 화면 구석을 눌러 가운데의 싸움으로 눈을 모은다
-      for (let y = 0; y < ph / 2; y++) for (let x = 0; x < pw / 2; x++) { const d = Math.hypot((x / (pw / 2) - 0.5) * 1.5, (y / (ph / 2) - 0.56) * 1.3), a = Math.floor(clamp((d - 0.5) * 1.3, 0, 0.5) * 12 + BAYER[(y & 3) * 4 + (x & 3)] / 24) / 12; if (a > 0) { ctx.fillStyle = `rgba(3,6,12,${a})`; ctx.fillRect(x, y, 1, 1); } }
+    this.vignette = makeLayer(pw, ph, ctx => { // 화면 구석을 눌러 가운데의 싸움으로 눈을 모은다
+      for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) { const d = Math.hypot((x / pw - 0.5) * 1.5, (y / ph - 0.56) * 1.3), a = Math.round(clamp((d - 0.5) * 1.2, 0, 0.45) * 60) / 60; if (a > 0) { ctx.fillStyle = `rgba(3,6,12,${a})`; ctx.fillRect(x, y, 1, 1); } }
     });
   },
   roofAt(x) { const s = Street.map.size, c = Math.floor(x / s); return c < 0 || c >= Street.roof.length ? 0 : Street.roof[c]; },
@@ -33,7 +35,7 @@ const Weather = {
   update(dt, camX, camY, bodies = []) {
     this.time += dt; if (!this.w) return;
     const { w, h } = this, map = Street.map;
-    while (this.drops.length < RAIN.near) this.drops.push({ x: camX + Math.random() * w, y: camY + Math.random() * h, v: 1150 + Math.random() * 350, n: 7 + Math.floor(Math.random() * 7) });
+    while (this.drops.length < RAIN.near) this.drops.push({ x: camX + Math.random() * w, y: camY + Math.random() * h, v: 1150 + Math.random() * 350, n: 9 + Math.floor(Math.random() * 8) });
     for (const d of this.drops) {
       d.y += d.v * dt; d.x -= d.v * RAIN.slant * dt;
       if (d.x < camX) d.x += w; else if (d.x > camX + w) d.x -= w; // 카메라를 따라 화면을 감싼다
@@ -79,16 +81,20 @@ const Weather = {
     const x = pixelSnap(((-camX * follow - this.time * speed) % this.w + this.w) % this.w); ctx.globalAlpha = alpha;
     ctx.drawImage(this.mist, x - this.w, pixelSnap(y), this.w, 180); ctx.drawImage(this.mist, x, pixelSnap(y), this.w, 180); ctx.globalAlpha = 1;
   },
-  drawNear(ctx) { // 가까운 빗방울과 물 튀김 (맵 좌표)
-    ctx.save(); ctx.globalAlpha = RAIN.nearAlpha; ctx.fillStyle = '#b9d2e0'; ctx.beginPath();
-    for (const d of this.drops) { const roof = this.roofAt(d.x); for (let j = 0; j < d.n; j += 5) { const y = d.y - j * 2, tall = Math.min(5, d.n - j) * 2; if (y < roof && y - tall < roof) ctx.rect(pixelSnap(d.x + j * 2 * RAIN.slant), pixelSnap(y - tall), 2, tall); } }
-    ctx.fill();
-    ctx.globalAlpha = 0.62; ctx.beginPath(); for (const p of this.bits) ctx.rect(pixelSnap(p.x), pixelSnap(p.y), 2, 2); ctx.fill();
+  drawNear(ctx, rain = true) { // 가까운 빗방울과 물 튀김 (맵 좌표). 등불 아래를 지나는 빗방울만 따뜻하게 빛난다
+    ctx.save();
+    if (rain) for (const [color, warm, part] of [['#9db6c6', false, 0], ['#9db6c6', false, 1], ['#e6bd84', true, 1]]) {
+      ctx.globalAlpha = RAIN.nearAlpha * (part ? warm ? 1.5 : 1 : 0.4); ctx.fillStyle = color; ctx.beginPath();
+      for (const d of this.drops) { if (part && Lights.warms(d.x, d.y) !== warm) continue;
+        const roof = this.roofAt(d.x), head = d.n >> 1; for (let j = part ? 0 : head; j < (part ? head : d.n); j += 4) { const y = d.y - j * 2, tall = Math.min(4, (part ? head : d.n) - j) * 2; if (y < roof && y - tall < roof) ctx.rect(pixelSnap(d.x + j * 2 * RAIN.slant), pixelSnap(y - tall), 2, tall); } }
+      ctx.fill();
+    }
+    ctx.fillStyle = '#a9c2d0'; ctx.globalAlpha = 0.55; ctx.beginPath(); for (const p of this.bits) ctx.rect(pixelSnap(p.x), pixelSnap(p.y), 2, 2); ctx.fill();
     ctx.restore();
   },
   drawRipples(ctx) {
     ctx.save(); ctx.fillStyle = '#b4cedb';
-    for (const r of this.rings) { const t = 1 - r.life / 0.42, wide = pixelSnap(r.size * (0.3 + 0.9 * t)); ctx.globalAlpha = 0.6 * (1 - t); // 눌린 고리: 위아래 줄과 양 끝
+    for (const r of this.rings) { const t = 1 - r.life / 0.42, wide = pixelSnap(r.size * (0.3 + 0.9 * t)); ctx.globalAlpha = 0.42 * (1 - t); // 눌린 고리: 위아래 줄과 양 끝
       const x = pixelSnap(r.x), y = pixelSnap(r.y); ctx.fillRect(x - wide * 0.6, y - 2, wide * 1.2, 2); ctx.fillRect(x - wide, y, 2, 2); ctx.fillRect(x + wide, y, 2, 2); ctx.fillRect(x - wide * 0.6, y + 2, wide * 1.2, 2); }
     ctx.restore();
   },
