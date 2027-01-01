@@ -1,6 +1,10 @@
 // 서 있을 때와 걸을 때 검을 앞으로 내려 든다 (hero.js의 대기 그림과 같은 자리). 그래서 연타의 시작과 끝이 튀지 않는다
 const HERO_REST = { x: -16, y: -50, angle: 0.977, length: 78 };
-const HERO_CLIPS = { ...HUMANOID_CLIPS, ...Object.fromEntries(['idle', 'walk'].map(name => [name, { ...HUMANOID_CLIPS[name], keys: HUMANOID_CLIPS[name].keys.map(k => ({ ...k, sword: HERO_REST.angle })) }])) };
+const HERO_WEAVES = ['weave1', 'weave2', 'weave3'];
+const heroWeave = keys => ({ ...HUMANOID_CLIPS.weaveSide, keys: [{ ...HUMANOID_CLIPS.weaveSide.keys[0], head: 0.1, armF: 0.5, elbowF: 0.9, armB: 0.6, elbowB: 1.1, sword: 1.75, ...keys }] });
+const HERO_CLIPS = { ...HUMANOID_CLIPS,
+  weave1: heroWeave({ lean: -0.35, hipF: 0.35, kneeF: 0.35, hipB: -0.2, kneeB: 0.35 }), weave2: heroWeave({ lean: 0.38, hipF: 0.4, kneeF: 0.5, hipB: -0.35, kneeB: 0.25 }), weave3: heroWeave({ lean: 0.4, head: 0.25, hipF: 0.8, kneeF: 1.2, hipB: 0.1, kneeB: 1.1 }),
+  ...Object.fromEntries(['idle', 'walk'].map(name => [name, { ...HUMANOID_CLIPS[name], keys: HUMANOID_CLIPS[name].keys.map(k => ({ ...k, sword: HERO_REST.angle })) }])) };
 // 회귀자의 4연타: 내려베기, 왼쪽 횡베기, 오른쪽 횡베기, 360도 회전베기. 피해는 검 4연타(movesets.js) 그대로이고, 판정이 지나는 길은 그림(hero-motions.js)에 맞췄다
 const HERO_PATHS = {
   slash2: [{ at: 0, x: 16, y: -54, angle: FRONT, length: 82 }, { at: 1, x: -16, y: -54, angle: FRONT, length: -78 }],
@@ -30,7 +34,8 @@ Characters.define({
     { weapon: WEAPONS.longsword, moveset: HERO_SWORD },   // 기본 무기: 길고 강하다
     { weapon: WEAPONS.schoolSword, moveset: HERO_SWORD }  // 짧고 약하지만 더 빠르다
   ],
-  weave: { window: 0.22, cooldown: 0.45 }, // 약한 대신 흘리고 튕겨 내는 감각이 좋다
+  // 약한 대신 흘리고 튕겨 내는 감각이 좋다. 세 자세를 번갈아 쓰며 반걸음만 옮긴다 (그림은 pixel/hero-motions.js)
+  weave: { window: 0.22, cooldown: 0.45, distance: 10, step: 0.09, flow: 1.5, clips: { front: HERO_WEAVES, back: HERO_WEAVES, still: HERO_WEAVES } },
   parry: { window: 0.16, recovery: 0.34, buffer: 0.08 },
   skills: { timeAnchor: TIME_ANCHOR,                    // Shift: 지금의 전투를 기억한다
     battleRecall: BATTLE_RECALL },                      // U: 기억한 순간으로 즉시 돌아간다. 다쳤어도 된다
@@ -39,5 +44,6 @@ Characters.define({
     learning: true    // 겪은 공격을 기억해 미래를 본다 (game/learning.js)
   },
   look: { clips: HERO_CLIPS, reach: humanoidReach, draw: ArtStyle.pick(drawCoatSwordsman, drawPixelHero),
+    get ownGhost() { return ArtStyle.pixel; }, // 위빙의 잔상도 그림이 직접 그린다
     get ownSlash() { return ArtStyle.pixel; } } // 검기를 그림이 직접 그린다 (pixel/hero-slash.js)
 });

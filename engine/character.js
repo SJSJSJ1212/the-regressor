@@ -34,6 +34,8 @@ const CHARACTER_DEFAULTS = {
     rest: 0.3,                 // 이 안에 회피를 또 눌렀다면 위빙이 되지 않는다. 연타로 저절로 피하는 것을 막는다
     cooldown: 0.55, // cooldown은 이어지지 않은 새 위빙에만 적용된다
     clips: { front: ['weaveFront'], back: ['weaveBack'], still: ['weaveSide', 'weaveBack', 'weaveFront'] }, // 방향키에 따라. 여러 개면 번갈아
+    flow: 0,                   // 지난 위빙에서 이 시간(초) 안에 다시 하면, 새 위빙도 clips의 다음 동작으로 이어진다
+    step: null,                // distance를 움직이는 데 걸리는 시간(초). null이면 window 동안
     ghost: { color: '#a9dcff', life: 0.2, every: 0.04 },  // 잔상
     slow: { scale: 0.35, seconds: 0.12 } },               // 성공한 순간의 슬로우모션. null이면 없음
   dodgeBuffer: 0.08, // 회피를 미리 눌러 둘 수 있는 시간(초)

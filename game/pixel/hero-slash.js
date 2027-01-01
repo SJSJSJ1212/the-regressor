@@ -63,3 +63,34 @@ const HeroSlash = {
     this.put(S, dots); S.blit(ctx, x, y, facing);
   }
 };
+
+// 위빙의 푸른 잔상. 몸을 복제하지 않고, 지나온 자리의 윗몸을 움직인 방향의 가는 결로 흩어 놓는다. 가까운 것부터 짙은 파랑, 밝은 파랑, 거의 투명
+const HeroTrail = {
+  steps: [{ far: 7, color: '#2f6fd0', alpha: 0.9, life: 0.24 }, { far: 14, color: '#56baed', alpha: 0.5, life: 0.2 }, { far: 22, color: '#9de9fa', alpha: 0.2, life: 0.16 }],
+  made: new Map(),
+  // n번째 잔상의 점 목록 [x, y, ...]. 가장 깊이 피한 자세(frames[2])를 trail 쪽으로 밀어서 만든다. 발은 제자리다
+  dots(name, n, missing) {
+    const key = name + n + Object.keys(missing).filter(k => missing[k]); if (this.made.has(key)) return this.made.get(key);
+    const { frames, trail: [tx, ty] } = HERO_MOTIONS[name], { far } = this.steps[n], f = frames[2], S = heroSheet.begin(), out = [];
+    HeroRig.draw(S, { ...f, lean: f.lean + tx * far, hip: [f.hip[0] + tx * far * 0.25, f.hip[1] + ty * far * 0.7] }, { missing, bare: true });
+    const has = (x, y) => S.has(x + S.ox, y + S.oy), floor = ty ? -40 : -34, x0 = S.x0 - S.ox, x1 = S.x1 - S.ox, y0 = S.y0 - S.oy;
+    const lines = ty ? [x0, x1] : [y0, floor];
+    for (let line = lines[0]; line <= lines[1]; line++) { // 결 하나: 좌우로 피하면 가로줄, 숙이면 세로줄
+      const band = Math.floor(line / 2), loose = slashNoise(band, n + 11); if (loose < 0.28 + n * 0.12) continue;
+      const cells = []; if (ty) { for (let y = y0; y <= floor; y++) if (has(line, y)) cells.push(y); } else for (let x = x0; x <= x1; x++) if (has(x, line)) cells.push(x);
+      if (!cells.length) continue;
+      const way = ty || tx, tip = way > 0 ? cells[cells.length - 1] : cells[0], tail = Math.round((loose - 0.1) * (8 + n * 3)), keep = 12 + Math.round(loose * 14); // 지나온 쪽의 가장자리만 남기고 꼬리를 뽑는다
+      for (let i = -keep; i <= tail; i++) { const at = tip + way * i; if (i <= 0 && !(ty ? has(line, at) : has(at, line))) continue; if (i > tail - 3 && i > 0 && i % 2) continue; if (ty) out.push(line, at); else out.push(at, line); }
+    }
+    this.made.set(key, out); return out;
+  },
+  draw(ctx, x, y, facing, name, time, missing) {
+    for (let n = this.steps.length - 1; n >= 0; n--) {
+      const { color, alpha, life } = this.steps[n], left = 1 - time / life; if (left <= 0) continue;
+      const dots = this.dots(name, n, missing), S = heroSlashSheet.begin(), c = S.color(color); S.lit = true;
+      for (let i = 0; i < dots.length; i += 2) S.put(dots[i] + S.ox, dots[i + 1] + S.oy, c);
+      if (left < 0.5) S.dissolve(left * 2);
+      ctx.save(); ctx.globalAlpha *= alpha * Math.min(1, 0.35 + left); S.blit(ctx, x, y, facing); ctx.restore();
+    }
+  }
+};

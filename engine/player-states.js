@@ -52,8 +52,8 @@ const PLAYER_STATES = {
       p.emit('weave');
     },
     update(p) { // 처음에 조금 움직이고 멈춘다
-      const { distance, window } = p.character.weave;
-      p.vx = p.state.time < window ? p.dodge.dir * distance / window : 0;
+      const { distance, window, step } = p.character.weave, time = step ?? window;
+      p.vx = p.state.time < time ? p.dodge.dir * distance / time : 0;
     },
     next(p, time) {
       if (time < p.character.weave[p.dodge.chain ? 'linkTime' : 'time']) return p.grounded ? null : 'fall';

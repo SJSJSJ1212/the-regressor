@@ -207,6 +207,7 @@ function heroFrame(act) {
 }
 function drawPixelHero(ctx, x, y, facing, pose, { weapon = null, spin = 0, tint = null, missing = {}, act = {} } = {}) {
   let slash = null;
+  if (HERO_MOTIONS[act.name]?.trail && !act.attack && !tint && typeof document !== 'undefined') HeroTrail.draw(ctx, x, y, facing, act.name, act.time, missing);
   const S = heroSheet.begin(), whole = !Object.values(missing).some(Boolean), options = { weapon, missing, sway: Math.round((act.sway ?? 0) * 18) };
   if (spin || act.name === 'vault') HeroRig.ball(S, Math.round(spin / (Math.PI / 2)), options, false);
   else if ((act.name ?? 'idle') === 'idle' && !HERO_COMBO[act.attack] && whole && (!weapon || weapon === WEAPONS.longsword)) HeroRig.idle(S, Math.floor((act.time ?? 0) * 8) % 8, !!weapon);

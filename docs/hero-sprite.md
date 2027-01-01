@@ -16,6 +16,11 @@
 - 4타는 세 바퀴 반을 돌며 머리 높이, 대각선 위, 대각선 아래, 가운데 순서로 벤다. 도는 시간은 `regressor.js`의 `HERO_TIMES`에 있고, 바꾸면 `HERO_PATHS`는 그대로 따라간다
 - 판정이 지나는 길은 `game/characters/regressor.js`의 `HERO_PATHS`에 있다. 그림의 방향을 바꾸면 여기도 같이 바꾼다. 4타의 도는 시간 말고는 속도와 피해 모두 `movesets.js`의 검 4연타를 쓴다
 
+## 위빙
+`HERO_MOTIONS`의 `weave1`(왼쪽), `weave2`(오른쪽), `weave3`(낮게)이다. 이어 누르면 1, 2, 3, 1 순서로 돈다. 잠깐 쉬었다가 다시 해도 `flow`(1.5초) 안이면 다음 자세로 이어진다.
+- 순서와 거리, 시간은 `game/characters/regressor.js`의 `weave`에서 정한다
+- 푸른 잔상은 `hero-slash.js`의 `HeroTrail`이 그린다. 색, 옅기, 남는 시간은 `steps`에 있다
+
 ## 시트와 생성기
 - `art/hero/sheet/`: 다른 엔진에서도 쓸 수 있는 시트. `attack_combo_sheet.png`가 4연타, `attack_combo_sheet_no_effect.png`는 검기를 뺀 것
 - `tools/hero/`: Python(numpy, Pillow)과 Node.js가 필요하다. 이 폴더 안에서 실행한다

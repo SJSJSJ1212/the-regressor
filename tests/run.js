@@ -12,8 +12,8 @@ const { GameLoop, FrameStats, Snapshot, SecretCodes, TIME_SLIP, Input, TileMap, 
   LEARNING, Prediction, Regression, SOUNDS, Events,
   AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
-  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO } =
-  vm.runInContext('({ Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO })', world);
+  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO } =
+  vm.runInContext('({ Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -875,6 +875,14 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     e.startAttack(ATTACKS.sweep); e.action.time = ATTACKS.sweep.windup + 0.2; p.state.change(p, 'weaving'); resolveBattle(p, [e]); assert(struck(p) && !p.weaving);
     const g = graze().p; press('KeyJ'); g.update(DT, arena); assert.equal(g.state.name, 'attack', '반격');
   },
+  '회귀자의 위빙은 세 자세가 차례로 이어지고, 반걸음만 움직이고, 검을 앞에 둔다'() {
+    const names = [], { p } = graze(), x = p.x; names.push(p.dodge.clip);
+    for (let n = 1; n < 7; n++) { Input.down.KeyD = true; press('KeyL'); p.update(DT, arena); Input.endStep(); names.push(p.dodge.clip); const from = p.x; while (p.state.is('dodge')) p.update(DT, arena); assert(Math.abs(p.x - from) < 16, `한 번에 ${p.x - from}px`); Input.clear(); }
+    assert.equal(names.join(), 'weave1,weave2,weave3,weave1,weave2,weave3,weave1');
+    const again = graze().p, first = again.dodge.beat; run(again, arena, 0.6); again.danger = 0.05; press('KeyL'); again.update(DT, arena); assert.equal(again.dodge.beat, first + 1, '잠깐 쉬어도 다음 자세'); Input.clear();
+    run(again, arena, 2); again.danger = 0.05; press('KeyL'); again.update(DT, arena); assert.equal(again.dodge.beat, 0, '오래 쉬면 처음부터'); Input.clear();
+    for (const n of names.slice(0, 3)) { const { frames, trail } = HERO_MOTIONS[n]; assert(frames.every(f => f.hand[0] > 0 && Math.abs(f.sword) < 25 && f.hip[1] <= -29), n); assert(trail && [0, 1, 2].every(k => HeroTrail.dots(n, k, {}).length > 100), `${n} 잔상`); }
+  },
   '대시는 이어서 쓰면 쉬어야 하고, 위빙과 따로 움직인다'() {
     const p = make(300), starts = []; let was = false;
     run(p, arena, 4, (q, i) => { press('KeyL'); if (q.dashing && !was) starts.push(i * DT); was = q.dashing; });
@@ -1240,7 +1248,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
       S.each(c => { assert(colors.has(c), `${what}: 원본에 없는 색`); return c; }); assert(same(), `${what}: 얼굴이 가려지거나 바뀌었다`);
       assert(S.x0 > 1 && S.y0 > 1 && S.x1 < S.w - 2 && S.y1 < S.h - 2, `${what}: 도화지를 벗어났다`); if (ground) assert.equal(S.y1, S.oy - 1, `${what}: 발이 바닥에 없다`);
     };
-    for (const name of Object.keys(HUMANOID_CLIPS)) if (!name.startsWith('cut')) assert(name === 'idle' || name === 'vault' || HERO_MOTIONS[name], `그림이 없는 동작 ${name}`);
+    for (const name of Object.keys(HERO.look.clips)) if (!name.startsWith('cut')) assert(name === 'idle' || name === 'vault' || HERO_MOTIONS[name], `그림이 없는 동작 ${name}`);
     for (let i = 0; i < 8; i++) check(`idle ${i}`, { name: 'idle', time: (i + 0.5) / 8 }, true);
     for (const [name, m] of Object.entries(HERO_MOTIONS)) m.frames.forEach((f, i) => check(`${name} ${i}`, { name, time: m.gait ? (i + 0.5) / m.frames.length : (i + 0.5) / m.fps, duration: 1 }, !m.air && name !== 'dash' && !(name === 'run' && i % 4 === 3)));
     for (let q = 0; q < 4; q++) check(`공중제비 ${q}`, { name: 'vault' }, false, { spin: q * Math.PI / 2 });

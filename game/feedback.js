@@ -225,6 +225,7 @@ const Feedback = {
     // 시간 감속 중에는 움직일 때마다 분홍빛 잔상이 남는다
     const slipping = player.timeSlip && (Math.abs(player.vx) > 40 || !!player.action);
     if ((!player.dashing && !player.weaving && !slipping) || (this.ghostWait -= dt) > 0) return;
+    if (player.weaving && player.character.look.ownGhost) return;
     const ghost = player.weaving ? player.character.weave.ghost : slipping && !player.dashing ? { color: '#ff9ccf', life: 0.28, every: 0.035 } : { color: null, life: 0.22, every: 0.03 };
     const draw = ghost.color ? this.silhouette(player, ghost.color) : player.afterimage(), alpha = ghost.color ? 0.5 : 0.3;
     this.ghostWait = ghost.every;

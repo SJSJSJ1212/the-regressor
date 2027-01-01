@@ -43,7 +43,8 @@ class PlayerEngine {
     this.turn = 1;          // 그림의 방향. facing을 부드럽게 따라간다
     this.state = new StateMachine(this.states, 'idle');
     this.abilities = new AbilitySet(this.character.abilities);
-    this.dodge = null;      // 마지막 위빙 { dir 움직이는 방향, clip 동작, chain 몇 번째 연속 위빙인지 }
+    this.dodge = null;      // 마지막 위빙 { dir 움직이는 방향, clip 동작, chain 몇 번째 연속 위빙인지, beat 몇 번째 동작인지 }
+    this.sinceWeave = Infinity; // 마지막 위빙부터 지난 시간
     this.danger = null;     // 적의 공격이 닿기까지 남은 시간(초). 곧 닿을 공격이 없으면 null (전투 규칙이 알려준다)
     this.insight = 1;       // 외운 공격을 상대할 때 패링과 위빙의 판정 시간이 늘어나는 배율
     this.sinceDodge = Infinity; // 회피를 마지막으로 누른 뒤 지난 시간
@@ -134,7 +135,7 @@ class PlayerEngine {
     this.attackWait = wait(this.keys.attack, combat.buffer, this.attackWait);
     this.parryWait = wait(this.keys.guard, parry.buffer, this.parryWait);
     this.coyote = this.grounded ? jump.coyote : this.coyote - dt;
-    this.comboLeft -= dt;
+    this.comboLeft -= dt; this.sinceWeave += dt;
     this.posture.update(dt * this.anatomy.scale('posture') * (this.guarding ? 0.3 : 1));
     this.safe = Math.max(0, this.safe - dt);
     this.abilities.update(dt, this);
@@ -169,9 +170,10 @@ class PlayerEngine {
     const { weave } = this.character;
     if (!chained) this.abilities.use('weave');
     this.dodgeWait = 0;
-    const dir = this.inputDir, chain = chained ? this.dodge.chain + 1 : 0; // 바라보는 방향은 바뀌지 않는다
+    const dir = this.inputDir, chain = chained ? this.dodge.chain + 1 : 0, beat = chained || this.sinceWeave < weave.flow ? this.dodge.beat + 1 : 0; // 바라보는 방향은 바뀌지 않는다
     const clips = weave.clips[!dir ? 'still' : dir === this.facing ? 'front' : 'back'];
-    this.dodge = { dir, clip: clips[chain % clips.length], chain };
+    this.dodge = { dir, clip: clips[beat % clips.length], chain, beat };
+    this.sinceWeave = 0;
     this.state.change(this, 'dodge');
   }
   // 비트는 몸 옆으로 공격이 스쳐 지나갔다
