@@ -128,6 +128,30 @@ const ENEMY_TYPES = {
     clips: CLOCK_KNIGHT_CLIPS, draw: ArtStyle.pick(drawClockKnight, drawPixelKnight)
   },
 
+  // 마왕: 데모의 첫 싸움. 가르치는 순서는 prologue/tutorial.js, 공격은 attacks-demon.js, 그림은 pixel/demon-king.js
+  // 1 막고 흘리는 법을 다시 떠올린다 → 2 절반이 깎이면 쉴 틈이 줄고 돌진이 섞인다
+  demonKing: {
+    name: '마왕', title: '왕국을 불태운 자', style: '보스', boss: true, music: 'demonKing', w: 58, h: 158, scale: 1.26,
+    physique: { health: 100, durability: { head: 250, torso: 330, arm: 150, leg: 160 }, boneStrength: 3, cutResistance: 1, severResistance: 20,
+      bleedingResistance: 12, impactResistance: 1.6, weight: 180, agility: 1, recoverySpeed: 1.3, armor: {} },
+    weapon: WEAPONS.demonBlade, strength: 14, grip: 400000,
+    motion: { drive: 80000, brake: 140000, turn: 140000, air: 20000, glide: 5000 },
+    wary: { cut: 0.3, pierce: 0.3, blunt: 0.3, posture: 0.3 },
+    parryStun: 2.1, vaultStun: 0.9, clashStun: 0.6,
+    speed: 150, sight: 900, territory: 760, closeRange: 130, turnTime: 0.3, cooldown: [0.8, 0.4],
+    relentless: true,
+    posture: { max: 230, delay: 3, recover: 9, breakTime: 3.2 },
+    rest: { x: 28, y: -98, angle: 2.95, length: 145 }, dropped: { x: 46, y: -8, angle: 1.57, length: 145 },
+    entrance: { seconds: 3.6, again: 0.9, beats: [{ at: 0.3, emit: 'demonRise' }] },
+    dying: { seconds: 3.6, beats: [{ at: 0.3, emit: 'demonFall' }, { at: 0.62, emit: 'demonFade' }] },
+    attacks: [ATTACKS.demonCleave, ATTACKS.demonTwin, ATTACKS.demonReap, ATTACKS.demonThrust],
+    phases: [
+      { attacks: [ATTACKS.demonCleave, ATTACKS.demonTwin, ATTACKS.demonReap] },
+      { below: 0.5, attacks: [ATTACKS.demonThrust, ATTACKS.demonCleave, ATTACKS.demonTwin, ATTACKS.demonReap], main: [ATTACKS.demonThrust, ATTACKS.demonReap], cooldown: [0.5, 0.35], say: '마왕의 눈이 붉게 타오른다. 이제, 마지막이다.' }
+    ],
+    clips: DEMON_CLIPS, draw: drawPixelDemon, trail: { core: '#ffd9d2', edge: '#b02a3a' }
+  },
+
   // 두 번째 보스: 박자를 외워야 하는 상대. 공격은 attacks-parasite.js, 그림은 models/parasite.js
   // 1 촉수의 수만큼 찌른다 → 2 촉수마다 다른 박자 → 3 촉수와 본체가 함께. 붙잡기는 모든 페이즈에 가끔 나온다
   parasiteTree: {

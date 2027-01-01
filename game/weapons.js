@@ -42,6 +42,9 @@ const WEAPONS = {
   hourHand: { name: '자정의 시침', mass: 14, hardness: 1.1,
     power: 7, impact: 1, sharpness: 0.85, penetration: 1, bleeding: 0.45, cutting: 1,
     length: 170, look: { blade: '#f0dfae', grip: '#1f1522', wide: 11 } },
+  demonBlade: { name: '마왕의 대검', mass: 14, hardness: 1.15,
+    power: 7, impact: 1, sharpness: 0.85, penetration: 1, bleeding: 0.35, cutting: 1,
+    length: 170, look: { blade: '#4a4658', edge: '#1d1926', grip: '#7a2a38', wide: 13 } },
   vine: { name: '기생 촉수', mass: 8, hardness: 1,
     power: 7, impact: 0.8, sharpness: 0.8, penetration: 0.8, bleeding: 0.25, cutting: 1,
     length: 120, look: { blade: '#8fae5a', edge: '#3f5a34', grip: '#2b3322', wide: 9 } }

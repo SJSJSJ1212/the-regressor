@@ -38,6 +38,7 @@ class Enemy {
     this.rousing = 0;        // 페이즈가 바뀌며 자세를 바꾸는 남은 시간
     this.dormant = false;    // 보스전이 시작될 때까지 죽은 듯이 서 있는지 (stage.js가 깨운다)
     this.entering = this.entrance = 0; // 나타나는 동안 남은 시간과 전체 시간
+    this.lesson = null;      // 가르치는 동안의 싸우는 방식 (prologue/tutorial.js). open이면 빈틈을 감추지 않는다
     this.opening = false;    // 새 페이즈의 첫 공격을 아직 쓰지 않았는지
     this.action = null;      // 진행 중인 공격
     this.lastAttack = null;
@@ -116,11 +117,11 @@ class Enemy {
     for (const { at, emit } of scene?.beats ?? []) if (before < at && after >= at) Events.emit(emit, { ...this.origin, facing: this.facing, height: this.h });
   }
   // 지금의 싸우는 방식. 보스는 페이즈마다 달라진다
-  get tactics() { return this.type.phases?.[this.phase] ?? this.type; }
+  get tactics() { return this.lesson ?? this.type.phases?.[this.phase] ?? this.type; }
   // 다친 만큼 다음 페이즈로 넘어간다. 넘어갔으면 true
   nextPhase() {
     const next = this.type.phases?.[this.phase + 1];
-    if (!next || this.anatomy.vitality > next.below) return false;
+    if (!next || this.lesson || this.anatomy.vitality > next.below) return false;
     this.phase++; this.rousing = ROUSE; this.opening = true; this.cooldown = 0.1; this.lastAttack = null;
     Events.emit('bossPhase', { ...this.origin, height: this.h, phase: this.phase, say: next.say });
     return true;
@@ -221,7 +222,7 @@ class Enemy {
   // 빈틈이 없는 동안(다가오거나 공격하는 중)에는 무기로 흘려 받는다. 내 공격이 플레이어에게 그대로 맞았다면(scored) 끝난 뒤에도 빈틈이 없다.
   // 피하거나 막아 낸 공격의 빈틈, 휘청일 때는 그대로 다친다
   get warding() {
-    return this.type.wary && this.arms.held && (this.state === 'chase' || (this.action && (this.action.scored || this.action.phase !== 'recovery'))) && !this.pressed ? this.type.wary : null;
+    return this.type.wary && !this.lesson?.open && this.arms.held && (this.state === 'chase' || (this.action && (this.action.scored || this.action.phase !== 'recovery'))) && !this.pressed ? this.type.wary : null;
   }
   get broken() { return this.state === 'stagger' && this.posture.broken; } // 자세가 무너져 무방비인지. 처형 시스템은 이 값을 확인하면 된다
   // 자세를 깎는다. 0이 되면 하던 공격이 무엇이든 무너진다

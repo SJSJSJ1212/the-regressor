@@ -8,6 +8,8 @@ const Input = {
   endStep() { this.pressed = {}; },
   // 키를 누르지 않은 것으로 하고 run을 부른다. 누르고 있던 키는 잊지 않는다 (컷신)
   ignored(run) { const { down, pressed } = this; this.down = {}; this.pressed = {}; run(); this.down = down; this.pressed = pressed; },
+  // 정해 둔 키만 누른 것으로 하고 run을 부른다 (컷신에서 스스로 걷는 주인공)
+  acted(down, run) { const real = [this.down, this.pressed]; this.down = down; this.pressed = {}; run(); [this.down, this.pressed] = real; },
   clear() { this.down = {}; this.pressed = {}; },
 
   attach(target) {
