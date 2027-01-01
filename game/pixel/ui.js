@@ -75,7 +75,7 @@ const PixelHud = {
   },
   drawBody(ctx, anatomy) {
     const list = [...anatomy.conditions];
-    if (anatomy.bleeding > 0) list.unshift('출혈 중');
+    if (anatomy.worstBleeding) list.unshift(BLEEDING[anatomy.worstBleeding].name);
     const shown = list.slice(0, 3);
     ctx.font = PIXEL_FONT.small;
     PixelUI.panel(ctx, 16, 12, Math.max(196, 84 + pixelSnap(Math.max(0, ...shown.map(t => ctx.measureText(t).width)))), 156); // 부상이 길면 창도 넓어진다

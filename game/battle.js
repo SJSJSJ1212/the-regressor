@@ -12,7 +12,7 @@ function markOf(who, target, contact) {
 }
 function blowFrom(who, target, contact, dir, momentum, source = null) {
   const { attack } = who.action;
-  return { at: markOf(who, target, contact), weapon: who.arms.held, attack, speed: WeaponPhysics.speed(attack), power: who.anatomy.scale('power') * who.action.force,
+  return { at: markOf(who, target, contact), weapon: who.arms.held, attack, speed: WeaponPhysics.speed(attack), power: who.anatomy.scale('power') * who.action.force * (who.character?.combat.damage ?? 1),
     height: (contact.y - target.y) / target.h, dir, momentum, source };
 }
 const isSwinging = who => who.action && who.action.phase === 'active' && !who.action.landed;
@@ -95,7 +95,7 @@ function weaveAttack(player, enemy) {
   if (!player.evading || !a || a.attack.canWeave === false || !a.hits(enemy.origin, enemy.facing, player)) return;
   a.landed = true;
   learnFrom(enemy);
-  player.evade(!!a.attack.follow);
+  player.evade();
 }
 
 // 위빙할 수 있는 공격이 몇 초 뒤에 닿는지. 회피 버튼이 대시와 위빙을 고르는 데 쓴다

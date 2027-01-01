@@ -11,11 +11,11 @@ const LEARNING = {
   omen: 0.4,       // 공격 시작 몇 초 전부터 무기가 빛나는지
   death: 3,        // 그 공격에 쓰러지면 이만큼 겪은 것으로 센다. 회귀자는 죽음에서 가장 많이 배운다
   timing: 0.45,    // 몇 초 전부터 고리가 모여드는지
-  // 미래 예측: 공격이 닿기 before초(게임 시간) 전마다 시간이 짧게 느려지고 미래가 푸른 잔상으로 스친다.
+  // 미래 예측: 공격이 닿기 before초(게임 시간) 전마다 미래가 푸른 잔상으로 스친다.
   // at번 겪어야 그 순간이 열린다. 많이 겪을수록 더 일찍, 더 여러 번 본다
   visions: [{ before: 0.5, at: 10 }, { before: 0.3, at: 5 }, { before: 0.1, at: 3 }],
-  linked: 0.1,     // 연속 공격의 둘째 타부터는 닿기 이만큼 전의 순간만 느려진다. 미래는 똑같이 보인다. 타마다 세 번씩 느려지면 박자가 무너진다
-  slow: { weak: 0.6, strong: 0.3, seconds: 0.12 }, // 처음 볼 때와 완전히 외웠을 때의 시간 배율, 느려지는 실제 시간(초)
+  // 시간은 닿기 직전(before초 전)에만, 아주 잠깐 느려진다. weak, strong: 처음 볼 때와 완전히 외웠을 때의 시간 배율, seconds: 느려지는 실제 시간(초)
+  slow: { before: 0.1, weak: 0.6, strong: 0.3, seconds: 0.1 },
   fade: 0.17,      // 잔상이 사라지는 데 걸리는 게임 시간(초)
   master: 10,      // 이만큼 겪으면 완전히 외운 것이다
   // 겪은 횟수에 따라 넓어지는 패링과 위빙 판정의 배율. 몸이 강해진 것이 아니라 언제 올지 아는 것이다
@@ -47,7 +47,7 @@ class LearningSystem {
   // 얼마나 또렷하게 기억하는지 0~1
   clarity(enemy) { return Math.min(1, this.level(enemy) / LEARNING.master); }
 
-  // 외운 공격이 오는 동안 패링과 위빙이 쉬워지고, 닿기 0.5초, 0.3초, 0.1초 전에 미래가 스친다
+  // 외운 공격이 오는 동안 패링과 위빙이 쉬워지고, 닿기 0.5초, 0.3초, 0.1초 전에 미래가 스친다. 시간은 마지막 순간에만 느려진다
   update(enemies, player) {
     player.insight = 1;
     if (!this.enabled() || player.dead) return;
@@ -63,9 +63,9 @@ class LearningSystem {
       const now = time === null ? null : next.filter(v => time <= v.before).at(-1);
       if (!now) continue;
       a.seen = now.before; a.seenAt = a.time; // 스냅샷과 함께 저장되고 되돌아간다
-      const { weak, strong, seconds } = LEARNING.slow, scale = lerp(weak, strong, this.clarity(e));
-      if (a.linked && now.before > LEARNING.linked) continue; // 연속 공격의 박자를 지킨다
-      this.slow.start({ scale, seconds });
+      const { before, weak, strong, seconds } = LEARNING.slow;
+      if (now.before > before) continue;
+      this.slow.start({ scale: lerp(weak, strong, this.clarity(e)), seconds });
       Events.emit('focus', { x: player.origin.x, y: player.origin.y, clarity: this.clarity(e) });
     }
   }

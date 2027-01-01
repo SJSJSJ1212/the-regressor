@@ -27,8 +27,13 @@ let shots = [];   // 날아다니는 화살
 let ended = false; // 끝 화면을 이미 보여줬는지
 const camera = new Camera(VIEW_W, VIEW_H);
 const sound = new SoundPlayer(SOUNDS, storage), music = new MusicPlayer(SOUNDTRACK, storage);
-const slow = new SlowMotion(), hitStop = new HitStop();
-Feedback.init(sound, slow, hitStop, camera.shake);
+const slow = new SlowMotion(storage), hitStop = new HitStop();
+Feedback.init(sound, hitStop, camera.shake);
+Effects.landing = (x, y) => { // 피와 파편이 떨어지는 땅
+  const c = Math.floor(x / TILE), r = Math.floor(y / TILE);
+  return !level.isSolid(c, r) && !level.isPlatform(c, r) ? null : level.isSolid(c, r - 1) ? false : r * TILE;
+};
+const screenMode = new ScreenMode(document, navigator.keyboard, full => { if (!full) pauseIfAway(); showSettings(); }); // ESC로 전체화면을 벗어나면 메뉴를 연다
 let regression, learning, learningSystem; // 캐릭터마다 따로 기억한다. enterChapter가 만든다
 Events.on((name, data) => {
   if (name !== 'death') return;
@@ -48,9 +53,21 @@ Events.on((name, data) => {
   if (name === 'timeAnchor') anchoring = true;
   if (name === 'recall') recalling = true;
 });
+// 설정: 타이틀의 Settings와 ESC 메뉴의 설정이 함께 쓴다. text 지금 상태, toggle 바꾸기
+const SETTINGS = {
+  slow: { label: '슬로우모션', text: () => slow.off ? '꺼짐' : '켜짐', toggle: () => slow.toggle() },
+  'screen-mode': { label: '화면', text: () => screenMode.label, toggle: () => screenMode.toggle() },
+  mute: { label: '효과음', text: () => sound.muted ? '꺼짐' : '켜짐', toggle: () => sound.toggleMute() },
+  music: { label: '배경 음악', text: () => music.muted ? '꺼짐' : '켜짐', toggle: () => music.toggleMute() }
+};
+for (const s of Object.values(SETTINGS)) { const { toggle } = s; s.toggle = async () => { if (await toggle() === false) Events.emit('deny'); showSettings(); }; }
+function showSettings() {
+  for (const [id, { label, text }] of Object.entries(SETTINGS)) $(id).textContent = `${label}: ${text()}`;
+  if (title.isOpen) TitleView.render($('title'), title);
+}
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)'); // 화면 흔들림을 원하지 않는 사용자
-const PANELS = ['menu', 'inventory', 'result'];
-const title = new Menu(TITLE_SCREENS, { character: player.character, start: startGame, exit: () => window.close(), openCode: () => openCode(true) }, what => {
+const PANELS = ['menu', 'settings', 'inventory', 'result'];
+const title = new Menu(TITLE_SCREENS, { character: player.character, start: startGame, exit: () => window.close(), openCode: () => openCode(true), settings: SETTINGS }, what => {
   TitleView.render($('title'), title);
   Events.emit({ move: 'menuMove', locked: 'deny' }[what] ?? 'menuSelect');
 });
@@ -81,24 +98,48 @@ function startGame(character) {
   Hud.reset();
   restart();
   title.close();
-  stage.fights.forEach(f => music.prepare(f.boss.type.music));
   Input.clear();
 }
+// 장의 맵과 적과 진행을 새로 만든다
+function buildStage() {
+  world = new CollisionWorld([level], level.height + 120); // 이동 발판 같은 지형은 world.add()로 추가한다
+  enemies = Stage.spawn(level);
+  stage = new Stage(level, enemies, (text, key) => Hud.tell(text, key));
+  world.add(stage); // 보스전의 문
+}
+// 장을 바꾼다. intro: 들어서며 나오는 장면을 볼지
+function enterChapter(name, intro = true) {
+  chapter = CHAPTERS[name]; level = maps[name] ??= chapter.build(); buildStage();
+  view = chapter.view ? Kingdom : Scenery; if (chapter.view) Kingdom.enter(chapter.view);
+  const body = chapter.hero ? Characters.get(chapter.hero) : hero, story = hero.id === STARTER;
+  player.spawn = markPoint('P'); player.become(body); player.facing = 1;
+  learning = new AttackLearning(body.specialAbility.learning && !chapter.hero ? storage : null, `${body.id}.learning`, LEARNING_STAGES);
+  learningSystem = new LearningSystem(learning, slow, ENEMY_TYPES, () => player.has('learning'));
+  if (chapter.hero) rememberDemon(learning);
+  coach = level.find('M') ? new Tutorial(stage, player, () => { rememberDemon(learning, LEARNING.master); Hud.tell(LAST_WORDS.text, LAST_WORDS.key); }) : null;
+  regression = new Regression(player, enemies, [stage]);
+  stage.fights.forEach(f => music.prepare(f.boss.type.music));
+  shots = []; ended = false; anchoring = recalling = false;
+  slow.clear(); hitStop.clear(); Hud.reset(); Effects.clear(); view.clear(); camera.shake.clear(); camera.snap(player, level);
+  $('to-busan').hidden = !chapter.next;
+  cinema.stop(); stage.music = chapter.view || intro && story ? null : undefined; // 왕성과 연출 동안에는 조용하다. 부산에서는 비로소 메인 테마가 흐른다
+  if (intro && story) cinema.play(chapter.intro, () => { if (!chapter.view) stage.music = undefined; });
+}
+// 이 장을 마쳤다: 마무리 장면 → 다음 장. 마지막 장이면 "계속..."과 기록
+function leaveChapter() {
+  ended = true; shots = []; coach = null;
+  player.anatomy = new Anatomy(player.character.physique, player.character.injuries);
+  const { done, next } = chapter; if (!next) stage.music = null;
+  cinema.play(done, () => { if (next) enterChapter(next); else cinema.play('end', finish); });
+}
+// 이야기의 주인공은 왕성에서, 다른 캐릭터는 부산에서 시작한다. 주소의 ?chapter=busan 처럼 시작할 장을 고를 수도 있다 (개발용)
+function firstChapter() { const asked = new URLSearchParams(location.search).get('chapter'); return hero.id !== STARTER ? 'busan' : CHAPTERS[asked] ? asked : PROLOGUE; }
 function toTitle() {
   openPanel(null);
-  restart();
+  enterChapter('busan', false);
   title.open('title');
 }
-function restart() {
-  slow.clear();
-  hitStop.clear();
-  regression.restart();
-  record.reset();
-  stage.told = []; stage.met.clear(); shots = []; ended = false;
-  Hud.reset();
-  Effects.clear(); Weather.clear(); camera.shake.clear();
-  camera.snap(player, level);
-}
+function restart() { record.reset(); enterChapter(firstChapter()); }
 // 전투 회귀: 저장한 순간의 값을 그대로 다시 넣는다. 화면만 짧게 어두워졌다가 푸르게 밝아진다
 function recall() {
   if (!regression.moment) { Events.emit('deny'); Hud.say('저장한 순간이 없습니다. 먼저 Shift로 저장하세요'); return; }
@@ -106,7 +147,7 @@ function recall() {
   showMoment();
 }
 function showMoment() {
-  Effects.clear(); Weather.clear(); camera.shake.clear();
+  Effects.clear(); view.clear(); camera.shake.clear();
   slow.clear();
   hitStop.clear();
   hitStop.start(RECALL.hold); // 돌아온 장면을 알아볼 틈
@@ -120,7 +161,7 @@ function regress() {
   shots = regression.regress();
   if (had && !regression.moment) Hud.say('벗어날 수 없는 순간이라 시간의 틈으로 돌아왔습니다');
   if (had && regression.latest === regression.moment) { showMoment(); return; } // 저장한 순간으로
-  Effects.clear(); Weather.clear(); camera.shake.clear();
+  Effects.clear(); view.clear(); camera.shake.clear();
   camera.snap(player, level);
   Hud.rewind = player.has('regression') ? 0.5 : 0;
   Hud.comboTime = 0;
@@ -175,14 +216,6 @@ function present() {
   screen2d.imageSmoothingEnabled = false;
   screen2d.drawImage(pixelScreen, 0, 0, $('screen').width, $('screen').height);
 }
-function toggleMute() {
-  sound.toggleMute();
-  $('mute').textContent = `효과음: ${sound.muted ? '꺼짐' : '켜짐'}`;
-}
-function toggleMusic() {
-  music.toggleMute();
-  $('music').textContent = `배경 음악: ${music.muted ? '꺼짐' : '켜짐'}`;
-}
 
 function update(dt) {
   if (title.isOpen) music.play(null); else Soundtrack.follow(music, stage); // 장면에 맞는 음악
@@ -196,8 +229,9 @@ function update(dt) {
   const paused = isPaused(), stopped = hitStop.active && !paused;
   const realTime = paused ? 0 : stopped ? dt / slow.scale : slow.tick(dt); // 히트스톱 동안에는 슬로우모션의 시간이 줄지 않는다
   camera.shake.update(realTime);
-  if (stopped) { hitStop.tick(realTime); Effects.update(realTime * Effects.frozen); Scenery.update(realTime * Effects.frozen, camera); return; } // 히트스톱 (누른 키는 지우지 않고 보관)
-  if (Input.wasPressed('Escape') && $('result').hidden) openPanel(isPaused() ? null : 'menu');
+  if (stopped) { hitStop.tick(realTime); Effects.update(realTime * Effects.frozen); view.update(realTime * Effects.frozen, camera); return; } // 히트스톱 (누른 키는 지우지 않고 보관)
+  if (Input.wasPressed('Escape') && $('result').hidden) openPanel(!$('settings').hidden ? 'menu' : isPaused() ? null : 'menu');
+  else if (!isPaused() && cinema.active) playScene(dt);
   else if (!isPaused()) {
     const worldDt = dt * player.worldScale; // 시간 감속 중에는 세상만 느리고 플레이어는 그대로다
     const { scene } = stage; // 보스가 나타나는 동안에는 조작을 멈추고 보스를 비춘다
@@ -211,15 +245,17 @@ function update(dt) {
     learningSystem.update([...enemies, ...shots], player);
     resolveBattle(player, enemies, shots);
     regression.update(dt);
+    coach?.update(dt); if (coach?.active) Hud.teach(coach.text, coach.key);
     if (recalling) recall(); else if (anchoring) trySave();
     recalling = anchoring = false;
-    if (stage.cleared && !ended && !player.dead) finish();
+    const gateway = level.find('O'); // 옥상에서는 난간 앞에 서면 장면이 이어진다
+    if (!ended && !player.dead && (stage.cleared || gateway && player.grounded && player.origin.x > (gateway.col + 0.5) * TILE)) leaveChapter();
     Feedback.update(player, dt);
     Feedback.bleed([player, ...enemies], dt);
     if (stage.fighting) Feedback.spores(stage.boss, camera, dt);
     Effects.update(dt);
-    Scenery.update(dt, camera, [player, ...enemies]);
-    Hud.update(dt);
+    view.update(dt, camera, [player, ...enemies]); ambience(dt);
+    Hud.update(dt, player.dead ? null : player.anatomy);
     const fallen = player.y > world.bottom;
     if (fallen && !player.dead && !player.has('regression')) player.die(1);
     const hurry = player.dead && player.has('regression') && Input.wasPressed(...KEYS.regress); // 쓰러진 뒤 U: 기다리지 않는다
@@ -230,6 +266,25 @@ function update(dt) {
   Input.endStep();
 }
 
+// 연출 장면을 한 걸음 움직인다. 조작은 듣지 않고, 세상(불길, 비, 이펙트)은 그대로 흐른다
+function playScene(dt) {
+  if (Input.wasPressed(...KEYS.jump, ...KEYS.attack)) { Input.clear(); cinema.skip(); return; }
+  record.update(dt, false);
+  updateEnemies(dt, world, player, enemies.filter(e => e.dormant || e.state === 'dead'));
+  cinema.update(dt, player, world);
+  Effects.update(dt); view.update(dt, camera, [player]); Hud.update(dt, null); ambience(dt);
+  if (!cinema.active) { camera.update(player, level, dt); return; }
+  camera.update(player, level, dt);
+  const at = cinema.focus(player); if (at !== null) { camera.x = clamp(at - VIEW_W / 2, 0, Math.max(0, level.width - VIEW_W)); if (cinema.time <= dt * 1.5) camera.prevX = camera.x; }
+  const up = cinema.value('tilt'); if (up > 0) camera.y = clamp(level.height - VIEW_H - up, 0, level.height - VIEW_H);
+}
+// 장의 배경 소리 (멀리서 타는 불, 밤바람)
+let ambientWait = 0;
+function ambience(dt) {
+  const { ambient } = view === Kingdom ? Kingdom.theme : {}; if (!ambient || (ambientWait -= dt) > 0) return;
+  ambientWait = ambient.every; sound.play(ambient.sound);
+}
+
 // 지금 싸우는 상대까지의 가로 거리. 여럿이면 공격하는 적, 그다음은 가까운 적. 없으면 null (카메라가 둘의 가운데를 비춘다)
 function rival() {
   const gap = e => e.origin.x - player.origin.x, rank = e => Math.abs(gap(e)) - (e.action ? 300 : 0) - (e.type.boss ? 1000 : 0);
@@ -237,10 +292,9 @@ function rival() {
   return foes.length ? gap(foes.reduce((a, b) => rank(b) < rank(a) ? b : a)) : null;
 }
 
-// 마지막 보스를 쓰러뜨렸다: 짧은 마무리와 플레이 기록
+// "계속..."이 지나갔다: 플레이 기록
 function finish() {
   ended = true;
-  $('ending').textContent = ENDING.join('\n');
   $('record').replaceChildren(...record.rows.flatMap(([name, value]) => [['dt', name], ['dd', value]].map(([tag, text]) => Object.assign(document.createElement(tag), { textContent: text }))));
   openPanel('result');
 }
@@ -268,27 +322,29 @@ function render(alpha) {
   let camY = CameraShake.within(lerp(camera.prevY, camera.y, alpha), camera.shake.y * shaking, level.height - VIEW_H);
   if (ArtStyle.pixel) { camX = pixelSnap(camX); camY = pixelSnap(camY); } // 점의 칸에 맞춰 움직여 번지지 않게
   ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
-  Scenery.drawBackground(ctx, camX, camY, level);
+  view.drawBackground(ctx, camX, camY, level);
   ctx.translate(-camX, -camY);
-  Scenery.drawTiles(ctx, level, camX, camY);
+  view.drawTiles(ctx, level, camX, camY);
   stage.draw(ctx, performance.now() / 1000);
-  Scenery.drawShadows(ctx, [player, ...enemies.filter(e => e.state !== 'dead' && !e.absent && Math.abs(e.x - camX - VIEW_W / 2) < VIEW_W)], level);
+  Effects.drawStains(ctx);
+  view.drawShadows(ctx, [player, ...enemies.filter(e => e.state !== 'dead' && !e.absent && Math.abs(e.x - camX - VIEW_W / 2) < VIEW_W)], level);
   if (player.has('regression')) {
-    Hud.drawSavePoint(ctx, regression.rest.point);
+    if (!chapter.view && !cinema.active) Hud.drawSavePoint(ctx, regression.rest.point);
     if (regression.moment) Hud.drawMoment(ctx, regression.moment.point, player.h);
   }
+  if (cinema.active) { SceneView.veil(ctx, cinema, player.origin, camX, camY, VIEW_W, VIEW_H); Gates.draw(ctx, cinema); }
   const near = enemies.filter(e => Math.abs(e.x - camX - VIEW_W / 2) < VIEW_W); // 화면 근처의 적만 그린다
   near.forEach(e => learningSystem.draw(ctx, e, world)); // 회귀자의 눈에 보이는 미래
   learningSystem.drawFlights(ctx, [...near.map(e => e.arms.loose), ...shots], world);
   const drawBody = b => { // 히트스톱 동안 맞은 쪽은 제자리에서 떤다
-    ctx.save(); ctx.translate(Brush.snap(hitStop.jolt(b) * shaking), 0); Lights.dress(b, () => b.draw(ctx, alpha)); ctx.restore();
+    ctx.save(); ctx.translate(Brush.snap(hitStop.jolt(b) * shaking), 0); view.dress(b, () => b.draw(ctx, alpha)); ctx.restore();
   };
   near.forEach(drawBody);
   near.forEach(e => Hud.drawDanger(ctx, e));
   shots.forEach(s => s.draw(ctx));
   learningSystem.drawAwakening(ctx, enemies, player);
-  drawBody(player);
-  Scenery.drawWet(ctx, canvas, camX, camY);
+  HeroArt.smiling = cinema.smiling; drawBody(player); HeroArt.smiling = false;
+  view.drawWet(ctx, canvas, camX, camY);
   near.filter(e => !e.action?.attack.shot).forEach(e => Effects.drawTrail(ctx, e.action, e.origin, e.facing, e.action?.attack.canParry === false ? TRAILS.red : e.type.trail ?? TRAILS.enemy));
   if (!player.character.look.ownSlash || !player.arms.held) Effects.drawTrail(ctx, player.action, player.origin, player.facing, TRAILS.player);
   [player, ...enemies].forEach(b => drawWeaponOnGround(ctx, b.arms.loose));
@@ -307,10 +363,16 @@ function render(alpha) {
     ctx.restore();
   }
   ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
-  Scenery.drawForeground(ctx, camX, camY, level);
-  Scenery.drawVignette(ctx);
-  if ((slow.active && !slow.quiet) || player.timeSlip) Hud.drawSlow(ctx, VIEW_W, VIEW_H);
-  if (!player.dead) Hud.drawPain(ctx, VIEW_W, VIEW_H, player.anatomy.bloodRatio, calmMotion.matches);
+  view.drawForeground(ctx, camX, camY, level);
+  view.drawVignette(ctx);
+  if (cinema.active || !$('result').hidden) { // 연출 장면에는 싸움의 표시가 없다
+    if (cinema.active) { SceneView.zoom(ctx, canvas, cinema, player.origin.x - camX, player.origin.y - camY, VIEW_W, VIEW_H); SceneView.draw(ctx, cinema, VIEW_W, VIEW_H); }
+    else { ctx.fillStyle = '#05040a'; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
+    if (showStats) Hud.drawStats(ctx, frameStats, drawStats);
+    present(); drawStats.push(performance.now() - started); return;
+  }
+  if (slow.active || player.timeSlip) Hud.drawSlow(ctx, VIEW_W, VIEW_H);
+  if (!player.dead) Hud.drawPeril(ctx, VIEW_W, VIEW_H, calmMotion.matches);
   Hud.drawBlur(ctx, VIEW_W, VIEW_H, player.dead ? 0 : player.anatomy.blur, calmMotion.matches);
   Hud.drawDeathFade(ctx, VIEW_W, VIEW_H, Math.max((player.deadTime - 0.6) / 0.5, 0));
   if (!player.has('regression')) Hud.drawGameOver(ctx, VIEW_W, VIEW_H, (player.deadTime - 0.8) / 0.4);
@@ -319,7 +381,7 @@ function render(alpha) {
   Hud.drawSever(ctx, VIEW_W, VIEW_H, calmMotion.matches);
   if (stage.fighting && !stage.scene) Hud.drawBoss(ctx, VIEW_W, VIEW_H, stage.boss);
   if (!stage.scene) Hud.drawTold(ctx, VIEW_W, VIEW_H, stage.locked);
-  if (!stage.scene) Hud.drawStatus(ctx, VIEW_W, player.has('regression') ? `회귀 ${regression.count}회` : player.character.name);
+  if (!stage.scene) Hud.drawStatus(ctx, VIEW_W, chapter.hero ? player.character.name : player.has('regression') ? `회귀 ${regression.count}회` : player.character.name);
   if (stage.scene) Hud.drawScene(ctx, VIEW_W, VIEW_H, stage.scene);
   if (showStats) Hud.drawStats(ctx, frameStats, drawStats);
   present();
@@ -338,13 +400,15 @@ function resize() {
   view.height = Math.round(view.clientHeight * ratio);
 }
 
-toggleMute(); toggleMute(); toggleMusic(); toggleMusic(); // 저장된 설정을 버튼 글자에 반영
+showSettings();
 $('again').onclick = () => { restart(); openPanel(null); };
 $('result-title').onclick = toTitle;
 $('resume').onclick = $('close').onclick = () => openPanel(null);
 $('bag').onclick = () => openPanel('inventory');
-$('mute').onclick = toggleMute;
-$('music').onclick = toggleMusic;
+$('options').onclick = () => openPanel('settings');
+$('settings-back').onclick = () => openPanel('menu');
+for (const [id, { toggle }] of Object.entries(SETTINGS)) $(id).onclick = toggle;
+$('to-busan').onclick = () => { openPanel(null); enterChapter('busan'); };
 $('restart').onclick = () => { restart(); openPanel(null); };
 $('to-title').onclick = toTitle;
 $('swap').onclick = () => { openPanel(null); if (!player.swapWeapon()) Hud.say(player.character.weapons.length < 2 ? '바꿀 무기가 없습니다' : '지금은 무기를 바꿀 수 없습니다'); };
@@ -356,6 +420,7 @@ new ResizeObserver(resize).observe($('screen')); // 창 크기뿐 아니라 레�
 Input.attach(window);
 Scenery.calm = calmMotion.matches;
 Scenery.init(VIEW_W, VIEW_H, level);
+Kingdom.calm = calmMotion.matches; Kingdom.init(VIEW_W, VIEW_H);
 ArtStyle.load(location.search);
 ['12px Galmuri11', '10px Galmuri9'].forEach(font => document.fonts?.load(font, '가A')); // 캔버스 글씨는 미리 불러와야 보인다
 applyStyle();

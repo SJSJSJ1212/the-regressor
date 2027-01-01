@@ -7,6 +7,7 @@
 //   relentless 연속 공격이 패링 한 번에 멈추지 않는다, boss 큰 생명 표시와 이름
 //   style 싸우는 방식. 화면에는 나오지 않는다. 실루엣과 자세만 보고 알 수 있어야 한다
 //   phases 보스의 페이즈 [{ below 생명이 이 비율 이하가 되면 시작, attacks 쓰는 공격, main 그중 자주 쓰는 공격, cooldown, closeRange, keepAway, patience 자주 쓰는 공격의 기회를 이만큼(초) 더 기다린다, say 바뀔 때 나오는 말 }]. 적지 않은 값은 적의 값을 쓴다. attacks에 같은 공격을 여러 번 적으면 그만큼 자주 나온다
+//   blood 몸에서 튀고 바닥에 남는 자국의 색
 //   music 이 보스와 싸우는 동안 흐르는 곡 (game/music.js의 이름). 없으면 스테이지의 곡이 이어진다
 //   trail 무기가 지나간 자리의 색, glow 페이즈마다 몸에서 나는 빛의 색
 //   entrance 보스전이 시작될 때 나타나는 장면 { seconds 처음 볼 때, again 다시 도전할 때, beats [{ at 0~1, emit 알릴 일 }] }. dying 쓰러져 사라지는 장면 { seconds, beats }
@@ -17,6 +18,7 @@ const ROOTED = Object.fromEntries(Object.keys(BODY_PARTS).map(id => [id, { impai
 const ENEMY_TYPES = {
   // 느리지만 강한 적: 거대한 시침을 땅에 끌며 다가온다. 느리게 들어 올리지만 한 번 맞으면 치명적이다
   clockKnight: {
+    blood: '#8a5526', // 태엽 기름
     name: '시침의 기사', style: '느리지만 강함', w: 46, h: 130,
     // 태엽으로 움직이는 몸이라 피(태엽 기름)가 잘 새지 않고 뼈대가 단단하다
     physique: { health: 100, durability: { head: 115, torso: 130, arm: 60, leg: 65 }, boneStrength: 2, cutResistance: 1,
@@ -108,6 +110,7 @@ const ENEMY_TYPES = {
 
   // 첫 번째 보스: 페이즈마다 싸우는 방식이 바뀐다. 1 기본 공격 → 2 물러나서 돌진 → 3 앞뒤를 쓸어 버리는 광역 공격
   gatekeeper: {
+    blood: '#8a5526',
     name: '자정의 문지기', style: '보스', boss: true, w: 58, h: 158, scale: 1.22,
     palette: { coat: '#2b1a33', sleeve: '#3a2445', sleeveB: '#1c1022', cape: '#7a2435', glow: '#ff7a4d' },
     physique: { health: 100, durability: { head: 260, torso: 360, arm: 130, leg: 140 }, boneStrength: 2.4, cutResistance: 1,
@@ -156,6 +159,7 @@ const ENEMY_TYPES = {
   // 두 번째 보스: 박자를 외워야 하는 상대. 공격은 attacks-parasite.js, 그림은 models/parasite.js
   // 1 촉수의 수만큼 찌른다 → 2 촉수마다 다른 박자 → 3 촉수와 본체가 함께. 붙잡기는 모든 페이즈에 가끔 나온다
   parasiteTree: {
+    blood: '#7f9a3a', // 수액
     name: '기생목', title: '도시를 삼킨 뿌리', style: '보스', boss: true, w: 84, h: 168,
     physique: { health: 100, durability: { head: 260, torso: 315, arm: 135, leg: 170 }, boneStrength: 3, cutResistance: 1, severResistance: 20,
       bleedingResistance: 60, impactResistance: 1.4, weight: 900, agility: 1, recoverySpeed: 1.3 },
@@ -179,11 +183,16 @@ const ENEMY_TYPES = {
     clips: PARASITE_CLIPS, draw: drawParasite, trail: { core: '#f8ffe0', edge: '#a6d84c' }, glow: TREE_GLOW
   }
 };
+// 전투의 속도감: 다가오는 속도와 공격 사이에 쉬는 시간을 모든 적에게 한꺼번에 곱한다. 예고(준비)와 빈틈의 길이는 그대로라서 보고 대응하는 시간은 줄지 않는다
+const FOE_TEMPO = { speed: 1.1, rest: 0.82 };
+const quicken = ({ speed, cooldown }) => ({ ...(speed && { speed: speed * FOE_TEMPO.speed }), ...(cooldown && { cooldown: cooldown.map(t => t * FOE_TEMPO.rest) }) });
 for (const [id, type] of Object.entries(ENEMY_TYPES)) {
   type.id = id; // 학습도 이름에 쓰인다 (예: clockKnight_slam)
-  type.physique = Anatomy.physique(type.physique);
+  type.physique = Anatomy.physique({ clots: true, ...type.physique });
+  type.blood ??= '#7a2528';
+  Object.assign(type, quicken(type));
   type.injuries ??= {};
-  type.phases = type.phases?.map(p => ({ ...type, ...p })); // 적지 않은 값은 적의 값을 쓴다
+  type.phases = type.phases?.map(p => ({ ...type, ...p, ...quicken(p) })); // 적지 않은 값은 적의 값을 쓴다
   const problem = Anatomy.problem(type.physique, type.injuries);
   if (problem) throw new Error(`적 '${id}': ${problem}`);
 }

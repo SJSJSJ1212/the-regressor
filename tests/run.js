@@ -3,17 +3,17 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const root = path.join(__dirname, '..');
 const world = vm.createContext({ console, URLSearchParams, performance });
 for (const f of ['engine/loop', 'engine/music', 'engine/frame-stats', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/effects', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
-  'engine/animation', 'engine/combat', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
+  'engine/animation', 'engine/combat', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion', 'engine/screen-mode',
   'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/attacks-parasite', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/pixel/style', 'game/pixel/sprite', 'game/pixel/people', 'game/pixel/knight', 'game/pixel/hero-art', 'game/pixel/hero-motions', 'game/pixel/hero-slash', 'game/pixel/hero-smear', 'game/pixel/hero', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut', 'game/skills/time-slip', 'game/models/chaerin', 'game/characters/chaerin',
   'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/models/parasite', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/hud', 'game/pixel/ui', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/music', 'game/rain/props', 'game/rain/street', 'game/rain/light', 'game/rain/weather', 'game/scenery', 'game/secret-codes', 'game/title'])
   vm.runInContext(fs.readFileSync(path.join(root, f + '.js'), 'utf8'), world, { filename: f });
 const { GameLoop, FrameStats, Snapshot, SecretCodes, TIME_SLIP, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS,
   ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS,
   LEARNING, Prediction, Regression, SOUNDS, Events,
-  AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES,
+  AttackLearning, SlowMotion, ScreenMode, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
   Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO } =
-  vm.runInContext('({ Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO })', world);
+  vm.runInContext('({ Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, ScreenMode, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -137,10 +137,43 @@ const tests = {
     const s = new CameraShake(); s.add(8, 1); assert(Math.abs(s.x) > 4); s.add(3); assert.equal(s.power, 8); for (let t = 0; t < 0.6; t += DT) s.update(DT); assert.equal(s.power, 0); assert.equal(s.x, 0);
     assert.equal(CameraShake.within(100, 5, 100), 95); assert.equal(CameraShake.within(0, -5, 100), 5); assert.equal(CameraShake.within(0, 5, 0), 0);
   },
-  '슬로우모션은 ease 동안 서서히 풀린다'() {
-    const s = new SlowMotion(); s.start({ scale: 0.3, seconds: 0.2, ease: 0.1, quiet: true }); let last = 0.3; assert(s.quiet);
-    for (let i = 0; i < 200 && s.active; i++) { s.tick(DT); assert(s.scale >= last - 1e-9); last = s.scale; } assert.equal(s.scale, 1); assert(!s.quiet);
-    s.start({ scale: 0.3, seconds: 0.2 }); s.start({ scale: 0.5, seconds: 0.1, quiet: true }); assert(!s.quiet, '예측의 슬로우 표시는 지우지 않는다');
+  '슬로우모션은 끄면 걸리지 않고, 끈 것을 기억한다'() {
+    const saved = {}, storage = { getItem: k => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } }, s = new SlowMotion(storage);
+    s.start({ scale: 0.3, seconds: 0.1 }); s.start({ scale: 0.5, seconds: 0.05 }); assert(s.active && s.scale === 0.3 && s.left === 0.1, '더 강하고 긴 쪽');
+    s.toggle(); assert(!s.active && s.scale === 1, '끄는 순간 원래 속도'); s.start({ scale: 0.3, seconds: 0.1 }); assert(!s.active && s.scale === 1);
+    const again = new SlowMotion(storage); assert(again.off); again.toggle(); assert(!new SlowMotion(storage).off); again.start({ scale: 0.3, seconds: 0.1 }); assert(again.active);
+  },
+  '전체화면: 바뀔 때마다 알리고, 쓸 수 없는 브라우저에서는 그대로 둔다'() {
+    const on = {}, seen = [], doc = { fullscreenEnabled: true, fullscreenElement: null, addEventListener: (n, f) => { on[n] = f; },
+      documentElement: { requestFullscreen: async () => { doc.fullscreenElement = {}; on.fullscreenchange(); } }, exitFullscreen: async () => { doc.fullscreenElement = null; on.fullscreenchange(); } };
+    const s = new ScreenMode(doc, undefined, full => seen.push(full)); assert.equal(s.label, '창모드'); s.toggle(); assert(s.full && s.label === '전체화면'); s.toggle(); assert(!s.full); assert.deepEqual(seen, [true, false]);
+    doc.fullscreenEnabled = false; s.toggle(); assert(!s.full && /쓸 수 없는/.test(s.label));
+  },
+  '경상은 약 10초 뒤 저절로 멎고, 중상과 절단은 멎지 않으며 절단이 가장 위험하다'() {
+    const body = (wounds, seconds, change = {}) => { const a = new Anatomy({ ...HERO.physique, ...change }); for (const [id, o] of Object.entries(wounds)) Object.assign(a.parts[id], o); for (let t = 0; t < seconds; t += DT) a.update(DT); return a; };
+    const light = { leftArm: { bleeding: 1 } }, severe = { leftArm: { bleeding: 1, left: 5 } }, broken = { leftArm: { bleeding: 1, bone: 0 } }, severed = { leftArm: { bleeding: 3, left: 0, severed: true } };
+    assert(body(light, 9.5).bleeding > 0); assert.equal(body(light, 10.1).bleeding, 0); assert.equal(body(light, 0).worstBleeding, 'light'); assert.equal(body({}, 1).worstBleeding, null);
+    assert(body({ ...light, rightLeg: { bone: 0 } }, 12).bleeding > 0, '크게 다친 몸에서는 경상도 10초 만에 멎지 않는다');
+    for (const [w, stage] of [[severe, 'severe'], [broken, 'severe'], [severed, 'severed']]) { const a = body(w, 40); assert(a.bleeding > 0.5, stage); assert.equal(a.worstBleeding, stage); }
+    assert(body(severed, 30).blood < body(severe, 30).blood && body(severe, 30).blood < body(light, 30).blood);
+    assert.equal(body(severe, 70, { clots: true }).bleeding, 0, '적의 피는 멎는다'); for (const t of Object.values(ENEMY_TYPES)) assert(t.physique.clots, t.id);
+    const p = make(); p.takeHit(blow('leftArm', { weapon: WEAPONS.sabre, attack: { ...ATTACKS.doubleCut, damage: 0.5 } })); run(p, flat, 8); const again = p.anatomy.parts.leftArm; assert(again.sinceCut > 7); p.anatomy.receive(blow('leftArm', { weapon: WEAPONS.sabre, attack: { ...ATTACKS.doubleCut, damage: 0.5 } })); assert.equal(again.sinceCut, 0, '다시 베이면 처음부터');
+  },
+  '붉은 비네트는 피가 적거나, 급소가 위태롭거나, 중상이나 절단일 때 켜지고 멀쩡하면 꺼진다'() {
+    const peril = change => { const a = new Anatomy(HERO.physique); change(a); return Hud.perilOf(a); };
+    assert.equal(peril(() => {}), 0); assert.equal(peril(a => { a.parts.leftArm.left *= 0.6; a.parts.leftArm.bleeding = 1; }), 0, '경상');
+    const severe = peril(a => { a.parts.leftArm.left = 2; }), severed = peril(a => { a.parts.leftArm.left = 0; a.parts.leftArm.severed = true; }), low = peril(a => { a.blood = 8; }), vital = peril(a => { a.parts.head.left = 1; });
+    assert(severe > 0.3 && severed > severe && low > severed && vital > severed && Math.max(low, vital) <= 1);
+    Hud.reset(); const a = new Anatomy(HERO.physique); a.blood = 10; for (let t = 0; t < 1; t += DT) Hud.update(DT, a); assert(Hud.peril > 0.8); for (let t = 0; t < 2; t += DT) Hud.update(DT, null); assert(Hud.peril < 0.01); Hud.hurt(1); assert(Hud.pain > 0 && Hud.painPower === 1); Hud.reset();
+  },
+  '피는 땅에 자국을 남기고, 파편은 튀고, 오래된 것부터 사라진다'() {
+    const was = Effects.landing; Effects.landing = (x, y) => y > 400 ? 400 : null;
+    try {
+      Effects.clear(); Effects.blood(100, 350, 1, 20, '#a3262b'); for (let t = 0; t < 1.3; t += DT) Effects.update(DT);
+      assert(Effects.stains.length > 15 && Effects.stains.every(s => s.y === 400)); assert.equal(Effects.sparks.length, 0);
+      for (let i = 0; i < 10; i++) Effects.blood(100, 350, 1, 60, '#a3262b'); Effects.update(DT); assert(Effects.sparks.length <= Effects.limit.sparks); for (let t = 0; t < 1.3; t += DT) Effects.update(DT); assert(Effects.stains.length <= Effects.limit.stains);
+      Effects.clear(); assert.equal(Effects.stains.length, 0); Effects.shards(100, 390, 1, 8, '#fff'); let up = false; for (let t = 0; t < 1.2; t += DT) { Effects.update(DT); up = up || Effects.sparks.some(s => s.y > 380 && s.vy < -20 && s.life < s.max * 0.8); } assert(up, '튄다'); assert.equal(Effects.sparks.length, 0);
+    } finally { Effects.landing = was; Effects.clear(); }
   },
   '검 궤적은 판정과 같은 자리를 지나고, 휘두른 무기는 자연스럽게 제자리로 돌아온다'() {
     assert.equal(Trail.kind(ATTACKS.thrust), 'thrust'); assert.equal(Trail.kind(ATTACKS.sweep), 'round'); assert.equal(Trail.kind(ATTACKS.slam), 'arc');
@@ -251,11 +284,11 @@ const tests = {
       assert(p.stunTime <= a.follow.windup - 0.15, `${a.id} ${p.stunTime}`);
     }
   },
-  '연속 공격은 첫 타에서만 세 번 느려지고, 그 뒤로는 닿기 직전에만 느려진다'() {
+  '미래는 세 번 스치지만, 시간은 연속 공격의 어느 타에서도 닿기 직전에 한 번만 느려진다'() {
     const l = new AttackLearning(null, 'L', LEARNING_STAGES), slow = new SlowMotion(), s = new LearningSystem(l, slow, ENEMY_TYPES), count = linked => {
       const e = new Enemy(ENEMY_TYPES.parasiteTree, { x: 1400, y: 432 }), p = make(1200); l.levels.parasiteTree_vineTwin = 10; e.startAttack(ATTACKS.vineTwin, p); e.action.linked = linked; let slowed = 0, seen = 0;
       for (; e.action.phase !== 'recovery'; e.action.time += DT) { const was = e.action.seen; slow.clear(); s.update([e], p); if (slow.active) slowed++; if (e.action.seen !== was) seen++; } return [slowed, seen]; };
-    assert.deepEqual(count(false), [3, 3]); assert.deepEqual(count(true), [1, 3], '미래는 똑같이 보인다');
+    assert.deepEqual(count(false), [1, 3]); assert.deepEqual(count(true), [1, 3], '미래는 똑같이 보인다');
     l.levels.swordsman_chop = l.levels.parasiteTree_treeSlam = 2; assert(s.experience(ENEMY_TYPES.swordsman, ATTACKS.chop).includes("'내려베기'가 ")); l.levels.gatekeeper_bossCharge = 2; assert(s.experience(ENEMY_TYPES.gatekeeper, ATTACKS.bossCharge).includes("'시침 돌진'이 "));
   },
   '맵의 줄 길이와 동작 데이터가 올바르다'() {
@@ -470,24 +503,21 @@ const tests = {
     assert(names.size >= 14); names.forEach(n => assert(SOUNDS[n], n));
     Object.values(SOUNDS).flat().forEach(l => assert(l.from > 0 && l.to > 0 && l.time > 0 && l.gain > 0));
   },
-  '닿기 0.5초, 0.3초, 0.1초 전에 겪은 만큼 느려지고, 보고 나서 뛰면 피할 수 있다'() {
-    const play = (level, distance, react, a = ATTACKS.sweep) => {
+  '시간은 닿기 직전 약 0.1초만 느려지고, 처음 겪는 공격에는 느려지지 않는다'() {
+    const play = (level, distance, a = ATTACKS.sweep) => {
       const l = new AttackLearning(null, 'L', LEARNING_STAGES), slow = new SlowMotion(), s = new LearningSystem(l, slow, ENEMY_TYPES);
       l.levels['clockKnight_' + a.id] = level;
       let real = 0, started = null;
       const r = fight(distance, (p, e, t) => {
-        if (slow.active) { real += DT / slow.scale; if (started === null) { started = t; if (react) press('Space'); } }
+        if (slow.active) { real += DT / slow.scale; started ??= t; }
         slow.tick(DT); s.update([e], p);
       }, { force: a, seconds: a.windup + a.active });
       return { real, started, dead: struck(r.p) };
     };
     for (const a of KNIGHT) {
-      const r = play(10, 120, false, a);
-      assert(r.dead && r.real > 0.25 && r.real < 0.6, `${a.id} ${r.real}초`); const five = play(5, 120, false, a), three = play(3, 120, false, a);
-      assert(r.real > five.real && five.real > three.real && three.real > 0, '겪을수록 여러 번'); assert(r.started < five.started && five.started < three.started, '겪을수록 일찍');
+      for (const level of [3, 5, 10]) { const r = play(level, 120, a); assert(r.dead && r.real > 0.08 && r.real < 0.15, `${a.id} ${r.real}초`); assert(r.started >= a.windup - 0.11, `${a.id} ${r.started}`); }
     }
-    assert.equal(play(2, 150, false).started, null); assert.equal(play(10, 400, false).started, null, '닿지 않으면 안 느려짐');
-    assert(!play(10, 150, true).dead, '횡베기'); assert(!play(10, 150, true, ATTACKS.thrust).dead, '찌르기');
+    assert.equal(play(2, 150).started, null); assert.equal(play(10, 400).started, null, '닿지 않으면 안 느려짐');
   },
   '느려지면 같은 실제 시간에 게임이 덜 진행되고, 끝나면 돌아온다'() {
     const slow = new SlowMotion(); let steps = 0;
@@ -1042,7 +1072,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     for (const type of Object.values(ENEMY_TYPES)) for (const attack of type.attacks) if (!attack.shot) for (const part of ['torso', 'leftArm', 'leftLeg']) {
       const once = bleedOut(type, attack, part, 1), name = `${type.id} ${attack.id} ${part} ${once?.t}초`; if (!once) continue;
       if (type === ENEMY_TYPES.clockKnight && once.severed) assert(once.t > 12 && once.t < 25, name); // 시침의 기사에게 잘리면 여전히 치명적이지만 마지막 기회는 있다
-      else assert.equal(once.t, Infinity, name);
+      else assert(once.t > 45, name); // 시간의 틈에 닿거나 회귀할 시간이 있다
       if (bleedOut(type, attack, part, 2)?.t < 60) deadly++;
     }
     assert(deadly >= 5, `두 번 맞으면 위험한 공격 ${deadly}`);
@@ -1202,8 +1232,8 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     for (const t of Object.values(ENEMY_TYPES)) for (const a of t.attacks) if (a !== ATTACKS.vineGrab) assert(!a.severs, a.id);
   },
   '기생목: 한 대도 맞지 않고 이길 수 있고, 연타로는 이길 수 없다'() {
-    for (const seed of [1, 2]) { const r = treeDuel(HERO, seed); assert(r.won && r.p.anatomy.hits === 0, `씨앗 ${seed}: ${r.p.anatomy.hits}번 맞음`); assert.equal(r.e.phase, 2, '세 단계를 모두 거친다'); assert(r.t > 45 && r.t < 150, `${r.t}초`); }
-    for (const c of Object.values(Characters.all)) for (const seed of [1, 2]) { const r = treeDuel(c, seed, true); assert(r.p.dead && r.e.anatomy.vitality > 0.7, `${c.id} 연타`); }
+    for (const seed of [1, 2]) { const r = treeDuel(HERO, seed); assert(r.won && r.p.anatomy.hits === 0, `씨앗 ${seed}: ${r.p.anatomy.hits}번 맞음`); assert.equal(r.e.phase, 2, '세 단계를 모두 거친다'); assert(r.t > 35 && r.t < 120, `${r.t}초`); }
+    for (const c of Object.values(Characters.all)) for (const seed of [1, 2]) { const r = treeDuel(c, seed, true); assert(r.p.dead && r.e.anatomy.vitality > 0.6, `${c.id} 연타`); }
   },
   '보스 등장: 나타나는 동안에는 서로 때릴 수 없고, 다시 도전하면 짧고, 쓰러뜨려야 문이 열린다'() {
     const map = buildLevel(), foes = Stage.spawn(map), stage = new Stage(map, foes), p = make(), r = new Regression(p, foes, [stage]), [first, second] = stage.fights, tree = second.boss;
@@ -1333,7 +1363,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     try {
       Object.assign(Hud, { recall: 0.2, cut: 0.7, rewind: 0.3, pain: 0.3 });
       Hud.drawMoment(ctx, { x: 101.3, y: 500.7 }, 88); Hud.drawRecall(ctx, 1280, 720); Hud.drawSever(ctx, 1280, 720); Hud.drawRewind(ctx, { x: 33.3, y: 71.9 });
-      Hud.drawPain(ctx, 1280, 720, 0.1); Hud.drawBlur(ctx, 1280, 720, 0.8); Hud.drawSlow(ctx, 1280, 720); Hud.reset();
+      Object.assign(Hud, { painPower: 1, peril: 1 }); Hud.drawPeril(ctx, 1280, 720); Effects.blood(33.3, 40, 1, 3, '#a3262b'); Effects.stains.push({ x: 31.7, y: 96, w: 11.3, color: '#a3262b', life: 9 }); Effects.star(50.1, 60.7, 1, '#ffffff'); Effects.embers(3.3, 4.4, 0, 3, '#ffffff'); Effects.drawStains(ctx); Effects.draw(ctx); Effects.clear(); Hud.drawBlur(ctx, 1280, 720, 0.8); Hud.drawSlow(ctx, 1280, 720); Hud.reset();
       const l = new AttackLearning(null, 'P', LEARNING_STAGES), s = new LearningSystem(l, new SlowMotion(), ENEMY_TYPES), p = make(1200);
       for (const [type, id] of [['clockKnight', 'slam'], ['clockKnight', 'thrust'], ['gatekeeper', 'bossCharge']]) {
         const e = new Enemy(ENEMY_TYPES[type], { x: 1301.3, y: 432 }); l.levels[`${type}_${id}`] = 10; e.startAttack(ATTACKS[id], p); e.action.time = e.action.seenAt = ATTACKS[id].windup * 0.9;
@@ -1452,7 +1482,10 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
   },
 };
 
+// 일부만: node tests/run.js 출혈 (이름에 들어 있는 글자)   나눠서: node tests/run.js 1/4
 let failed = 0;
+const [, , pick = ''] = process.argv, shard = pick.match(/^(\d+)\/(\d+)$/);
+Object.keys(tests).forEach((name, i) => { if (shard ? i % shard[2] !== shard[1] - 1 : !name.includes(pick)) delete tests[name]; });
 for (const [name, test] of Object.entries(tests)) {
   try { test(); console.log('통과  ' + name); } catch (e) { failed++; console.log('실패  ' + name + '\n      ' + e.message); }
 }

@@ -1,7 +1,7 @@
 // 타이틀 화면의 메뉴 데이터와 그리기 (임시 UI). 동작은 engine/menu.js가 맡는다.
 // Continue, New Game+, DLC는 title.items에 한 줄씩 추가하면 된다. 예:
 //   { id: 'continue', label: 'Continue', show: ctx => ctx.hasSave(), run: ctx => ctx.continueGame() }
-// ctx = { character 고른 캐릭터, start(캐릭터) 게임 시작, exit(), openCode() 코드창 열기 }
+// ctx = { character 고른 캐릭터, start(캐릭터) 게임 시작, exit(), openCode() 코드창 열기, settings 설정 목록(main.js의 SETTINGS) }
 const TITLE_SCREENS = {
   title: {
     title: '회귀자', note: 'The Regressor',
@@ -19,7 +19,8 @@ const TITLE_SCREENS = {
       { id: 'back', label: '돌아가기', go: 'back' }
     ]
   },
-  settings: { title: 'Settings', note: '비밀 코드로 숨은 캐릭터를 얻을 수 있습니다', items: [
+  settings: { title: 'Settings', note: '고르면 바로 바뀌고, 소리와 슬로우모션은 다음에도 기억합니다', items: ctx => [
+    ...Object.entries(ctx.settings ?? {}).map(([id, { label, text, toggle }]) => ({ id, label, hint: text, run: toggle })),
     { id: 'code', label: '코드 입력', hint: '비밀 코드', run: ctx => ctx.openCode() },
     { id: 'back', label: '돌아가기', go: 'back' }] },
   exit: { title: 'Exit', note: '이 탭을 닫으면 게임이 끝납니다', items: [{ id: 'back', label: '타이틀로 돌아가기', go: 'back' }] }

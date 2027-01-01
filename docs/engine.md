@@ -40,7 +40,7 @@
 5. 남은 상처가 내구도, 뼈, 출혈이 됩니다.
 
 ## 부위와 상태 이상 (`engine/anatomy.js`)
-- 부위는 `BODY_PARTS`, 기능 저하는 `INJURIES`, 출혈 단계는 `BLOOD_LOSS`, 상태 이상은 `STATUSES`에 있습니다.
+- 부위는 `BODY_PARTS`, 기능 저하는 `INJURIES`, 출혈의 단계(경상, 중상, 절단)는 `BLEEDING`, 피를 잃은 정도는 `BLOOD_LOSS`, 상태 이상은 `STATUSES`에 있습니다.
 - 새 상태 이상: `STATUSES.poison = { name: '독', seconds: 5, drain: 2, effects: { move: 0.9 } }`를 추가하고 `anatomy.afflict('poison')`으로 겁니다.
 - 보스는 `ENEMY_TYPES`에 `physique`와 방어구를 적으면 같은 규칙으로 다칩니다.
 
@@ -55,7 +55,7 @@
 
 | 바꾸고 싶은 것 | 고칠 곳 |
 |---|---|
-| 일어난 일마다 나오는 이펙트, 슬로우모션, 색 | `game/feedback.js` |
+| 일어난 일마다 나오는 이펙트, 색 | `game/feedback.js` |
 | 타격 자국의 모양 (스프라이트로 바꿀 때도) | `engine/effects.js`의 `Effects.marks.cut`, `pierce`, `blunt` |
 | 검 궤적의 모양 | `Effects.drawTrail`. 위치는 `Trail`이 공격의 `path`에서 계산합니다 |
 | 소리 | `game/sounds.js`. `cut`, `pierce`, `blunt`는 타격음에 겹칩니다 |

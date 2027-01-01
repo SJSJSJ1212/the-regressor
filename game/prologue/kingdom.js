@@ -18,24 +18,24 @@ const FLAME = { w: 20, h: 34, fps: 14, tones: [null, '#3a1119', '#5e1a1c', '#8c2
 const Kingdom = {
   calm: false, time: 0, name: 'fire', art: {}, embers: [], meteor: null, flames: [], tick: 0,
   get theme() { return KINGDOM[this.name]; },
-  init(w, h) { // 불길은 작은 격자에서 아래의 열이 위로 번지며 식는 것으로 그린다. 세 가지를 돌려 쓴다
+  init(w, h) { // 작은 불길 세 가지를 그려 두고 돌려 쓴다
     this.w = w; this.h = h;
-    this.flames = Array.from({ length: 3 }, (_, i) => { const canvas = Object.assign(document.createElement('canvas'), { width: FLAME.w, height: FLAME.h }); return { canvas, ctx: canvas.getContext('2d'), heat: new Float32Array(FLAME.w * (FLAME.h + 2)), seed: 91 + i * 57 }; });
-    for (let i = 0; i < 40; i++) this.burn();
+    this.flames = Array.from({ length: 3 }, () => { const canvas = Object.assign(document.createElement('canvas'), { width: FLAME.w, height: FLAME.h }); return { canvas, ctx: canvas.getContext('2d') }; });
+    this.burn();
     this.vignette = Weather.vignette; // 구석의 그늘은 부산과 같은 것을 쓴다
     for (const [name, { dir, layers }] of Object.entries(KINGDOM)) for (const file of [...layers.map(l => l.file), 'ground.png']) { const image = new Image(); image.src = dir + file; this.art[name + file] = image; }
   },
   ready(image) { return image?.complete && image.naturalWidth > 0; },
   enter(name) { this.name = name; this.embers = []; this.meteor = null; },
-  burn() {
-    const { w, h } = FLAME;
-    for (const f of this.flames) {
-      const rnd = () => (f.seed = f.seed * 16807 % 2147483647) / 2147483647, { heat } = f;
-      for (let x = 0; x < w; x++) heat[h * w + x] = heat[(h + 1) * w + x] = Math.max(0, 1 - Math.abs(x - w / 2 + 0.5) / (w * 0.42)) * (0.75 + rnd() * 0.6);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const from = clamp(x + Math.round((rnd() - 0.42) * 2), 0, w - 1); heat[y * w + x] = Math.max(0, heat[(y + 1) * w + from] * 0.995 - rnd() * 0.052); }
-      f.ctx.clearRect(0, 0, w, h);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const tone = FLAME.tones[Math.min(7, Math.floor(heat[y * w + x] * 8.6))]; if (tone) { f.ctx.fillStyle = tone; f.ctx.fillRect(x, y, 1, 1); } }
-    }
+  burn() { // 혀처럼 갈라지며 일렁이는 불길. 가운데와 아래가 밝고, 끝은 어두워지며 끊어진다
+    const { w, h } = FLAME, t = this.flicker = (this.flicker ?? 0) + 1 / FLAME.fps;
+    this.flames.forEach((f, i) => {
+      f.ctx.clearRect(0, 0, w, h); const tall = h * (0.84 + 0.14 * Math.sin(t * 5.3 + i * 2));
+      for (let y = 0; y < h; y++) { const u = (h - 1 - y) / tall; if (u >= 1) continue;
+        const sway = (Math.sin(t * 6.1 + u * 5 + i * 2.1) * 3.4 + Math.sin(t * 10.7 - u * 9 + i) * 1.7) * u, half = w * 0.47 * (1 - u) ** 0.75 * (1 + 0.24 * Math.sin(t * 8.3 - u * 13 + i * 3)) * Math.min(1, 0.62 + u * 3);
+        for (let x = 0; x < w; x++) { const d = Math.abs(x - w / 2 + 0.5 - sway) / half; if (d >= 1) continue;
+          const split = 0.3 * Math.max(0, Math.sin(x * 0.85 + t * 7 + i) * u), tone = FLAME.tones[clamp(Math.floor((1 - d) ** 0.7 * 4.4 + (1 - u) * 3.6 - split * 9), 0, 7)]; if (tone) { f.ctx.fillStyle = tone; f.ctx.fillRect(x, y, 1, 1); } } }
+    });
   },
   clear() {},
   update(dt, camera) {
@@ -67,7 +67,7 @@ const Kingdom = {
   drawFlame(ctx, i, x, y, size, alpha) {
     if (x < -120 || x > this.w + 120) return;
     const f = this.flames[i % 3], w = FLAME.w * 2, h = FLAME.h * 2; ctx.globalAlpha = alpha;
-    for (let k = 0; k < size; k++) { const g = size > 1 ? (k - (size - 1) / 2) * 26 : 0, small = k % 2 ? 0.75 : 1; ctx.drawImage(k % 2 ? this.flames[(i + 1) % 3].canvas : f.canvas, pixelSnap(x + g - w / 2), pixelSnap(y - h * small), w, pixelSnap(h * small)); }
+    for (let k = 0; k < size; k++) { const g = size > 1 ? (k - (size - 1) / 2) * 24 : 0, small = k % 2 ? 0.72 : 1; ctx.drawImage(k % 2 ? this.flames[(i + 1) % 3].canvas : f.canvas, pixelSnap(x + g - w / 2), pixelSnap(y - h * small), w, pixelSnap(h * small)); }
     ctx.globalAlpha = 1;
   },
   drawStars(ctx, y) { // 몇몇 별만 천천히 깜빡인다

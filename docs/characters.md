@@ -19,7 +19,7 @@
 | 기본 무기, 콤보 | `weapons: [{ weapon, moveset }]`. 첫 번째가 기본, 여러 개면 메뉴에서 바꿉니다 |
 | 공격 모션 | `game/movesets.js`의 `clips` 이름과 `look.clips`의 동작 |
 | 대시 | `dash` (`distance`, `time`, `curve`, `charges`, `cooldown`, `recharge`) |
-| 위빙 | `weave` (`window`, `invincible`, `hold`, `cooldown`, `clips`, `flow`, `step`, `ghost`, `slow`). `null`이면 못 합니다 |
+| 위빙 | `weave` (`window`, `invincible`, `hold`, `cooldown`, `clips`, `flow`, `step`, `ghost`). `null`이면 못 합니다 |
 | 자세 | `posture` (`max`, `delay`, `recover`, `breakTime`) |
 | 패링 성능 | `parry` (`window`, `recovery`, `brace`, `stun`, `reward`) |
 | 방어 | `guard` (`cut`, `pierce`, `blunt`, `shock`, `posture`, `moveScale`) |

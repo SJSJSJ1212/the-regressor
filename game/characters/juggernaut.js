@@ -25,7 +25,7 @@ Characters.define({
   jump: { speed: 965, gravity: { fall: 2.2 } },
   landing: { soft: 600, hard: 1500, lag: 0.05, heavyLag: 0.38 },
   weapons: [{ weapon: WEAPONS.greatsword, moveset: MOVESETS.greatsword }],
-  combat: { buffer: 0.3, chainAt: 0.75, comboTime: 0.45, armorGrip: 4, armorForce: 0.4 },
+  combat: { damage: 1.1, tempo: 1, buffer: 0.3, chainAt: 0.75, comboTime: 0.45, armorGrip: 4, armorForce: 0.4 },
   dash: { distance: 150, time: 0.3, curve: 'shove', charges: 1, cooldown: 0.7, recharge: 1 }, // 어깨로 밀고 나간다
   weave: { window: 0.12, time: 0.38, distance: 8, cooldown: 0.7 }, // 몸이 커서 흘리기 어렵다
   posture: { max: 170, breakTime: 1 },

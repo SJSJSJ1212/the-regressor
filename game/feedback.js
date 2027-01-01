@@ -1,25 +1,23 @@
 // 게임에서 일어난 일 → 소리와 이펙트. 느낌을 바꾸고 싶으면 이 파일을 수정한다.
-const PARRY_SLOW = { scale: 0.25, seconds: 0.18 }; // 패링 성공 순간의 슬로우모션 (모든 적 공통)
-const PARRY_LINK = { scale: 0.45, seconds: 0.07 }; // 아직 이어지는 연속 공격을 튕겨 냈을 때. 짧아야 다음 박자를 놓치지 않는다
-const STEP_SLOW = { scale: 0.3, seconds: 0.12 };   // 공격을 밟은 순간
 const WOUND_SOUNDS = ['hit', 'hitHeavy', 'hurt', 'death']; // 상처의 종류(베기, 찌르기, 때리기) 소리를 겹치는 일
-const KILL_SLOW = { scale: 0.35, seconds: 0.2, ease: 0.12, quiet: true };     // 적을 쓰러뜨린 순간
-const BOSS_KILL_SLOW = { scale: 0.18, seconds: 1, ease: 0.45, quiet: true };  // 보스를 쓰러뜨린 순간
+const HIT_STOP = 0.85; // 모든 히트스톱에 곱하는 배율. 작을수록 빠르고 날카롭다
+const BOSS_DOWN_STOP = 0.2; // 보스를 쓰러뜨린 순간 멈추는 시간(초)
 // 타격 이펙트의 색 { core 심, edge 번지는 색 }. 적의 몸은 쇠와 태엽이라 금빛, 플레이어는 붉은빛
 const STEEL = { core: '#ffffff', edge: '#ffd58a' }, WOUND = { core: '#ffe9e0', edge: '#ff4d3d' };
 const TRAILS = { player: { core: '#ffffff', edge: '#a9e4f5' }, enemy: { core: '#ffe2c4', edge: '#ff7a4d' }, red: { core: '#fff0e4', edge: '#ff4636' } };
+const HERO_BLOOD = '#a3262b', EMBER = '#ffb347', COGS = '#d2a75c'; // 회귀자의 피, 쇠가 부딪친 불똥, 적의 몸에서 튀는 쇳조각
 const SAP = '#b9e34f', SOIL = '#7a6250'; // 기생목의 수액과 흙
 
 const Feedback = {
   ghostWait: 0,
-  init(sound, slow, hitStop, shake) {
-    this.slow = slow; this.shake = shake; this.hitStop = hitStop;
+  init(sound, hitStop, shake) {
+    this.shake = shake; this.hitStop = hitStop;
     Events.on((name, data) => {
       const voice = this.placed(data, this.voice(data));
       if (name === 'parry') { this.streak = this.streakTime > 0 ? Math.min(this.streak + 1, 6) : 0; this.streakTime = 1.6; voice.pitch = (voice.pitch ?? 1) * (1 + 0.055 * this.streak); } // 이어서 튕겨 낼수록 맑게 올라간다
       sound.play(name === 'enemyTell' && data.red ? 'enemyTellRed' : name, voice);
       if (WOUND_SOUNDS.includes(name) && data.feel) sound.play(data.feel.edge, voice); // 베는 소리, 꿰뚫는 소리, 둔탁한 소리를 겹친다
-      hitStop.start(data?.hitStop, data?.target); // 히트스톱은 공격 데이터가 정한다
+      hitStop.start((data?.hitStop ?? 0) * HIT_STOP, data?.target); // 히트스톱은 공격 데이터가 정한다
       if (this[name]) this[name](data);
     });
   },
@@ -78,7 +76,7 @@ const Feedback = {
   swing(p) { if (p.grounded) Effects.dust(p.x - p.facing * 12, p.y, -p.facing, 3); }, // 내딛는 발의 먼지
   swingHeavy(p) { if (p.grounded) Effects.dust(p.x - p.facing * 12, p.y, -p.facing, 8); },
   groundHit(p) { Effects.ground(p.x, p.y, 0.6 + 0.8 * p.feel.weight); this.shake.add(p.feel.shake * 0.6, 0, 0.9); }, // 헛쳐도 땅이 울린다
-  clash(h) { this.spark(h.x, h.y, h.dir, '#ffd27a', 1.8); },
+  clash(h) { this.spark(h.x, h.y, h.dir, '#ffd27a', 1.8); Effects.star(h.x, h.y, 1.1, '#ffd27a'); Effects.embers(h.x, h.y, 0, 12, EMBER); }, // 쇠와 쇠가 부딪쳤다
   disarm() { Hud.say('검을 놓쳤습니다! 다가가면 줍습니다'); },
   weaponStick(p) { this.spark(p.x, p.y, 0, '#c3d3c4', 0.5); },
   dash(p) { Effects.dust(p.x, p.y, -p.facing, 10); this.ghostWait = 0; },
@@ -89,10 +87,10 @@ const Feedback = {
   },
   evade(p) { // 공격이 스쳐 간 순간
     Effects.ring(p.x, p.y - 45, 60, p.color);
-    if (p.slow) this.slow.start(p.slow);
   },
   guard(p) {
     Effects.hit(p.x - p.dir * 26, p.y - 58, -p.dir, '#ffd27a', 0.8 + 0.8 * p.feel.weight);
+    Effects.embers(p.x - p.dir * 26, p.y - 58, -p.dir, Math.round(4 + 6 * p.feel.weight), EMBER);
     Effects.dust(p.x + p.dir * 6, p.y, p.dir, 4); // 버티며 밀린 발
     this.shake.add(p.feel.shake * 0.6, p.dir * 0.8);
     if (p.text) Hud.say(p.text);
@@ -102,19 +100,27 @@ const Feedback = {
   fracture(p) { Effects.ring(p.x, p.y - p.height * 0.55, 60, '#f0e6cd'); }, // 뼈가 부러졌다
   hurt(p) {
     this.strike(p, WOUND, 0.75);
-    Hud.pain = Hud.painTime;
-    if (p.text) Hud.say(p.text);
+    if (p.feel.edge !== 'blunt') Effects.blood(p.at.x, p.at.y, p.dir, Math.round(7 + 9 * p.feel.weight), HERO_BLOOD);
+    Hud.hurt(p.feel.weight);
+    if (p.text) Hud.say(p.text + this.warn(p.target?.anatomy));
+  },
+  // 저절로 멎지 않는 피가 처음 흐르기 시작했을 때 덧붙이는 말
+  warned: false,
+  warn(anatomy) {
+    const stage = anatomy?.worstBleeding, lasting = stage === 'severe' || stage === 'severed', first = lasting && !this.warned;
+    this.warned = lasting;
+    return first ? ' · 피가 저절로 멎지 않는다' : '';
   },
   sever(p) { // 팔다리가 잘렸다: 붉은 선이 스치고 화면이 크게 흔들린다
     const y = p.y - p.height * (p.part.endsWith('Arm') ? 0.6 : 0.3);
     Effects.hit(p.x, y, p.dir, '#d8483f', 3);
     this.shake.add(9, p.dir * 0.8);
-    this.slow.start({ scale: 0.3, seconds: 0.25 });
+    Effects.blood(p.x, y, p.dir, 22, HERO_BLOOD, 420);
     if (p.seized) this.seized(p, y);
   },
   // 덩굴이 팔을 잡아 뜯었다: 화면이 멈추고 갈라진다. 잘린 팔이 덩굴 쪽으로 끌려가며 돈다
   seized(p, y) {
-    this.hitStop.start(0.24, player); this.slow.start({ scale: 0.22, seconds: 0.7, ease: 0.35, quiet: true });
+    this.hitStop.start(0.24, player);
     Hud.cut = Hud.cutTime; this.shake.add(16, p.dir, 0.4);
     Effects.spray(p.x, y, p.dir > 0 ? Math.PI : 0, 1.7, 34, 620, '#d8483f', 0.7); Effects.spray(p.x, y, -Math.PI / 2, 1.2, 16, 480, '#8d1f2a', 0.8);
     Effects.ring(p.x, y, 190, '#ff4636');
@@ -184,8 +190,13 @@ const Feedback = {
   save(p) { Effects.ring(p.x, p.y - 45, 90, '#9fdcff'); },
   recalled() { Effects.ring(player.origin.x, player.origin.y - 45, 220, '#9fdcff'); },
   swap(p) { Hud.say(p.weapon.name); },
-  hit(h) { this.strike(h, STEEL); Hud.addCombo(); this.blocked = 0; },
-  deflect(h) { this.spark(h.at.x - h.dir * 10, h.at.y, -h.dir, '#aeb9c4', 0.6 + h.feel.weight); this.explain(); }, // 쇠에 튕긴 불꽃은 내 쪽으로 튄다
+  hit(h) { this.strike(h, STEEL); this.wound(h); Hud.addCombo(); this.blocked = 0; },
+  // 베인 적의 몸에서 튀는 것: 바닥에 자국을 남기는 피(기름, 수액)와 밀려난 발의 먼지. 무거운 공격은 쇳조각도 튄다
+  wound({ at, dir, feel, target }) {
+    Effects.blood(at.x, at.y, dir, Math.round(4 + 8 * feel.weight), target.type.blood);
+    if (feel.weight > 0.5) { Effects.shards(at.x, at.y, dir, 5, COGS); Effects.dust(target.origin.x + dir * 10, target.origin.y, dir, 6); }
+  },
+  deflect(h) { this.spark(h.at.x - h.dir * 10, h.at.y, -h.dir, '#aeb9c4', 0.6 + h.feel.weight); Effects.embers(h.at.x - h.dir * 10, h.at.y, -h.dir, 5, EMBER); this.explain(); }, // 쇠에 튕긴 불꽃은 내 쪽으로 튄다
   // 막히는 공격을 계속 되풀이하면 이유를 알려준다. 한 판에 세 번까지만
   blocked: 0, explained: 0,
   explain() {
@@ -195,24 +206,24 @@ const Feedback = {
   },
   hitHeavy(h) {
     this.blocked = 0;
-    this.strike(h, STEEL);
+    this.strike(h, STEEL); this.wound(h);
     Effects.ring(h.at.x, h.at.y, 45 + 35 * h.feel.weight, '#ffe2a8');
     Hud.addCombo();
   },
   death(h) {
     if (h.bled) { Effects.dust(h.x, h.y, 0, 6); return; } // 힘없이 쓰러진다
     this.strike(h, WOUND, 1, 1.3);
+    Effects.blood(h.at.x, h.at.y, h.dir, 24, HERO_BLOOD, 380);
   },
   parry(h) {
     this.spark(h.x, h.y, h.dir, '#bff4ff', 2.6);
+    Effects.star(h.x, h.y, 1.6, '#bff4ff'); Effects.embers(h.x, h.y, h.dir, 16, EMBER);
     Effects.ring(h.x, h.y, 130, '#ffffff');
     Effects.dust(player.origin.x, player.origin.y, -h.dir, 6); // 밀려나며 버틴 발
-    this.slow.start(h.more ? PARRY_LINK : PARRY_SLOW);
   },
   attackStep(p) {
     Effects.ring(p.x, p.y, 70, '#bff4ff');
     Effects.dust(p.x, p.y, 0, 8);
-    this.slow.start(STEP_SLOW);
   },
   bossStart(p) { if (p.rises) return; Effects.ring(p.x, p.y - 90, 420, '#ff7a4d'); this.shake.add(10); },
   rest(p) { Effects.ring(p.x, p.y - 58, 130, '#ffe2a8'); Hud.say('시간의 틈: 상처가 사라졌습니다'); },
@@ -222,7 +233,8 @@ const Feedback = {
     Effects.ring(h.x, h.y, 150 * size, '#ffe2a8');
     Effects.spray(h.x, h.y, -Math.PI / 2, 2.6, Math.round(14 * size), 420, '#d2a75c', 0.6); // 튀어 나가는 태엽 조각
     Effects.dust(h.x, feet, 0, Math.round(10 * size));
-    if (Math.abs(h.x - player.origin.x) < 700) this.slow.start(h.boss ? BOSS_KILL_SLOW : KILL_SLOW); // 화면 밖에서 쓰러진 적은 시간을 늦추지 않는다
+    Effects.shards(h.x, h.y, 0, Math.round(7 * size), COGS);
+    if (h.boss) this.hitStop.start(BOSS_DOWN_STOP, h.target);
   },
 
   // 한 가지 색의 잔상. 팔다리가 겹친 곳이 진해지지 않게 따로 그려 두고 통째로 옅게 한다
@@ -249,11 +261,12 @@ const Feedback = {
       Effects.add(0.4, (ctx, t) => { Brush.dot(ctx, x, y + (1 - t) ** 2 * h * 0.45, size * 2, '#b8342f', t * 2); });
     }
   },
-  update(player, dt) { // 대시와 위빙의 잔상
+  update(player, dt) { // 대시와 위빙, 강한 공격의 잔상
     this.streakTime -= dt;
     // 시간 감속 중에는 움직일 때마다 분홍빛 잔상이 남는다
     const slipping = player.timeSlip && (Math.abs(player.vx) > 40 || !!player.action);
-    if ((!player.dashing && !player.weaving && !slipping) || (this.ghostWait -= dt) > 0) return;
+    const heavy = player.action?.phase === 'active' && player.action.attack.heavy;
+    if ((!player.dashing && !player.weaving && !slipping && !heavy) || (this.ghostWait -= dt) > 0) return;
     if (player.weaving && player.character.look.ownGhost) return;
     const ghost = player.weaving ? player.character.weave.ghost : slipping && !player.dashing ? { color: '#ff9ccf', life: 0.28, every: 0.035 } : { color: null, life: 0.22, every: 0.03 };
     const draw = ghost.color ? this.silhouette(player, ghost.color) : player.afterimage(), alpha = ghost.color ? 0.5 : 0.3;
