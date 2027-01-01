@@ -48,7 +48,7 @@ Events.on((name, data) => {
 });
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)'); // 화면 흔들림을 원하지 않는 사용자
 const PANELS = ['menu', 'inventory', 'result'];
-const title = new Menu(TITLE_SCREENS, { character: player.character, start: startGame, exit: () => window.close(), toggleStyle, openCode: () => openCode(true) }, what => {
+const title = new Menu(TITLE_SCREENS, { character: player.character, start: startGame, exit: () => window.close(), openCode: () => openCode(true) }, what => {
   TitleView.render($('title'), title);
   Events.emit({ move: 'menuMove', locked: 'deny' }[what] ?? 'menuSelect');
 });
@@ -161,18 +161,12 @@ function submitCode() {
 $('code-input').addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Enter') submitCode(); if (e.code === 'Escape') openCode(false); }); // 입력하는 글자가 게임 키로 읽히지 않게
 $('code-ok').onclick = submitCode;
 $('code-close').onclick = () => openCode(false);
-// 그래픽 스타일(픽셀, 기존)을 바꾼다. 게임 도중에도 바로 바뀐다
+// 그림 스타일에 맞춰 도화지와 붓을 고른다
 function applyStyle() {
   [canvas, ctx] = ArtStyle.pixel ? [pixelScreen, pixel2d] : [$('screen'), screen2d];
   document.body.classList.toggle('pixel', ArtStyle.pixel);
   Brush.blocky = ArtStyle.pixel;
-  $('style').textContent = `그래픽: ${ArtStyle.name}`;
   resize();
-}
-function toggleStyle() {
-  ArtStyle.toggle(storage);
-  applyStyle();
-  TitleView.render($('title'), title);
 }
 // 픽셀 도화지를 화면에 붙인다
 function present() {
@@ -255,6 +249,7 @@ function renderTitle() {
   Scenery.drawTiles(ctx, level, x, y); Scenery.drawWet(ctx, canvas, x, y);
   ctx.translate(x, y);
   Scenery.drawForeground(ctx, x, y, level); Scenery.drawVignette(ctx);
+  if (ArtStyle.pixel) Brush.band(ctx, 0, 0, VIEW_W, VIEW_H, '20,18,30', [[0.15, 1], [0.7, 0]], 0.94); // 메뉴 글 뒤의 그늘
 }
 function render(alpha) {
   const started = performance.now();
@@ -295,21 +290,15 @@ function render(alpha) {
   Hud.drawRewind(ctx, player.origin);
   near.filter(e => !e.type.boss).forEach(e => Hud.drawEnemyBody(ctx, e));
   if (showHitbox) {
-    ctx.strokeStyle = '#ff5c5c'; ctx.lineWidth = 2;
+    ctx.save();
     [player, ...enemies].forEach(b => {
-      if (b.invincible) ctx.strokeStyle = '#a9dcff'; // 위빙 무적
-      ctx.strokeRect(b.x, b.y, b.w, b.h);
-      ctx.strokeStyle = '#ff5c5c';
+      const { x, y, w, h } = b, r = x + w, d = y + h;
+      Brush.lines(ctx, [[x, y, r, y], [r, y, r, d], [r, d, x, d], [x, d, x, y]], 2, b.invincible ? '#a9dcff' : '#ff5c5c'); // 푸른색은 위빙 무적
       const top = b === player ? null : AttackStep.surface(b.action, b.origin, b.facing);
-      if (top) { // 밟을 수 있는 윗면
-        ctx.save(); ctx.strokeStyle = '#6ff0ff'; ctx.lineWidth = 5;
-        ctx.beginPath(); ctx.moveTo(top.a.x, top.a.y); ctx.lineTo(top.b.x, top.b.y); ctx.stroke(); ctx.restore();
-      }
-      if (!b.action || b.action.phase !== 'active') return;
-      const s = Combat.segment(Combat.pathAt(b.action.attack, b.action.progress), b.origin, b.facing);
-      ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = b.action.attack.radius * 2; ctx.globalAlpha = 0.6;
-      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke(); ctx.restore();
+      if (top) Brush.lines(ctx, [[top.a.x, top.a.y, top.b.x, top.b.y]], 5, '#6ff0ff'); // 밟을 수 있는 윗면
+      if (b.action?.phase === 'active') Brush.line(ctx, Combat.segment(Combat.pathAt(b.action.attack, b.action.progress), b.origin, b.facing), b.action.attack.radius * 2, '#ff5c5c', 0.6);
     });
+    ctx.restore();
   }
   ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
   Scenery.drawForeground(ctx, camX, camY, level);
@@ -349,7 +338,6 @@ $('result-title').onclick = toTitle;
 $('resume').onclick = $('close').onclick = () => openPanel(null);
 $('bag').onclick = () => openPanel('inventory');
 $('mute').onclick = toggleMute;
-$('style').onclick = toggleStyle;
 $('restart').onclick = () => { restart(); openPanel(null); };
 $('to-title').onclick = toTitle;
 $('swap').onclick = () => { openPanel(null); if (!player.swapWeapon()) Hud.say(player.character.weapons.length < 2 ? '바꿀 무기가 없습니다' : '지금은 무기를 바꿀 수 없습니다'); };
@@ -361,7 +349,7 @@ new ResizeObserver(resize).observe($('screen')); // 창 크기뿐 아니라 레�
 Input.attach(window);
 Scenery.calm = calmMotion.matches;
 Scenery.init(VIEW_W, VIEW_H, level);
-ArtStyle.load(storage, location.search);
+ArtStyle.load(location.search);
 ['12px Galmuri11', '10px Galmuri9'].forEach(font => document.fonts?.load(font, '가A')); // 캔버스 글씨는 미리 불러와야 보인다
 applyStyle();
 title.open('title');

@@ -90,10 +90,10 @@ class Stage {
   draw(ctx, time) {
     this.rests.forEach(({ x, y }, i) => { // 시간의 틈: 공중에 떠 있는 빛의 고리
       const used = i <= this.rested, pulse = 0.6 + 0.4 * Math.sin(time * 2 + i);
-      ctx.save(); ctx.translate(x, y - 74); ctx.rotate(used ? 0 : time * 0.4);
-      ctx.strokeStyle = used ? 'rgba(255,226,168,.35)' : `rgba(255,226,168,${0.5 + 0.4 * pulse})`; ctx.lineWidth = 3; ctx.setLineDash([16, 7]);
-      ctx.beginPath(); ctx.arc(0, 0, 30, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-      ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(0, 0); ctx.lineTo(12, 8); ctx.stroke();
+      const turn = used ? 0 : time * 0.4, cy = y - 74, hand = (a, r) => [x, cy, x + Math.sin(a + turn) * r, cy - Math.cos(a + turn) * r];
+      ctx.save();
+      Brush.ring(ctx, x, cy, 30, 3, '#ffe2a8', used ? 0.35 : 0.5 + 0.4 * pulse, 1, { count: 8, turn });
+      Brush.lines(ctx, [hand(0, 20), hand(2.16, 14)], 2, '#ffe2a8', used ? 0.35 : 0.5 + 0.4 * pulse);
       ctx.restore();
     });
     for (const { door, boss } of this.fights) if (door) { // 멈춘 문: 보스가 쓰러지면 열린다
@@ -104,8 +104,7 @@ class Stage {
     }
     if (this.locked) { // 닫힌 시간의 문
       const { x, y } = this.gate;
-      const g = ctx.createLinearGradient(x - 40, 0, x + 6, 0); g.addColorStop(0, 'rgba(255,122,77,0)'); g.addColorStop(0.7, 'rgba(255,122,77,.45)'); g.addColorStop(1, 'rgba(255,122,77,0)');
-      ctx.fillStyle = g; ctx.fillRect(x - 40, y - 420, 46, 420);
+      Brush.band(ctx, x - 40, y - 420, 46, 420, '255,122,77', [[0, 0], [0.7, 1], [1, 0]], 0.45);
     }
   }
 }

@@ -26,40 +26,27 @@ const Prediction = {
   },
 
   // 공격 범위 전체를 한 가지 색으로 칠한다. 실제 판정과 같은 선분과 두께를 쓴다
-  drawRange(ctx, who, color) {
-    const { attack } = who.action;
-    ctx.save();
-    ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineWidth = attack.radius * 2;
-    ctx.beginPath(); // 한 경로로 그려야 겹친 곳이 진해지지 않는다
-    for (let i = 0; i <= 60; i++) {
-      const s = Combat.future(who, i / 60);
-      ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2);
-    }
-    ctx.stroke();
-    ctx.restore();
+  drawRange(ctx, who, rgb, alpha) {
+    const lines = [];
+    for (let i = 0; i <= 60; i++) { const s = Combat.future(who, i / 60); lines.push([s.x1, s.y1, s.x2, s.y2]); }
+    ctx.save(); Brush.lines(ctx, lines, who.action.attack.radius * 2, `rgb(${rgb})`, alpha); ctx.restore(); // 한 번에 칠해야 겹친 곳이 진해지지 않는다
   },
 
   // 휘두르기의 미래를 한눈에: 지나갈 자리에 남은 푸른 칼날들과, 날 끝이 가는 길, 베는 방향의 화살촉
   drawSlash(ctx, who, rgb, strength) {
     const { attack } = who.action, N = 14, from = who.action.phase === 'active' ? who.action.progress : 0, tips = [];
     ctx.save();
-    ctx.lineCap = ctx.lineJoin = 'round';
     for (let i = 0; i <= N; i++) {
       const s = Combat.future(who, lerp(from, 1, i / N));
       tips.push([s.x2, s.y2]);
-      if (i % 2) continue;
-      ctx.strokeStyle = `rgba(${rgb},${strength * (0.1 + 0.3 * i / N)})`; ctx.lineWidth = attack.radius * 0.8;
-      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+      if (i % 2 === 0) Brush.line(ctx, s, attack.radius * 0.8, `rgb(${rgb})`, strength * (0.1 + 0.3 * i / N));
     }
-    ctx.strokeStyle = `rgba(225,245,255,${0.9 * strength})`; ctx.lineWidth = 3.5;
-    ctx.beginPath(); tips.forEach(([x, y]) => ctx.lineTo(x, y)); ctx.stroke();
-    const [x, y] = tips[N], back = tips.findLast(([a, b]) => Math.hypot(x - a, y - b) > 14);
+    const lines = tips.slice(1).map((p, i) => [...tips[i], ...p]), [x, y] = tips[N], back = tips.findLast(([a, b]) => Math.hypot(x - a, y - b) > 14);
     if (back) { // 화살촉
       const angle = Math.atan2(y - back[1], x - back[0]);
-      ctx.beginPath();
-      for (const turn of [2.5, 0, -2.5]) ctx.lineTo(x + (turn ? Math.cos(angle + turn) * 22 : 0), y + (turn ? Math.sin(angle + turn) * 22 : 0));
-      ctx.stroke();
+      for (const turn of [2.5, -2.5]) lines.push([x, y, x + Math.cos(angle + turn) * 22, y + Math.sin(angle + turn) * 22]);
     }
+    Brush.lines(ctx, lines, 3.5, 'rgb(225,245,255)', 0.9 * strength);
     ctx.restore();
   },
 
@@ -79,14 +66,10 @@ const Prediction = {
     return points;
   },
   drawFlight(ctx, body, world, rgb, strength = 1) {
-    const points = this.flight(body, world);
-    if (strength > 1 && points.length > 1) { // 또렷한 미래는 한 줄기 빛으로 이어진다
-      ctx.strokeStyle = `rgba(${rgb},${0.5 * (strength - 1)})`; ctx.lineWidth = 7; ctx.lineCap = 'round';
-      ctx.beginPath(); points.forEach(p => ctx.lineTo(p.x, p.y)); ctx.stroke();
-    }
-    points.forEach((p, i) => {
-      ctx.fillStyle = `rgba(${rgb},${0.6 * strength * (1 - i / points.length)})`;
-      ctx.beginPath(); ctx.arc(p.x, p.y, 2.6, 0, 7); ctx.fill();
-    });
+    const points = this.flight(body, world), color = `rgb(${rgb})`;
+    ctx.save();
+    if (strength > 1 && points.length > 1) Brush.lines(ctx, points.slice(1).map((p, i) => [points[i].x, points[i].y, p.x, p.y]), 7, color, 0.5 * (strength - 1)); // 또렷한 미래는 한 줄기 빛으로 이어진다
+    points.forEach((p, i) => Brush.dot(ctx, p.x, p.y, 5.2, color, 0.6 * strength * (1 - i / points.length)));
+    ctx.restore();
   }
 };

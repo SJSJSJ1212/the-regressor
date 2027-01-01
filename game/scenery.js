@@ -131,6 +131,7 @@ const Scenery = {
       ctx.restore();
       return;
     }
+    if (ArtStyle.pixel) return; // 그림을 불러오는 짧은 동안에는 단색만. 아래의 매끈한 그림은 기존 스타일의 것이다
     ctx.drawImage(this.sky, 0, 0);
     const drop = map.height - this.h - camY; // 카메라가 올라간 만큼 건물이 내려간다
     this.repeat(ctx, this.far, camX * 0.12, drop * 0.12);

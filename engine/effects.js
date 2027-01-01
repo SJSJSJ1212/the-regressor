@@ -8,6 +8,10 @@ const Brush = {
     if (alpha <= 0 || points.length < 3) return;
     ctx.globalAlpha = Math.min(1, alpha); ctx.fillStyle = color; ctx.beginPath();
     if (!this.blocky) { points.forEach(([x, y]) => ctx.lineTo(x, y)); ctx.fill(); return; }
+    this.cells(ctx, points); ctx.fill();
+  },
+  // 다각형이 덮는 칸을 지금 경로에 더한다
+  cells(ctx, points) {
     const c = this.cell, ys = points.map(p => p[1]), end = Math.max(...ys);
     for (let y = Math.floor(Math.min(...ys) / c) * c; y < end; y += c) { // 한 줄씩 칸을 채운다
       const cuts = [], mid = y + c / 2;
@@ -15,8 +19,30 @@ const Brush = {
       cuts.sort((a, b) => a - b);
       for (let i = 0; i + 1 < cuts.length; i += 2) { const from = this.snap(cuts[i]); ctx.rect(from, y, Math.max(c, this.snap(cuts[i + 1]) - from), c); }
     }
+  },
+  // 굵기가 고른 선들 [[x1, y1, x2, y2], ...]. 한꺼번에 칠하므로 서로 겹친 곳이 진해지지 않는다
+  lines(ctx, list, width, color, alpha = 1) {
+    if (alpha <= 0 || !list.length) return;
+    ctx.globalAlpha = Math.min(1, alpha); ctx.beginPath();
+    if (!this.blocky) {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = ctx.lineJoin = 'round';
+      for (const [x1, y1, x2, y2] of list) { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); }
+      ctx.stroke(); return;
+    }
+    ctx.fillStyle = color;
+    for (const [x1, y1, x2, y2] of list) {
+      const d = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / d, uy = (y2 - y1) / d, r = width / 2;
+      if (width <= this.cell * 3) { // 가는 선은 점을 이어 찍어야 끊어지지 않는다
+        const s = Math.max(this.cell, this.snap(width)), n = Math.max(1, Math.ceil(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)) / this.cell));
+        for (let i = 0; i <= n; i++) ctx.rect(this.snap(lerp(x1, x2, i / n) - s / 2), this.snap(lerp(y1, y2, i / n) - s / 2), s, s);
+      } else { // 굵은 선은 끝을 깎은 막대
+        const at = (x, y, along, side) => [x + ux * along * r - uy * side * r, y + uy * along * r + ux * side * r], q = [at(x1, y1, 0, 1), at(x1, y1, -0.8, 0.5), at(x1, y1, -0.8, -0.5), at(x1, y1, 0, -1), at(x2, y2, 0, -1), at(x2, y2, 0.8, -0.5), at(x2, y2, 0.8, 0.5), at(x2, y2, 0, 1)];
+        this.cells(ctx, q);
+      }
+    }
     ctx.fill();
   },
+  line(ctx, s, width, color, alpha = 1) { this.lines(ctx, [[s.x1, s.y1, s.x2, s.y2]], width, color, alpha); },
   // 양 끝이 뾰족한 선. swell: 가장 굵은 곳의 위치 0~1
   blade(ctx, [ax, ay], [bx, by], width, color, alpha = 1, swell = 0.5) {
     const d = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / d * width / 2, ny = (bx - ax) / d * width / 2, mx = lerp(ax, bx, swell), my = lerp(ay, by, swell);
@@ -27,19 +53,67 @@ const Brush = {
     if (this.blocky) { const s = Math.max(this.cell, this.snap(size)); ctx.fillRect(this.snap(x - s / 2), this.snap(y - s / 2), s, s); return; }
     ctx.beginPath(); ctx.arc(x, y, size / 2, 0, 7); ctx.fill();
   },
-  // 고리. flat: 세로로 눌린 비율 (바닥에 퍼지는 충격파는 0.25쯤)
-  ring(ctx, x, y, radius, width, color, alpha = 1, flat = 1) {
+  // 고리. flat: 세로로 눌린 비율 (바닥에 퍼지는 충격파는 0.25쯤). dash: 점선 { count 토막 수, turn 돌아간 각도 }
+  ring(ctx, x, y, radius, width, color, alpha = 1, flat = 1, dash = null) {
     if (radius <= 0) return;
     ctx.globalAlpha = Math.min(1, alpha); ctx.beginPath();
-    if (!this.blocky) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.ellipse(x, y, radius, radius * flat, 0, 0, 7); ctx.stroke(); return; }
+    if (!this.blocky) { ctx.strokeStyle = color; ctx.lineWidth = width; if (dash) { const p = radius * Math.PI * 2 / dash.count; ctx.setLineDash([p * 0.65, p * 0.35]); } ctx.ellipse(x, y, radius, radius * flat, dash?.turn ?? 0, 0, Math.PI * 2); ctx.stroke(); if (dash) ctx.setLineDash([]); return; }
     const s = Math.max(this.cell, this.snap(width)), n = Math.ceil(radius * 6.3 / s);
     ctx.fillStyle = color;
     for (let i = 0, last = ''; i < n; i++) {
-      const a = i / n * Math.PI * 2, px = this.snap(x + Math.cos(a) * radius - s / 2), py = this.snap(y + Math.sin(a) * radius * flat - s / 2), key = `${px},${py}`;
+      if (dash && i / n * dash.count % 1 > 0.65) continue;
+      const a = i / n * Math.PI * 2 + (dash?.turn ?? 0), px = this.snap(x + Math.cos(a) * radius - s / 2), py = this.snap(y + Math.sin(a) * radius * flat - s / 2), key = `${px},${py}`;
       if (key !== last) ctx.rect(px, py, s, s);
       last = key;
     }
     ctx.fill('nonzero');
+  },
+
+  // ---- 번지는 빛과 그늘. 기존 그림에서는 그라데이션, 픽셀 그림에서는 밝기를 여덟 단계로 끊고 경계를 점으로 섞는다 ----
+  // rgb: '127,208,255'처럼 적는다
+  bayer: [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], // 점을 섞는 순서 (4x4)
+  masks: new Map(),
+  // 진하기 함수 f(x, y)(칸 단위, 0~1)를 점으로 찍은 그림. 한 번 만들어 두고 계속 쓴다. 전체 세기는 그릴 때 globalAlpha로 정한다
+  mask(name, w, h, rgb, f) {
+    const key = `${name}|${w}|${h}|${rgb}`; let image = this.masks.get(key);
+    if (image) return image;
+    image = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const c = image.getContext('2d', { willReadFrequently: true }), data = c.createImageData(w, h), [r, g, b] = rgb.split(',').map(Number); // 일반 메모리에 두어 그래픽 장치가 초기화돼도 남는다
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+      const a = Math.floor(clamp(f(x + 0.5, y + 0.5), 0, 1) * 8 + (this.bayer[(y & 3) * 4 + (x & 3)] + 0.5) / 16) / 8;
+      data.data[i] = r; data.data[i + 1] = g; data.data[i + 2] = b; data.data[i + 3] = a * 255;
+    }
+    c.putImageData(data, 0, 0); this.masks.set(key, image);
+    return image;
+  },
+  paste(ctx, image, x, y, cell, alpha) {
+    ctx.save(); ctx.globalAlpha = Math.min(1, alpha); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(image, this.snap(x), this.snap(y), image.width * cell, image.height * cell); ctx.restore();
+  },
+  // 화면 가장자리를 물들인다. inner, outer: 번지기 시작하는 곳과 가장 진한 곳(가운데에서의 거리 px)
+  veil(ctx, w, h, inner, outer, rgb, alpha) {
+    if (alpha <= 0) return;
+    if (this.blocky) { const c = 4; this.paste(ctx, this.mask(`veil${inner},${outer}`, Math.ceil(w / c), Math.ceil(h / c), rgb, (x, y) => (Math.hypot(x * c - w / 2, y * c - h / 2) - inner) / (outer - inner)), 0, 0, c, alpha); return; }
+    const g = ctx.createRadialGradient(w / 2, h / 2, inner, w / 2, h / 2, outer);
+    g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(1, `rgba(${rgb},${alpha})`); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  },
+  // 둥글게 번지는 빛
+  glow(ctx, x, y, radius, rgb, alpha) {
+    if (alpha <= 0) return;
+    if (this.blocky) { const n = Math.ceil(radius / this.cell); this.paste(ctx, this.mask('glow', n * 2, n * 2, rgb, (px, py) => 1 - Math.hypot(px - n, py - n) / n), x - radius, y - radius, this.cell, alpha); return; }
+    const g = ctx.createRadialGradient(x, y, 2, x, y, radius);
+    g.addColorStop(0, `rgba(${rgb},${alpha})`); g.addColorStop(1, `rgba(${rgb},0)`); ctx.fillStyle = g; ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  },
+  // 한 방향으로 번지는 띠. stops: [[위치 0~1, 진하기 0~1], ...], down이면 위에서 아래로, 아니면 왼쪽에서 오른쪽으로
+  band(ctx, x, y, w, h, rgb, stops, alpha, down = false) {
+    if (alpha <= 0) return;
+    if (this.blocky) {
+      const c = this.cell, pw = Math.ceil(w / c), ph = Math.ceil(h / c), at = t => { const i = stops.findIndex(s => s[0] >= t); if (i < 0) return stops.at(-1)[1]; if (!i) return stops[0][1]; const [a, b] = [stops[i - 1], stops[i]]; return lerp(a[1], b[1], (t - a[0]) / (b[0] - a[0])); };
+      this.paste(ctx, this.mask(`band${down}${stops}`, pw, ph, rgb, (px, py) => at(down ? py / ph : px / pw)), x, y, c, alpha); return;
+    }
+    const g = down ? ctx.createLinearGradient(0, y, 0, y + h) : ctx.createLinearGradient(x, 0, x + w, 0);
+    for (const [t, a] of stops) g.addColorStop(t, `rgba(${rgb},${a * alpha})`);
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
   }
 };
 

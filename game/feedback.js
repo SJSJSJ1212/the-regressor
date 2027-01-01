@@ -220,7 +220,7 @@ const Feedback = {
   // 캔버스를 매번 새로 만들면 그래픽 메모리가 쌓이므로 몇 장을 돌려 쓴다
   sheets: [], nextSheet: 0,
   silhouette(player, color) {
-    const { x, y } = player.origin, draw = player.afterimage(color), i = this.nextSheet++ % 10;
+    const x = Brush.snap(player.origin.x), y = Brush.snap(player.origin.y), draw = player.afterimage(color), i = this.nextSheet++ % 10;
     const image = this.sheets[i] ??= Object.assign(document.createElement('canvas'), { width: 440, height: 300 });
     const ctx = image.getContext('2d');
     ctx.setTransform(1, 0, 0, 1, 0, 0);

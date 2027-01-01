@@ -108,7 +108,9 @@ GitHub Pages로 공개하려면 저장소의 Settings → Pages에서 배포할 
 무기의 물리 데이터는 `game/weapons.js`, 방어구는 `game/armor.js`, 적은 `game/enemy-types.js`, 적의 공격은 `game/attacks.js`(기생목은 `game/attacks-parasite.js`, 그림은 `game/models/parasite.js`), 이야기와 진행은 `game/stage.js`, 임시 모델은 `game/models/`, 플레이어의 콤보는 `game/movesets.js`, 맵은 `game/level.js`, 효과음은 `game/sounds.js`를 수정합니다.
 그림과 효과음은 모두 코드로 만듭니다. 외부 소재는 픽셀 글꼴 Galmuri(`assets/fonts/`, SIL OFL 1.1) 하나입니다.
 
-## 그래픽 스타일 (픽셀 시범)
-- 타이틀의 Settings 또는 ESC 메뉴의 `그래픽`에서 픽셀과 기존 그림을 바꿉니다. 게임 도중에도 됩니다. 주소에 `?style=classic`이나 `?style=pixel`을 붙여도 됩니다.
-- `game/pixel/`: `style.js` 전환, `sprite.js` 점 찍는 도구, `hero.js` 회귀자와 `hero-slash.js` 푸른 검기(설명은 `docs/hero-sprite.md`), `people.js` 신체 강화형과 일반 적, `knight.js` 시침의 기사와 보스, `ui.js` HUD와 소품. 메뉴 모양은 `style.css`의 `.pixel`
+## 그래픽 스타일 (픽셀 아트)
+- 게임의 모든 부분이 픽셀 아트입니다. 새로 만드는 그림, 이펙트, UI도 도트로만 만듭니다. 바꾸는 메뉴는 없앴고, 예전 그림은 주소에 `?style=classic`을 붙여야만 비교용으로 보입니다.
+- 이펙트와 연출은 `engine/effects.js`의 붓(`Brush`)으로만 그립니다. 선은 `line`과 `lines`, 고리는 `ring`, 번지는 빛은 `veil`(화면 가장자리), `glow`(둥근 빛), `band`(한 방향)입니다. 캔버스의 `stroke`, `arc`, 그라데이션을 직접 쓰면 매끈하게 나와 도트와 어긋납니다. 테스트가 확인합니다.
+- 마우스 화살표와 창 아이콘은 `assets/ui/`에 있습니다.
+- `game/pixel/`: `style.js` 그림 고르기, `sprite.js` 점 찍는 도구, `hero.js` 회귀자와 `hero-slash.js` 푸른 검기(설명은 `docs/hero-sprite.md`), `people.js` 신체 강화형과 일반 적, `knight.js` 시침의 기사와 보스, `ui.js` HUD와 소품. 메뉴 모양은 `style.css`의 `.pixel`
 - 회귀자의 동작은 `hero-motions.js`에서 고칩니다. 다른 인물의 얼굴은 `people.js`의 글자 그림, 색은 색 묶음만 고치면 바뀝니다. 기존 그림과 같은 뼈대를 쓰므로 판정은 그대로입니다.

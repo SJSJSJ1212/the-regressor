@@ -33,11 +33,9 @@ const Hud = {
   },
   // 전투 스냅샷을 남긴 자리: 푸른 사람 그림자와 멈춘 초침
   drawMoment(ctx, { x, y }, h) {
-    ctx.save(); ctx.translate(x, y);
-    const g = ctx.createLinearGradient(0, -h, 0, 0); g.addColorStop(0, 'rgba(127,208,255,0)'); g.addColorStop(1, 'rgba(127,208,255,.3)');
-    ctx.fillStyle = g; ctx.fillRect(-15, -h, 30, h);
-    ctx.strokeStyle = 'rgba(175,228,255,.85)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.ellipse(0, 0, 26, 6, 0, 0, 7); ctx.moveTo(0, 0); ctx.lineTo(12, -4); ctx.stroke();
+    ctx.save();
+    Brush.band(ctx, x - 15, y - h, 30, h, '127,208,255', [[0, 0], [1, 1]], 0.3, true);
+    Brush.ring(ctx, x, y, 26, 2, '#afe4ff', 0.85, 0.24); Brush.lines(ctx, [[x, y, x + 12, y - 4]], 2, '#afe4ff', 0.85);
     ctx.restore();
   },
   // 전투 회귀: 완전히 어두워졌다가 푸른 빛으로 걷힌다
@@ -45,16 +43,15 @@ const Hud = {
     if (!this.recall) return;
     const t = Math.min(1, this.recall / 0.32);
     ctx.fillStyle = `rgba(6,14,24,${t ** 1.5})`; ctx.fillRect(0, 0, w, h);
-    const g = ctx.createRadialGradient(w / 2, h / 2, h * 0.1, w / 2, h / 2, w * 0.62), blue = Math.sin(Math.PI * Math.min(1, t * 0.95 + 0.05));
-    g.addColorStop(0, `rgba(127,208,255,${0.1 * blue})`); g.addColorStop(1, `rgba(127,208,255,${0.6 * blue})`);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    const blue = Math.sin(Math.PI * Math.min(1, t * 0.95 + 0.05));
+    ctx.fillStyle = `rgba(127,208,255,${0.1 * blue})`; ctx.fillRect(0, 0, w, h);
+    Brush.veil(ctx, w, h, h * 0.1, w * 0.62, '127,208,255', 0.55 * blue);
   },
   // 팔이 뜯긴 순간: 화면이 검붉게 굳고 흰 금이 비스듬히 지나간다. 히트스톱 동안은 멈춰 있다가 붉은 테두리만 남기고 걷힌다
   drawSever(ctx, w, h, calm) {
     if (!this.cut) return;
-    const t = this.cut / this.cutTime, strong = clamp((t - 0.72) / 0.28, 0, 1), g = ctx.createRadialGradient(w / 2, h / 2, h * 0.22, w / 2, h / 2, w * 0.6);
-    g.addColorStop(0, 'rgba(120,8,16,0)'); g.addColorStop(1, `rgba(150,10,20,${0.85 * t})`);
-    ctx.save(); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    const t = this.cut / this.cutTime, strong = clamp((t - 0.72) / 0.28, 0, 1); // strong: 막 뜯긴 순간의 세기
+    ctx.save(); Brush.veil(ctx, w, h, h * 0.22, w * 0.6, '150,10,20', 0.85 * t);
     if (strong > 0 && !calm) {
       ctx.fillStyle = `rgba(36,2,8,${0.62 * strong})`; ctx.fillRect(0, 0, w, h);
       Brush.blade(ctx, [-60, h * 0.78], [w + 60, h * 0.2], 34 * strong, '#ff3a30', 0.9); Brush.blade(ctx, [-60, h * 0.78], [w + 60, h * 0.2], 13 * strong, '#ffffff');
@@ -75,10 +72,7 @@ const Hud = {
   drawRewind(ctx, { x, y }) {
     if (!this.rewind) return;
     const t = this.rewind / 0.5;
-    ctx.save(); ctx.translate(x, y - 45); ctx.rotate(t * 3);
-    ctx.globalAlpha = t; ctx.strokeStyle = '#ffe2a8'; ctx.lineWidth = 4; ctx.setLineDash([14, 10]);
-    ctx.beginPath(); ctx.arc(0, 0, 30 + t * 190, 0, 7); ctx.stroke();
-    ctx.restore();
+    ctx.save(); Brush.ring(ctx, x, y - 45, 30 + t * 190, 4, '#ffe2a8', t, 1, { count: 24, turn: t * 3 }); ctx.restore();
   },
   // 화면 고정 정보: 캐릭터 상태, 연속 타격, 안내
   // F3 성능 표시: FPS, 프레임 간격의 평균/최악, 그리는 데 드는 시간(ms)
@@ -152,17 +146,13 @@ const Hud = {
   drawPain(ctx, w, h, blood, calm) {
     const low = blood < 0.3 ? (0.3 - blood) / 0.3 * (calm ? 0.24 : 0.2 + 0.08 * Math.sin(performance.now() / 190)) + 0.08 : 0, amount = Math.max(0.36 * (this.pain / this.painTime) ** 1.5, low);
     if (amount <= 0) return;
-    const g = ctx.createRadialGradient(w / 2, h / 2, h * 0.42, w / 2, h / 2, w * 0.6);
-    g.addColorStop(0, 'rgba(170,20,24,0)'); g.addColorStop(1, `rgba(170,20,24,${amount})`);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    Brush.veil(ctx, w, h, h * 0.42, w * 0.6, '170,20,24', amount);
   },
   // 머리를 세게 맞으면 눈앞이 어두워진다
   drawBlur(ctx, w, h, amount, calm) {
     if (amount <= 0) return;
     const pulse = calm ? 0.8 : 0.8 + 0.2 * Math.sin(performance.now() / 130);
-    const g = ctx.createRadialGradient(w / 2, h / 2, h * 0.18, w / 2, h / 2, w * 0.6);
-    g.addColorStop(0, 'rgba(20,16,28,0)'); g.addColorStop(1, `rgba(20,16,28,${0.85 * amount * pulse})`);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    Brush.veil(ctx, w, h, h * 0.18, w * 0.6, '20,16,28', 0.85 * amount * pulse);
   },
   // 회귀할 수 없는 캐릭터가 쓰러졌을 때
   drawGameOver(ctx, w, h, amount) {
@@ -191,12 +181,7 @@ const Hud = {
     const a = enemy.action;
     if (!a || a.attack.canParry !== false || a.phase !== 'windup') return;
     const s = Combat.segment(enemy.weapon, enemy.origin, enemy.facing), t = Math.min(1, a.progress * 2.5);
-    ctx.save(); ctx.lineCap = 'round';
-    for (const [width, alpha] of [[24, 0.22], [12, 0.45], [4, 0.9]]) {
-      ctx.strokeStyle = `rgba(255,70,50,${alpha * t})`; ctx.lineWidth = width;
-      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
-    }
-    ctx.restore();
+    ctx.save(); for (const [width, alpha] of [[24, 0.22], [12, 0.45], [4, 0.9]]) Brush.line(ctx, s, width, '#ff4632', alpha * t); ctx.restore();
   },
   // 보스: 이름, 남은 생명(가장 위태로운 급소나 피), 자세, 부위
   drawBoss(ctx, w, h, boss) {
@@ -222,9 +207,7 @@ const Hud = {
   },
   // 슬로우모션: 화면 가장자리가 푸르게 물든다
   drawSlow(ctx, w, h) {
-    const g = ctx.createRadialGradient(w / 2, h / 2, h * 0.35, w / 2, h / 2, w * 0.62);
-    g.addColorStop(0, 'rgba(150,235,255,0)'); g.addColorStop(1, 'rgba(150,235,255,.38)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    Brush.veil(ctx, w, h, h * 0.35, w * 0.62, '150,235,255', 0.38);
   },
   // 사망하면 화면이 서서히 어두워진다
   drawDeathFade(ctx, w, h, amount) {

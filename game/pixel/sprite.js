@@ -4,7 +4,7 @@
 const PIXEL = 2;
 const PIXEL_INK = '#0b0a12';  // 바깥 테두리
 const pixelSnap = v => Math.round(v / PIXEL) * PIXEL;
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; // 점이 흩어지며 사라지는 순서
+const BAYER = Brush.bayer; // 점이 흩어지며 사라지는 순서
 
 class PixelSprite {
   constructor(w = 560, h = 300, ox = 280, oy = 220, dot = PIXEL) { // dot: 점 하나의 크기(게임 좌표). (ox, oy): 두 발 사이의 바닥. 좌우 560px까지 뻗는 촉수가 들어간다

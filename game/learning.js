@@ -88,18 +88,16 @@ class LearningSystem {
   // world를 주면 활을 겨눈 적의 화살이 날아갈 길도 그린다
   draw(ctx, enemy, world = null) {
     if (!this.knows(enemy, 'omen')) return;
-    const { action: a, origin, facing } = enemy, { rising } = LearningSystem, blue = alpha => `rgba(${LEARNING.color},${alpha})`;
+    const { action: a, origin, facing } = enemy, { rising } = LearningSystem, blue = `rgb(${LEARNING.color})`;
     if (a.phase !== 'windup') { if (a.phase === 'active') this.drawVision(ctx, enemy, world); return; }
     this.drawVision(ctx, enemy, world);
     // 무기가 푸르게 떨린다. 겪을수록 또렷하다
     const glow = rising(a, LEARNING.omen) * Math.min(0.6, 0.2 + this.level(enemy) * 0.05), s = Combat.segment(enemy.weapon, origin, facing);
     ctx.save();
-    ctx.strokeStyle = blue(glow); ctx.lineCap = 'round'; ctx.lineWidth = 20;
-    ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+    Brush.line(ctx, s, 20, blue, glow);
     if (this.knows(enemy, 'timing')) { // 고리가 무기 끝으로 모여들다 닫히는 순간 공격이 시작된다
       const t = rising(a, LEARNING.timing);
-      ctx.strokeStyle = blue(0.8 * t); ctx.lineWidth = 1.5 + 2.5 * t;
-      ctx.beginPath(); ctx.arc(s.x2, s.y2, 8 + 52 * (1 - t), 0, 7); ctx.stroke();
+      Brush.ring(ctx, s.x2, s.y2, 8 + 52 * (1 - t), 1.5 + 2.5 * t, blue, 0.8 * t);
     }
     ctx.restore();
   }
@@ -111,16 +109,14 @@ class LearningSystem {
       if (a.aim && world) Prediction.drawFlight(ctx, { ...enemy.muzzle, w: 4, h: 4, ...a.aim, gravityScale: shot.gravityScale }, world, LEARNING.color, strength * 1.8);
       return;
     }
-    if (attackValue(a.attack, 'stun') === 'heavy') Prediction.drawRange(ctx, enemy, `rgba(${LEARNING.color},${0.26 * strength})`);
+    if (attackValue(a.attack, 'stun') === 'heavy') Prediction.drawRange(ctx, enemy, LEARNING.color, 0.26 * strength);
     Prediction.drawSlash(ctx, enemy, LEARNING.color, strength);
   }
   // 아는 공격이 다가오면 회귀자에게서 푸른 빛이 번진다
   drawAwakening(ctx, enemies, player) {
     const strength = Math.max(0, ...enemies.map(e => this.knows(e, 'omen') ? LearningSystem.rising(e.action, LEARNING.omen) * Math.min(1, this.level(e) / 10 + 0.2) : 0));
     if (player.dead || strength <= 0) return;
-    const { x, y } = player.origin, g = ctx.createRadialGradient(x, y - player.h * 0.8, 2, x, y - player.h * 0.6, 62);
-    g.addColorStop(0, `rgba(${LEARNING.color},${0.55 * strength})`); g.addColorStop(1, `rgba(${LEARNING.color},0)`);
-    ctx.fillStyle = g; ctx.fillRect(x - 64, y - player.h - 40, 128, player.h + 50);
+    Brush.glow(ctx, player.origin.x, player.origin.y - player.h * 0.7, 62, LEARNING.color, 0.55 * strength);
   }
   // 날아오는 것(던진 무기, 화살)의 예상 경로. 화살의 길은 미래가 스치는 순간에만 보인다
   drawFlights(ctx, bodies, world) {
