@@ -15,7 +15,8 @@ const CHARACTER_DEFAULTS = {
   // 점프. 최고점 근처(apexSpeed 이하)는 apex배, 낙하는 fall배, 키를 일찍 떼면 release배의 중력
   jump: { speed: 960, coyote: 0.09, buffer: 0.11, corner: 8, // corner: 솟다가 천장 모서리에 걸렸을 때 옆으로 밀어 줄 수 있는 거리(px)
     gravity: { apexSpeed: 70, rise: 1.25, apex: 1.1, fall: 1.9, release: 2.8 } },
-  landing: { soft: 700, hard: 1700, lag: 0.03, heavyLag: 0.3 }, // 착지 속도(px/s)와 웅크리는 시간(초)
+  landing: { soft: 700, hard: 1700, lag: 0.03, heavyLag: 0.3, // 착지 속도(px/s)와 웅크리는 시간(초)
+    safe: 420, bone: 800 }, // 낙하 피해: safe보다 높은 데서(px) 떨어지면 다리가 상하고, bone × 골격(boneStrength)부터는 뼈가 부러진다. 한 층은 240px
   // 무기와 콤보는 weapons: [{ weapon, moveset }] 로 정한다. 첫 번째가 기본 무기다
   // damage 모든 공격의 피해 배율, tempo 공격의 준비와 빈틈이 짧아지는 배율 (휘두르는 시간과 판정은 그대로)
   combat: { damage: 1.15, tempo: 1.12, buffer: 0.2, chainAt: 0.35, comboTime: 0.3, recoilTime: 0.4,

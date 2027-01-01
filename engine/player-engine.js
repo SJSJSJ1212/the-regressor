@@ -31,6 +31,8 @@ class PlayerEngine {
     this.gravityScale = 1;
     this.contacts = Collision.noContacts();
     this.grounded = true;
+    this.stairs = false;                // 계단을 밟고 있는지 (Physics.walkStairs)
+    this.peak = this.spawn.y;           // 땅에서 떨어진 뒤 가장 높았던 발의 높이. 낙하 피해를 정한다
     this.landImpact = this.landLag = 0; // 마지막 착지의 충격(0~1)과 웅크리는 시간
     this.lagVx = this.sway = 0;         // 관성으로 상체가 쏠리는 정도
     this.anatomy = new Anatomy(this.character.physique, this.character.injuries); // 여섯 부위와 출혈
@@ -149,11 +151,21 @@ class PlayerEngine {
       : this.state.current.gravity?.(this) ?? Physics.airGravity(this.vy, this.character.jump.gravity, holding);
     const wasGrounded = this.grounded, speed = this.vy;
     Physics.step(this, world, dt);
+    const { y } = this.origin, drop = wasGrounded ? 0 : y - this.peak;
+    if (this.grounded || this.vy <= 0) this.peak = y;
     if (!this.grounded || wasGrounded) return;
     const { landing } = this.character, impact = Body.impact(speed, landing);
     this.landImpact = impact;
     this.landLag = landing.lag + landing.heavyLag * impact * impact;
     this.emit(impact > 0.6 ? 'landHeavy' : 'land', { impact });
+    if (drop > landing.safe && !this.dead) this.crash((drop - landing.safe) / (landing.bone * this.character.physique.boneStrength - landing.safe));
+  }
+  // 너무 높은 곳에서 떨어졌다: 다리를 다치고, 높을수록 오래 일어나지 못한다
+  crash(force) {
+    const { fractured, text } = this.anatomy.tumble(force, this.facing > 0 ? 'rightLeg' : 'leftLeg');
+    this.landLag += 0.2 + 0.35 * Math.min(force, 1.5);
+    this.emit('fallHurt', { text, force });
+    if (fractured) this.emit('fracture', { height: this.h * 0.4 });
   }
 
   // 회피 버튼: 공격이 곧 닿으면 위빙, 아니면 대시. 위빙에 성공한 흐름 안에서는 항상 위빙으로 이어진다

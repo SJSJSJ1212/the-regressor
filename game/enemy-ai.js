@@ -1,7 +1,7 @@
 // 적의 판단. 성격은 전부 데이터(enemy-types.js, 보스는 phases)에서 온다:  언제 다가가고, 돌아서고, 어떤 공격을 할지 정한다. (몸의 움직임은 enemy.js)
 const WAIT_RANGE = 165; // 차례를 기다리는 거리(px). 겹쳐 서서 예고를 가리지 않게
 const EnemyAI = {
-  decide(e, player, dt, crowded = false) {
+  decide(e, player, dt, crowded = false, map = null) {
     const dx = (player.x + player.w / 2) - e.origin.x, distance = Math.abs(dx);
     const sight = e.state === 'chase' ? e.type.sight * 1.5 : e.type.sight; // 한번 발견하면 더 멀리까지 쫓는다
     const heightGap = Math.abs((player.y + player.h) - e.origin.y);
@@ -11,7 +11,7 @@ const EnemyAI = {
       if (Math.abs(gap) > 10) { e.facing = Math.sign(gap); e.want = e.facing * e.speed; }
       return;
     }
-    if (player.dead || distance > sight || heightGap > (e.type.sightHeight ?? 260)) { e.state = 'idle'; return; }
+    if (player.dead || distance > sight || heightGap > (e.type.sightHeight ?? 260) || (map && !this.sees(e, player, map))) { e.state = 'idle'; return; }
 
     e.state = 'chase';
     e.cooldown -= dt;
@@ -31,6 +31,13 @@ const EnemyAI = {
     if (distance < keepAway) { // 궁수, 창병, 자객은 물러나며 자기 거리를 만든다
       if (Math.abs(e.origin.x - side * 10 - e.home) < e.type.territory) e.want = -side * e.speed;
     } else if (distance > closeRange && Math.abs(next - e.home) < e.type.territory) e.want = side * e.speed;
+  },
+
+  // 벽이나 층 사이의 바닥에 가려 있으면 알아채지 못한다
+  sees(e, player, map) {
+    const x = e.origin.x, y = e.y + e.h * 0.3, dx = player.x + player.w / 2 - x, dy = player.y + player.h * 0.3 - y, n = Math.ceil(Math.hypot(dx, dy) / 24);
+    for (let i = 1; i < n; i++) { const at = { x: x + dx * i / n, y: y + dy * i / n, w: 1, h: 1 }; if (map.colliders(at).some(b => b.surface === 'solid' && Collision.overlaps(at, b))) return false; }
+    return true;
   },
 
   choose(e, distance, behind) {

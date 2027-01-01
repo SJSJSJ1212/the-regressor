@@ -19,13 +19,32 @@ const Physics = {
   cap(v) { return clamp(v, -this.maxSpeed, this.maxSpeed); },
 
   step(body, world, dt) {
+    const grounded = body.grounded, feet = body.y + body.h, from = body.x;
     body.contacts = Collision.noContacts();
     body.vy = this.cap(this.fall(body.vy, body.gravityScale ?? 1, dt));
     body.vx = this.cap(body.vx);
     // 축을 나눠 움직여야 벽에 닿은 채로도 자연스럽게 떨어지고 미끄러진다
     this.move(body, world, 'x', body.vx * dt);
     this.move(body, world, 'y', body.vy * dt);
+    this.walkStairs(body, world, grounded, feet, Math.abs(body.x - from));
     body.grounded = !!body.contacts.floor;
+  },
+
+  // 계단: 몸의 가운데가 계단 면을 따라간다. 걷던 몸은 오르내리고, 떨어지던 몸은 면을 지날 때 선다. 솟구칠 때와 아래쪽에서는 통과한다
+  //   before: 움직이기 전 발의 높이, moved: 이번에 가로로 움직인 거리
+  walkStairs(body, world, grounded, before, moved) {
+    const was = body.stairs; body.stairs = false;
+    if (!world.stairAt || body.vy < 0) return;
+    const feet = body.y + body.h, slack = moved + (grounded ? 2 : 1);
+    let y = world.stairAt(body.x + body.w / 2, Math.min(before, feet) - slack, feet + (grounded ? slack : 0)), box = null;
+    if (y !== null) body.stairs = true;
+    else if (was && grounded) { // 계단이 끝났다: 이어지는 바닥에 올라선다
+      const floors = world.colliders({ x: body.x, y: feet - slack - 2, w: body.w, h: slack * 2 + 4 }).filter(b => b.y >= feet - slack - 2);
+      if (floors.length) { box = floors.reduce((a, b) => b.y < a.y ? b : a); y = box.y; }
+    }
+    if (y === null) return;
+    body.y = y - body.h; body.vy = 0;
+    body.contacts.floor = { box: box ?? { x: body.x, y, w: body.w, h: 4 }, surface: box?.surface ?? 'stairs', side: 1 };
   },
 
   move(body, world, axis, delta) {
@@ -36,6 +55,7 @@ const Physics = {
     let nearest = null;
     for (const box of world.colliders(body)) {
       if (!Collision.overlaps(body, box)) continue;
+      if (body.stairs && box.y > body.y + body.h - body.w / 2 - 6) continue; // 계단 끝에서 발보다 조금 높은 바닥은 걸리지 않는다
       const hit = { body, axis, dir, box, before };
       if (!SURFACES[box.surface].blocks(hit)) continue;
       if (!nearest || (box[axis] - nearest.box[axis]) * dir < 0) nearest = hit; // 먼저 부딪힌 것

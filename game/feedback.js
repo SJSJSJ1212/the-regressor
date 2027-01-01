@@ -47,6 +47,13 @@ const Feedback = {
     Effects.ground(p.x, p.y, 0.9 + p.impact * 0.5);
     this.shake.add(4 + p.impact * 7, 0, 0.8);
   },
+  fallHurt(p) { // 너무 높은 곳에서 떨어졌다
+    Effects.ground(p.x, p.y, 1.2 + 0.4 * Math.min(1.5, p.force)); Effects.dust(p.x, p.y, 0, 14);
+    this.shake.add(9 + 5 * Math.min(1.5, p.force), 0, 1);
+    Hud.hurt(Math.min(1, 0.4 + 0.4 * p.force)); Hud.say(p.text);
+  },
+  liftStart(p) { this.shake.add(1.5, 0, 0.6); },
+  liftStop(p) { this.shake.add(2, 0, 0.8); },
   heavyStep(p) { Effects.dust(p.x, p.y, 0, 3); this.shake.add(1.2, 0, 0.6); },
   scrape(p) { // 돌진하기 전에 발로 땅을 긁는다
     Effects.dust(p.x - p.facing * 14, p.y, -p.facing, 7);

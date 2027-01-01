@@ -153,6 +153,14 @@ class Anatomy {
     if (id === 'head' && wound.blunt >= DAMAGE.dizzy) this.afflict('dizzy');
     return { ...wound, part: id, fatal: this.fatal, fractured, severed, text: `${name} ${this.describe(wound, part, fractured)}` };
   }
+  // 높은 곳에서 떨어졌다. force: 0 겨우 아픈 높이 ~ 1 뼈가 부러지는 높이 ~ 1.5 두 다리 모두. 떨어진 것만으로 죽지는 않는다
+  //   first: 먼저 디딘 다리
+  tumble(force, first = 'rightLeg') {
+    const other = first === 'rightLeg' ? 'leftLeg' : 'rightLeg', broken = [first, ...(force >= 1.5 ? [other] : [])].filter(id => force >= 1 && this.parts[id].bone > 0 && !this.parts[id].severed);
+    for (const [id, share] of [[first, 1], [other, 0.6]]) { const p = this.parts[id]; p.left = Math.max(0, p.left - p.max * (0.1 + 0.4 * Math.min(force, 1.5)) * share); }
+    for (const id of broken) this.parts[id].bone = 0;
+    return { fractured: broken.length > 0, text: broken.length > 1 ? '두 다리 골절' : `${BODY_PARTS[broken[0] ?? first].name} ${broken.length ? '골절' : '타박상'}` };
+  }
   describe(wound, part, fractured) {
     if (part.severed) return '절단상';
     if (fractured) return '골절';

@@ -1,4 +1,4 @@
-// 글자로 그리는 타일맵.  # 단단한 지형   = 아래에서 통과할 수 있는 발판   . 빈 공간
+// 글자로 그리는 타일맵.  # 단단한 지형   = 아래에서 통과할 수 있는 발판   / 오른쪽으로 오르는 계단   % 왼쪽으로 오르는 계단   . 빈 공간
 class TileMap {
   constructor(rows, size) {
     this.rows = rows;
@@ -14,6 +14,7 @@ class TileMap {
     return this.rows[row][col];
   }
   isSolid(col, row) { return this.at(col, row) === '#'; }
+  isStair(col, row) { const c = this.at(col, row); return c === '/' || c === '%'; }
   isPlatform(col, row) { return this.at(col, row) === '='; }
   // 영역과 겹치는 칸의 충돌 상자 (CollisionWorld의 공급원 형식)
   colliders(area) {
@@ -25,6 +26,15 @@ class TileMap {
       }
     }
     return out;
+  }
+  // 가로 x에서 높이 top~bottom 사이에 있는 계단 면의 높이. 없으면 null
+  stairAt(x, top, bottom) {
+    const s = this.size, col = Math.floor(x / s), along = x / s - col;
+    for (let row = Math.floor(top / s); row * s <= bottom; row++) {
+      const c = this.at(col, row), y = (row + (c === '/' ? 1 - along : along)) * s;
+      if ((c === '/' || c === '%') && y >= top && y <= bottom) return y;
+    }
+    return null;
   }
   // 표시 글자가 있는 모든 타일 좌표 (왼쪽부터)
   findAll(mark) {

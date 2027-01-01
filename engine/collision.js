@@ -20,4 +20,5 @@ class CollisionWorld {
   constructor(sources, bottom = Infinity) { this.sources = sources; this.bottom = bottom; }
   add(source) { this.sources.push(source); }
   colliders(area) { return this.sources.flatMap(s => s.colliders(area)); }
+  stairAt(x, top, bottom) { for (const s of this.sources) { const y = s.stairAt?.(x, top, bottom) ?? null; if (y !== null) return y; } return null; }
 }
