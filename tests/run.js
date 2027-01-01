@@ -2,10 +2,10 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const root = path.join(__dirname, '..');
 const world = vm.createContext({ console, URLSearchParams, performance });
-for (const f of ['engine/loop', 'engine/frame-stats', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/effects', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
+for (const f of ['engine/loop', 'engine/music', 'engine/frame-stats', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/effects', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
   'engine/animation', 'engine/combat', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
   'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/attacks-parasite', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/pixel/style', 'game/pixel/sprite', 'game/pixel/people', 'game/pixel/knight', 'game/pixel/hero-art', 'game/pixel/hero-motions', 'game/pixel/hero-slash', 'game/pixel/hero-smear', 'game/pixel/hero', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut', 'game/skills/time-slip', 'game/models/chaerin', 'game/characters/chaerin',
-  'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/models/parasite', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/hud', 'game/pixel/ui', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/rain/props', 'game/rain/street', 'game/rain/light', 'game/rain/weather', 'game/scenery', 'game/secret-codes', 'game/title'])
+  'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/models/parasite', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/hud', 'game/pixel/ui', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/music', 'game/rain/props', 'game/rain/street', 'game/rain/light', 'game/rain/weather', 'game/scenery', 'game/secret-codes', 'game/title'])
   vm.runInContext(fs.readFileSync(path.join(root, f + '.js'), 'utf8'), world, { filename: f });
 const { GameLoop, FrameStats, Snapshot, SecretCodes, TIME_SLIP, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS,
   ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS,
@@ -1366,7 +1366,23 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
       if (type.weapon === WEAPONS.bow) continue;
       const g = Combat.segment(e.weapon, { x: 0, y: 0 }, 1); S.spin = 0; assert(near(g.x2 / S.scale, g.y2 / S.scale), `${type.id} ${attack.name}의 무기 끝`);
     }
-  }
+  },
+  '메인 테마는 한 바퀴의 길이만큼 정확히 되풀이되고, 끄면 들리지 않는다'() {
+    const [MusicPlayer, MAIN_THEME] = vm.runInContext('[MusicPlayer, MAIN_THEME]', world), saved = {};
+    assert(fs.existsSync(path.join(root, MAIN_THEME.src)), '음원 파일');
+    const m = new MusicPlayer(MAIN_THEME, { getItem: k => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } });
+    const source = { connect() {}, start(when, at) { this.at = at; }, stop() { this.stopped = true; } };
+    m.audio = { createBufferSource: () => ({ ...source }) };
+    assert.equal(m.level, 0, '타이틀에서는 흐르지 않는다');
+    m.play(null);
+    assert.equal(m.level, MAIN_THEME.volume);
+    m.rewind();
+    const first = m.source;
+    assert(first.loop && first.loopEnd - first.loopStart === MAIN_THEME.length && first.at === first.loopStart);
+    m.rewind(); assert(first.stopped && m.source !== first, '다시 시작해도 두 번 겹치지 않는다');
+    m.dim(true); assert(m.level > 0 && m.level < MAIN_THEME.volume);
+    m.toggleMute(); assert.equal(m.level, 0); assert.equal(saved['regressor.music-muted'], '1');
+  },
 };
 
 let failed = 0;

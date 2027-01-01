@@ -24,7 +24,7 @@ const record = new PlayRecord();
 let shots = [];   // 날아다니는 화살
 let ended = false; // 끝 화면을 이미 보여줬는지
 const camera = new Camera(VIEW_W, VIEW_H);
-const sound = new SoundPlayer(SOUNDS, storage);
+const sound = new SoundPlayer(SOUNDS, storage), music = new MusicPlayer(MAIN_THEME, storage);
 const slow = new SlowMotion(), hitStop = new HitStop();
 Feedback.init(sound, slow, hitStop, camera.shake);
 let regression, learning, learningSystem; // 캐릭터마다 따로 기억한다. startGame이 만든다
@@ -59,7 +59,7 @@ let showStats = false, lastFrameAt = 0;
 addEventListener('keydown', e => { if (e.code === 'F3') { showStats = !showStats; e.preventDefault(); } });
 // 탭을 가리거나 창을 벗어나면 일시정지 메뉴를 연다. 자리를 비운 사이 죽는 일이 없게
 function pauseIfAway() { if (!title.isOpen && !isPaused()) openPanel('menu'); }
-document.addEventListener('visibilitychange', () => { if (document.hidden) pauseIfAway(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseIfAway(); music.fade(0.3); });
 addEventListener('blur', pauseIfAway);
 let showHitbox = false;
 
@@ -82,12 +82,14 @@ function startGame(character) {
   Hud.reset();
   restart();
   title.close();
+  music.play(sound.audio); // 첫 스테이지에 들어서는 순간 메인 테마가 흐른다
   Input.clear();
 }
 function toTitle() {
   openPanel(null);
   restart();
   title.open('title');
+  music.stop();
 }
 function restart() {
   slow.clear();
@@ -138,6 +140,7 @@ function trySave() {
 function openPanel(name) {
   if (name === 'inventory') Inventory.render($('memories'), ENEMY_TYPES, learning);
   PANELS.forEach(id => { $(id).hidden = id !== name; });
+  music.dim(Boolean(name));
   Input.clear();
   if (name) $(name).querySelector('button').focus(); else document.activeElement.blur();
   Events.emit('open');
@@ -177,6 +180,10 @@ function present() {
 function toggleMute() {
   sound.toggleMute();
   $('mute').textContent = `효과음: ${sound.muted ? '꺼짐' : '켜짐'}`;
+}
+function toggleMusic() {
+  music.toggleMute();
+  $('music').textContent = `배경 음악: ${music.muted ? '꺼짐' : '켜짐'}`;
 }
 
 function update(dt) {
@@ -332,19 +339,20 @@ function resize() {
   view.height = Math.round(view.clientHeight * ratio);
 }
 
-toggleMute(); toggleMute(); // 저장된 설정을 버튼 글자에 반영
+toggleMute(); toggleMute(); toggleMusic(); toggleMusic(); // 저장된 설정을 버튼 글자에 반영
 $('again').onclick = () => { restart(); openPanel(null); };
 $('result-title').onclick = toTitle;
 $('resume').onclick = $('close').onclick = () => openPanel(null);
 $('bag').onclick = () => openPanel('inventory');
 $('mute').onclick = toggleMute;
+$('music').onclick = toggleMusic;
 $('restart').onclick = () => { restart(); openPanel(null); };
 $('to-title').onclick = toTitle;
 $('swap').onclick = () => { openPanel(null); if (!player.swapWeapon()) Hud.say(player.character.weapons.length < 2 ? '바꿀 무기가 없습니다' : '지금은 무기를 바꿀 수 없습니다'); };
 $('hitbox').onclick = () => { showHitbox = !showHitbox; openPanel(null); };
 $('forget').onclick = () => { learning.forget(); openPanel(null); Hud.say('공격의 경험을 지웠습니다'); };
 new ResizeObserver(resize).observe($('screen')); // 창 크기뿐 아니라 레이아웃이 바뀌어도 캔버스 해상도를 맞춘다
-['keydown', 'pointerdown'].forEach(type => addEventListener(type, () => sound.unlock()));
+['keydown', 'pointerdown'].forEach(type => addEventListener(type, () => { sound.unlock(); if (music.wanted && !music.ready) music.play(sound.audio); }));
 
 Input.attach(window);
 Scenery.calm = calmMotion.matches;

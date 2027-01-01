@@ -19,7 +19,7 @@ GitHub Pages로 공개하려면 저장소의 Settings → Pages에서 배포할 
 | L | 회피. 평소에는 대시, 공격이 닿기 직전이면 위빙. 위빙에 성공하면 다시 눌러 계속 이어진다 |
 | Shift | 고유 스킬. 회귀자는 시간의 닻(지금의 전투를 통째로 기억), 언제든 쓸 수 있다, 신체 강화형은 어깨 돌진 |
 | U | 회귀 (회귀자만). 다쳤어도, 싸우는 도중에도 Shift로 저장한 순간으로 즉시 돌아간다 |
-| ESC | 메뉴 (인벤토리, 무기 바꾸기, 효과음, 판정 보기, 타이틀로) |
+| ESC | 메뉴 (인벤토리, 무기 바꾸기, 효과음, 배경 음악, 판정 보기, 타이틀로) |
 
 ## 시작
 타이틀에서 ↑ ↓로 고르고 Enter로 결정합니다. Character Select에서 캐릭터를 고르면 바로 시작하고, 마지막에 고른 캐릭터를 기억합니다.
@@ -105,8 +105,8 @@ GitHub Pages로 공개하려면 저장소의 Settings → Pages에서 배포할 
 - `docs/hero-sprite.md` 주인공 그림과 4연타를 고치는 방법
 - `docs/engine.md` 새 지형, 상태, 능력을 추가하는 방법
 
-무기의 물리 데이터는 `game/weapons.js`, 방어구는 `game/armor.js`, 적은 `game/enemy-types.js`, 적의 공격은 `game/attacks.js`(기생목은 `game/attacks-parasite.js`, 그림은 `game/models/parasite.js`), 이야기와 진행은 `game/stage.js`, 임시 모델은 `game/models/`, 플레이어의 콤보는 `game/movesets.js`, 맵은 `game/level.js`, 효과음은 `game/sounds.js`를 수정합니다.
-그림과 효과음은 모두 코드로 만듭니다. 외부 소재는 픽셀 글꼴 Galmuri(`assets/fonts/`, SIL OFL 1.1) 하나입니다.
+무기의 물리 데이터는 `game/weapons.js`, 방어구는 `game/armor.js`, 적은 `game/enemy-types.js`, 적의 공격은 `game/attacks.js`(기생목은 `game/attacks-parasite.js`, 그림은 `game/models/parasite.js`), 이야기와 진행은 `game/stage.js`, 임시 모델은 `game/models/`, 플레이어의 콤보는 `game/movesets.js`, 맵은 `game/level.js`, 효과음은 `game/sounds.js`, 배경 음악은 `game/music.js`를 수정합니다.
+그림과 효과음은 모두 코드로 만듭니다. 외부 소재는 픽셀 글꼴 Galmuri(`assets/fonts/`, SIL OFL 1.1)와 메인 테마에 쓴 악기 음원(`assets/music/README.md`)입니다.
 
 ## 그래픽 스타일 (픽셀 아트)
 - 게임의 모든 부분이 픽셀 아트입니다. 새로 만드는 그림, 이펙트, UI도 도트로만 만듭니다. 바꾸는 메뉴는 없앴고, 예전 그림은 주소에 `?style=classic`을 붙여야만 비교용으로 보입니다.
