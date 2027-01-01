@@ -5,7 +5,7 @@
 //   C 시간의 틈: 지나가면 상처가 아물고, 저장한 순간이 없으면 죽었을 때 여기로 돌아온다   G 보스전이 시작되는 문   D 보스를 쓰러뜨려야 열리는 문. G와 보스, D는 왼쪽부터 차례로 짝을 이룬다
 //   1~9, x, y, v, q, w, u, e, j 지나갈 때 나오는 이야기와 안내 (stage.js의 STORY)
 // 떠 있는 발판과 바닥 구멍은 만들지 않는다. 높은 곳은 건물이고, 계단, 엘리베이터, 파쿠르로 오르내린다. 한 층은 5칸(240px)이다
-//   두 층 넘게 뛰어내리면 다리를 다친다 (engine/character.js의 landing). 건물의 안쪽 벽과 모양은 rain/buildings.js의 BUILDINGS가 정한다
+//   두 층 이상에서 뛰어내리면 다리를 다친다 (engine/character.js의 landing). 건물의 안쪽 벽과 모양은 rain/buildings.js의 BUILDINGS가 정한다
 // 이동 → 탐험 → 전투가 번갈아 온다. 전투 구역을 두 개 이상 붙이지 않는다
 const TILE = 48;
 const LEVEL_ROWS = 26; // 전체 높이. 구역마다 줄 수가 달라도 되고, 위쪽의 모자란 줄은 하늘로 채운다
