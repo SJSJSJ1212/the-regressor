@@ -140,7 +140,8 @@ const HeroRig = {
 
   // 자세 한 장을 그린다. f: hero-motions.js의 한 줄
   //   weapon 든 무기, missing 잃은 팔다리
-  draw(S, f, { weapon, missing = {}, air = false, sway = 0, bare = false } = {}) {
+  draw(S, f, { weapon, missing = {}, air = false, sway = 0, bare = false, headless = false } = {}) {
+    if (f.smear) this.put(S, HeroSmear.dots(f, missing)); // 늘어난 몸은 맨 뒤에 깔린다
     const { arm, forearm, palm } = HERO_BONES, hip = { x: f.hip[0], y: f.hip[1] }, lean = (f.lean ?? 0) + sway, tilt = heroRad(f.trot ?? 0);
     const body = (x, y) => { const dx = x - 27, dy = y - 71; return f.trot === undefined ? { x: hip.x + dx + lean * (71 - y) / 35, y: hip.y + dy } : { x: hip.x + Math.cos(tilt) * dx - Math.sin(tilt) * dy, y: hip.y + Math.sin(tilt) * dx + Math.cos(tilt) * dy }; };
     const oneArm = missing.leftArm || missing.rightArm, noArms = missing.leftArm && missing.rightArm, neck = body(27, 35), [hx, hy] = f.ho ?? [0, 0];
@@ -162,11 +163,11 @@ const HeroRig = {
     if (oneArm) this.limb(S, [far, between(far, farElbow, 0.7)], [[5, 4.6]], true); else { this.put(S, this.turned('fhand', { x: 41.5, y: 63 }, farWrist, -f.far[1])); this.limb(S, [far, farElbow, farWrist], [[5, 4.4], [4.4, 4]]); }
     // 왼쪽으로 돈 부위는 좌우로 뒤집어 그린다. 검은 계속 같은 손에 있다
     const M = { ox: S.ox, oy: S.oy, color: c => S.color(c), put: (x, y, c) => S.put(2 * S.ox - 1 - x, y, c) }, over = q => ({ x: -q.x, y: q.y }), side = f.turn || f.twist;
-    const leg = (root, [x, lift, toe], lost) => f.turn ? this.leg(M, over(root), [-x, lift, toe], air, lost) : this.leg(S, root, [x, lift, toe], air, lost);
+    const leg = (root, [x, lift, toe], lost) => f.turn || f.stride ? this.leg(M, over(root), [-x, lift, toe], air, lost) : this.leg(S, root, [x, lift, toe], air, lost);
     leg(body(31, 70), f.ff, missing.leftLeg); leg(body(24, 70), f.nf, missing.rightLeg);
     if (f.back) this.torso(S, hip, lean, f.flap, f.flapR, 'torsoBack'); else if (side && f.trot !== undefined) this.put(M, this.turned(`torso ${f.flapR ?? 0},${f.flap ?? 0}`, { x: 27, y: 71 }, over(hip), -f.trot)); else if (side) this.torso(M, over(hip), -lean, f.flapR, f.flap); else if (f.trot === undefined) this.torso(S, hip, lean, f.flap, f.flapR); else this.put(S, this.turned(f.flap || f.flapR ? `torso ${f.flap ?? 0},${f.flapR ?? 0}` : 'torso', { x: 27, y: 71 }, hip, f.trot));
     if (behind) nearArm();
-    const top = { x: neck.x + hx, y: neck.y + hy }; this.put(f.turn ? M : S, this.turned(f.back ? 'headBack' : 'head', { x: 27, y: 35 }, f.turn ? over(top) : top, 90 * (f.hq ?? 0)));
+    const top = { x: neck.x + hx, y: neck.y + hy }; if (!headless) this.put(f.turn ? M : S, this.turned(f.back ? 'headBack' : 'head', { x: 27, y: 35 }, f.turn ? over(top) : top, 90 * (f.hq ?? 0)));
     if (!back) drawSword();
     if (behind === false) nearArm();
     if (f.settle) this.shift(S, S.oy - 1 - S.y1);
