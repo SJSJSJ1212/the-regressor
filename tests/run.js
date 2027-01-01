@@ -990,13 +990,30 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
   },
   '출혈은 시간이 지날수록 능력을 떨어뜨리고, 심하면 쓰러뜨리고, 원인을 남긴다'() {
     const p = make(), events = [], listen = (n, d) => events.push([n, d]); Events.on(listen);
-    p.takeHit(blow('leftArm', { source: ENEMY_TYPES.clockKnight, attack: { ...ATTACKS.thrust, posture: 0 } })); assert(!p.dead && p.anatomy.bleeding > 1); const bloodAt = []; let t = 0;
+    p.takeHit(blow('leftArm', { source: ENEMY_TYPES.clockKnight, attack: { ...ATTACKS.sweep, posture: 0 } })); assert(!p.dead && p.anatomy.parts.leftArm.severed); const bloodAt = []; let t = 0;
     while (!p.dead && t < 120) { p.update(DT, flat); t += DT; if (bloodAt.length < 3 && t > bloodAt.length * 5 + 5) bloodAt.push([p.anatomy.blood, p.anatomy.scale('move')]); }
     Events.handlers.splice(Events.handlers.indexOf(listen), 1);
-    assert(p.dead && t > 10, `${t}초`); assert(bloodAt[1][0] < bloodAt[0][0]); const d = events.find(([n]) => n === 'death')[1]; assert.equal(d.attack.id, 'thrust'); assert.equal(d.enemyType, ENEMY_TYPES.clockKnight);
+    assert(p.dead && t > 10, `${t}초`); assert(bloodAt[1][0] < bloodAt[0][0]); const d = events.find(([n]) => n === 'death')[1]; assert.equal(d.attack.id, 'sweep'); assert.equal(d.enemyType, ENEMY_TYPES.clockKnight);
     const h = make(200, 432, HEAVY); h.takeHit(blow('leftArm')); run(h, flat, 60); assert(!h.dead && h.anatomy.bleeding === 0, '저절로 멎는다'); const low = new Anatomy(HERO.physique); low.blood = 25; assert(low.scale('move') < 1 && low.scale('power') < 1);
     const w = newWorld(); w.p.anatomy.parts.leftArm.bleeding = 1; assert(/피/.test(w.r.blocked)); w.p.anatomy.parts.leftArm.bleeding = 0; assert(!w.r.blocked);
     const e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 }); e.anatomy.blood = 0.01; e.anatomy.parts.torso.bleeding = 5; e.update(DT, arena, make(200)); assert.equal(e.state, 'dead', '적도 출혈로 쓰러진다');
+  },
+  '회귀자는 크게 한 번 다쳐도 만회할 시간이 있고, 거듭 다치면 출혈로 쓰러진다'() {
+    // 적의 모든 공격을 팔다리와 급소에 times번 맞고, 그대로 두면 몇 초 만에 피를 모두 잃는지 (살아남으면 Infinity)
+    const bleedOut = (type, attack, part, times) => {
+      const a = new Anatomy(HERO.physique), f = WeaponPhysics.fit(attack, type.weapon, type.strength), hit = { weapon: type.weapon, attack: f, speed: WeaponPhysics.speed(f), part };
+      for (let i = 0; i < times; i++) if (a.receive(hit).fatal) return null; // 급소를 맞아 바로 쓰러졌다
+      const severed = a.parts[part].severed; for (let t = 0; a.bleeding > 0; t += DT) if (a.update(DT)) return { severed, t };
+      return { severed, t: Infinity };
+    };
+    let deadly = 0;
+    for (const type of Object.values(ENEMY_TYPES)) for (const attack of type.attacks) if (!attack.shot) for (const part of ['torso', 'leftArm', 'leftLeg']) {
+      const once = bleedOut(type, attack, part, 1), name = `${type.id} ${attack.id} ${part} ${once?.t}초`; if (!once) continue;
+      if (type === ENEMY_TYPES.clockKnight && once.severed) assert(once.t > 12 && once.t < 25, name); // 시침의 기사에게 잘리면 여전히 치명적이지만 마지막 기회는 있다
+      else assert.equal(once.t, Infinity, name);
+      if (bleedOut(type, attack, part, 2)?.t < 60) deadly++;
+    }
+    assert(deadly >= 5, `두 번 맞으면 위험한 공격 ${deadly}`);
   },
   '패링하면 다치지 않고, 부상은 회귀하면 저장한 때로 돌아간다'() {
     const parry = fight(120, (q, n, time) => { if (Math.abs(time - 0.5) < DT / 2) tapKey('KeyK'); }, { force: ATTACKS.thrust, seconds: 0.7 }).p; assert(parry.anatomy.unhurt);

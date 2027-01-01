@@ -18,7 +18,7 @@ const WEAPONS = {
     power: 11.5, impact: 1.5, sharpness: 0.8, penetration: 0.7, bleeding: 0.9, cutting: 1.4,
     length: 104, look: { blade: '#c6ced2', edge: '#5d676e', grip: '#6e4a2c', wide: 11 } },
   clockHand: { name: '시곗바늘', mass: 12, hardness: 1,
-    power: 16, impact: 1.3, sharpness: 0.85, penetration: 1.3, bleeding: 1.1, cutting: 1.1,
+    power: 16, impact: 1.3, sharpness: 0.85, penetration: 1.3, bleeding: 0.55, cutting: 1.1,
     length: 150, look: { blade: '#e2d3ac', grip: '#2a2029', wide: 9 } },
   // 일반 적의 무기: 상처는 나지만 피가 오래 흐르지는 않는다 (구간이 길어서 한 번의 실수로 끝나지 않게)
   sabre: { name: '낡은 검', mass: 5, hardness: 1,
