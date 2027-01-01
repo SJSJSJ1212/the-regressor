@@ -1527,6 +1527,30 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     const tape = new Tape(context, SOUNDTRACK.demonKing, () => new Promise(() => {}), () => {});
     tape.intensity(1, 8); context.currentTime = 4; assert.deepEqual(tape.layers.map(l => l.mix.value).join(), '0.5,0.5', '절반쯤 넘어가면 두 편곡이 반씩');
   },
+
+  '데모: 왕성, 옥상, 부산이 차례로 이어지고, 장면은 저절로 끝나거나 건너뛸 수 있다'() {
+    const order = []; for (let id = PROLOGUE; id; id = CHAPTERS[id].next) order.push(id); assert.equal(order.join(), 'castle,rooftop,busan'); assert(SCENES.end.title === '계속...' && SCENES.end.hold);
+    for (const c of Object.values(CHAPTERS)) { const map = c.build(), at = map.find('P'); assert(map.isSolid(at.col, at.row + 1), '땅 위에서 시작한다'); assert(SCENES[c.intro] && SCENES[c.done]); if (c.hero) assert(Characters.get(c.hero)); if (c.view) assert(KINGDOM[c.view]); }
+    for (const [name, scene] of Object.entries(SCENES)) {
+      for (const [, cue] of scene.cues ?? []) assert(SOUNDS[cue], cue); for (const [from, to] of scene.lines ?? []) assert(to - from >= 2.5 && to <= scene.seconds + 0.01, `${name} 읽을 시간`);
+      const c = new Cinema(), p = make(600); let done = 0; c.play(name, () => done++); for (let t = 0; t < scene.seconds + 0.1 && c.active; t += DT) { c.update(DT, p, flat); Input.endStep(); }
+      if (scene.hold) { assert(c.active && c.waiting); c.skip(); } assert.equal(done, 1, name); assert(!p.dead && p.grounded && !Input.down.KeyD);
+      const s = new Cinema(); let skipped = 0; s.play(name, () => skipped++); s.update(DT, p, flat); s.skip(); assert.equal(skipped, scene.hold ? 0 : 1, '마지막 글은 읽은 뒤에만 넘어간다'); }
+    const c = new Cinema(), p = make(600); c.play('rift'); for (let t = 0; t < 9; t += DT) { c.update(DT, p, flat); Input.endStep(); } const gap = Math.abs(c.gate.x - p.origin.x); assert(gap > 90 && gap < 260, `틈새는 눈앞에 ${gap}`); assert.equal(Math.sign(c.gate.x - p.origin.x), p.facing);
+    c.play('homecoming'); for (let t = 0; t < 8; t += DT) c.update(DT, p, flat); assert(c.smiling && c.line.text.includes('드디어 돌아왔다')); for (let t = 0; t < 10; t += DT) c.update(DT, p, flat); assert(!c.smiling && c.value('veil') === 0, '부산을 보면 웃음이 사라진다');
+  },
+  '마왕전: 공격, 방어, 패링, 위빙, 저장, 회귀를 차례로 떠올리고, 막혀도 넘어가며, 배우는 동안 마왕은 쓰러지지 않는다'() {
+    assert.equal(LESSONS.map(l => l.id).join(), 'attack,guard,parry,weave,save,recall'); for (const l of LESSONS) for (const a of l.foe.attacks) assert(l.id === 'weave' ? a.canGuard === false : a.canGuard !== false, l.id);
+    const begin = () => { const map = CHAPTERS.castle.build(), foes = Stage.spawn(map), stage = new Stage(map, foes), p = make(stageX(stage) + 120, 13 * TILE, Characters.get('hero')); let finished = 0; const coach = new Tutorial(stage, p, () => finished++); stage.start?.(0); p.grounded = true; for (let t = 0; t < 6; t += DT) { stage.update(DT, p); foes[0].update(DT, map, p); coach.update(DT); } return { foes, coach, p, map, stage, done: () => finished }; }, stageX = s => s.fights[0].gate.x;
+    const a = begin(); assert(a.coach.active, '문을 지나면 시작한다'); assert(a.foes[0].state !== 'attack', '첫 가르침에서는 공격하지 않는다'); assert.equal(a.p.anatomy.unhurt, true);
+    a.foes[0].anatomy.parts.torso.left = 1; a.coach.update(DT); assert(a.foes[0].anatomy.parts.torso.left >= a.foes[0].anatomy.parts.torso.max * LESSON_FLOOR);
+    for (const l of LESSONS) { assert.equal(a.coach.lesson, l); a.coach.note('dash'); assert.equal(a.coach.count, 0); for (let i = 0; i < l.times; i++) a.coach.note(l.on[0]); for (let t = 0; t < 1.5; t += DT) a.coach.update(DT); } assert.equal(a.done(), 1); assert.equal(a.foes[0].lesson, null, '이제 마왕은 온 힘으로 싸운다');
+    const b = begin(); for (let t = 0; t < (PATIENCE + 1) * LESSONS.length; t += 0.05) b.coach.update(0.05); assert.equal(b.done(), 1, '아무도 여기서 막히지 않는다');
+  },
+  '용사: 회귀자와 같은 몸과 얼굴에 갑옷만 다르고, 고를 수 있는 캐릭터 목록에는 나오지 않는다'() {
+    const h = Characters.get('hero'); assert.equal(h.weapons[0].moveset, HERO.weapons[0].moveset); assert.equal(h.specialAbility.regression, HERO.specialAbility.regression); assert(h.secret || h.story);
+    assert(!Object.keys(HERO_ARMOR).some(k => /helm|face|head/i.test(k)), '투구는 없다'); assert(Object.values(h.physique?.armor ?? {}).length > 0 && !h.physique.armor.head, '머리에는 아무것도 쓰지 않는다');
+  },
 };
 
 // 일부만: node tests/run.js 출혈 (이름에 들어 있는 글자)   나눠서: node tests/run.js 1/4
