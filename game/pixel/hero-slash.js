@@ -64,23 +64,23 @@ const HeroSlash = {
   }
 };
 
-// 위빙의 푸른 잔상. 몸을 복제하지 않고, 지나온 자리의 윗몸을 움직인 방향의 가는 결로 흩어 놓는다. 가까운 것부터 짙은 파랑, 밝은 파랑, 거의 투명
+// 위빙의 푸른 잔상. 몸을 복제하지 않고, 지나온 자리의 윗몸을 움직인 방향의 가는 결로 흩어 놓는다. 색이 조금씩 다르다: 가까운 것부터 짙은 남파랑, 하늘색, 거의 투명한 청록
 const HeroTrail = {
-  steps: [{ far: 7, color: '#2f6fd0', alpha: 0.9, life: 0.24 }, { far: 14, color: '#56baed', alpha: 0.5, life: 0.2 }, { far: 22, color: '#9de9fa', alpha: 0.2, life: 0.16 }],
+  steps: [{ far: 8, color: '#2450c8', alpha: 0.95, life: 0.24 }, { far: 17, color: '#35a7f0', alpha: 0.65, life: 0.21 }, { far: 27, color: '#8df0ee', alpha: 0.32, life: 0.18 }],
   made: new Map(),
   // n번째 잔상의 점 목록 [x, y, ...]. 가장 깊이 피한 자세(frames[2])를 trail 쪽으로 밀어서 만든다. 발은 제자리다
   dots(name, n, missing) {
     const key = name + n + Object.keys(missing).filter(k => missing[k]); if (this.made.has(key)) return this.made.get(key);
-    const { frames, trail: [tx, ty] } = HERO_MOTIONS[name], { far } = this.steps[n], f = frames[2], S = heroSheet.begin(), out = [];
+    const { frames, trail: [tx, ty] } = HERO_MOTIONS[name], far = this.steps[n].far * (ty ? 0.72 : 1), f = frames[2], S = heroSheet.begin(), out = [];
     HeroRig.draw(S, { ...f, lean: f.lean + tx * far, hip: [f.hip[0] + tx * far * 0.25, f.hip[1] + ty * far * 0.7] }, { missing, bare: true });
-    const has = (x, y) => S.has(x + S.ox, y + S.oy), floor = ty ? -40 : -34, x0 = S.x0 - S.ox, x1 = S.x1 - S.ox, y0 = S.y0 - S.oy;
-    const lines = ty ? [x0, x1] : [y0, floor];
-    for (let line = lines[0]; line <= lines[1]; line++) { // 결 하나: 좌우로 피하면 가로줄, 숙이면 세로줄
-      const band = Math.floor(line / 2), loose = slashNoise(band, n + 11); if (loose < 0.28 + n * 0.12) continue;
-      const cells = []; if (ty) { for (let y = y0; y <= floor; y++) if (has(line, y)) cells.push(y); } else for (let x = x0; x <= x1; x++) if (has(x, line)) cells.push(x);
-      if (!cells.length) continue;
-      const way = ty || tx, tip = way > 0 ? cells[cells.length - 1] : cells[0], tail = Math.round((loose - 0.1) * (8 + n * 3)), keep = 12 + Math.round(loose * 14); // 지나온 쪽의 가장자리만 남기고 꼬리를 뽑는다
-      for (let i = -keep; i <= tail; i++) { const at = tip + way * i; if (i <= 0 && !(ty ? has(line, at) : has(at, line))) continue; if (i > tail - 3 && i > 0 && i % 2) continue; if (ty) out.push(line, at); else out.push(at, line); }
+    const has = (x, y) => S.has(x + S.ox, y + S.oy), floor = ty ? -38 : -34, x0 = S.x0 - S.ox, x1 = S.x1 - S.ox, y0 = S.y0 - S.oy, tall = ty && tx ? floor - y0 : 0; // 비스듬하면 결도 비스듬하다
+    for (let line = y0; line <= floor + (tall ? x1 - x0 : 0); line++) { // 결 하나
+      const loose = slashNoise(Math.floor(line / 2), n + 11); if (loose < 0.24 + n * 0.1) continue;
+      const at = i => tall ? [x0 + i, line - (x1 - x0) + i] : [x0 + i, line]; // i: 결을 따라간 거리
+      let tip = null; for (let i = 0; i <= x1 - x0; i++) { const [x, y] = at(i); if (y <= floor && has(x, y) && (tip === null || tx > 0)) tip = i; }
+      if (tip === null) continue;
+      const tail = Math.round((loose - 0.1) * (9 + n * 3) * (ty ? 0.75 : 1)), keep = 9 + Math.round(loose * 9); // 지나온 쪽의 가장자리만 남기고 꼬리를 뽑는다
+      for (let k = -keep; k <= tail; k++) { const [x, y] = at(tip + tx * k); if (k <= 0 && (y > floor || !has(x, y)) || k > tail - 3 && k > 0 && k % 2) continue; out.push(x, y); }
     }
     this.made.set(key, out); return out;
   },
