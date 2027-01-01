@@ -33,6 +33,6 @@ Characters.define({
   guard: { cut: 0.25, pierce: 0.35, blunt: 0.35, posture: 0.8 }, // 버티는 힘이 다르다
   skills: { shoulderCharge: SHOULDER_CHARGE.skill }, // Shift
   states: { shoulderCharge: SHOULDER_CHARGE.state },
-  look: { clips: JUGGERNAUT_CLIPS, draw: drawHumanoid, scale: 1.05, bulk: 1.3,
+  look: { clips: JUGGERNAUT_CLIPS, draw: ArtStyle.pick(drawHumanoid, drawPixelHeavy), scale: 1.05, bulk: 1.3,
     colors: { jacket: '#4a2c2c', sleeveF: '#5f3936', sleeveB: '#331f21', collar: '#8a5a48', tie: '#c9a14f', legF: '#3b3a42', legB: '#2c2b33', hair: '#6b6460' } }
 });

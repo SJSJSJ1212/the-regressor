@@ -2,6 +2,7 @@
 const Effects = {
   sparks: [],
   items: [],   // 잠깐 보였다 사라지는 그림 { life, max, draw(ctx, 남은 비율 1~0) }
+  blocky: false, // 픽셀 그림에 맞춰 불꽃과 먼지를 네모난 점으로 그린다
   shake: 0,    // 화면 흔들림 세기(px)
   clear() { this.sparks = []; this.items = []; this.shake = 0; },
 
@@ -34,10 +35,13 @@ const Effects = {
       this.add(life, (ctx, t) => {
         const k = 1 - t;
         ctx.globalAlpha = 0.5 * t; ctx.fillStyle = '#c3d3c4';
-        ctx.beginPath(); ctx.arc(x + vx * k * life * 1.6, y - 3 - rise * k, size * (0.6 + k), 0, 7); ctx.fill();
+        const px = x + vx * k * life * 1.6, py = y - 3 - rise * k, r = size * (0.6 + k);
+        if (this.blocky) { this.dot(ctx, px, py, r * 1.5); return; }
+        ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill();
       });
     }
   },
+  dot(ctx, x, y, size) { const s = Math.max(2, Math.round(size / 2) * 2); ctx.fillRect(Math.round((x - s / 2) / 2) * 2, Math.round((y - s / 2) / 2) * 2, s, s); },
   update(dt) {
     for (const s of this.sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 900 * dt; s.life -= dt; }
     this.sparks = this.sparks.filter(s => s.life > 0);
@@ -49,7 +53,8 @@ const Effects = {
     for (const i of this.items) { ctx.save(); i.draw(ctx, i.life / i.max); ctx.restore(); }
     ctx.lineCap = 'round'; ctx.lineWidth = 3;
     for (const s of this.sparks) {
-      ctx.globalAlpha = s.life / 0.3; ctx.strokeStyle = s.color;
+      ctx.globalAlpha = s.life / 0.3; ctx.strokeStyle = ctx.fillStyle = s.color;
+      if (this.blocky) { this.dot(ctx, s.x, s.y, 5); this.dot(ctx, s.x - s.vx * 0.016, s.y - s.vy * 0.016, 2); continue; }
       ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.025, s.y - s.vy * 0.025); ctx.stroke();
     }
     ctx.globalAlpha = 1;

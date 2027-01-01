@@ -23,7 +23,7 @@ const ENEMY_TYPES = {
     rest: { x: 24, y: -80, angle: 2.95, length: 120 },
     dropped: { x: 40, y: -8, angle: 1.57, length: 120 }, // 쓰러졌을 때
     attacks: [ATTACKS.thrust, ATTACKS.slam, ATTACKS.sweep],
-    clips: CLOCK_KNIGHT_CLIPS, draw: drawClockKnight
+    clips: CLOCK_KNIGHT_CLIPS, draw: ArtStyle.pick(drawClockKnight, drawPixelKnight)
   },
 
   // 1. 검병: 느리고 큰 베기. 패링을 연습하는 상대
@@ -38,7 +38,7 @@ const ENEMY_TYPES = {
     posture: { max: 40, delay: 2.5, recover: 10, breakTime: 2.8 },
     rest: { x: 14, y: -50, angle: 1.0, length: 74 }, dropped: { x: 30, y: -6, angle: 1.57, length: 74 },
     attacks: [ATTACKS.chop, ATTACKS.doubleCut],
-    clips: FOE_CLIPS, draw: drawFoe, look: FOE_LOOKS.swordsman
+    clips: FOE_CLIPS, draw: ArtStyle.pick(drawFoe, drawPixelFoe), look: FOE_LOOKS.swordsman
   },
   // 2. 창병: 검이 닿지 않는 거리에서 찌른다. 위빙으로 흘리고 파고드는 상대
   spearman: {
@@ -52,7 +52,7 @@ const ENEMY_TYPES = {
     posture: { max: 40, delay: 2.5, recover: 10, breakTime: 2.8 },
     rest: { x: 4, y: -58, angle: 1.9, length: 112 }, dropped: { x: 30, y: -6, angle: 1.57, length: 112 },
     attacks: [ATTACKS.doubleJab, ATTACKS.pierce, ATTACKS.lowSweep],
-    clips: FOE_CLIPS, draw: drawFoe, look: FOE_LOOKS.spearman
+    clips: FOE_CLIPS, draw: ArtStyle.pick(drawFoe, drawPixelFoe), look: FOE_LOOKS.spearman
   },
   // 3. 궁수: 멀리서 화살을 쏜다. 화살의 미래를 보는 상대. 붙으면 약하다
   archer: {
@@ -65,7 +65,7 @@ const ENEMY_TYPES = {
     posture: { max: 28, delay: 2.5, recover: 9, breakTime: 2.8 },
     rest: { x: 16, y: -56, angle: 1.1, length: 34 }, dropped: { x: 26, y: -6, angle: 1.57, length: 34 },
     attacks: [ATTACKS.shoot, ATTACKS.bowBash],
-    clips: FOE_CLIPS, draw: drawFoe, look: FOE_LOOKS.archer
+    clips: FOE_CLIPS, draw: ArtStyle.pick(drawFoe, drawPixelFoe), look: FOE_LOOKS.archer
   },
 
   // 첫 번째 보스: 시침의 기사와 같은 몸과 기술에, 지금까지 배운 것을 모두 쓰게 하는 공격을 더했다
@@ -83,7 +83,7 @@ const ENEMY_TYPES = {
     posture: { max: 280, delay: 3, recover: 10, breakTime: 3 },
     rest: { x: 28, y: -98, angle: 2.95, length: 145 }, dropped: { x: 46, y: -8, angle: 1.57, length: 145 },
     attacks: [ATTACKS.bossCleave, ATTACKS.bossFlurry, ATTACKS.bossCharge, ATTACKS.bossLeap, ATTACKS.bossReap],
-    clips: CLOCK_KNIGHT_CLIPS, draw: drawClockKnight
+    clips: CLOCK_KNIGHT_CLIPS, draw: ArtStyle.pick(drawClockKnight, drawPixelKnight)
   }
 };
 for (const [id, type] of Object.entries(ENEMY_TYPES)) {

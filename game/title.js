@@ -1,7 +1,7 @@
 // 타이틀 화면의 메뉴 데이터와 그리기 (임시 UI). 동작은 engine/menu.js가 맡는다.
 // Continue, New Game+, DLC는 title.items에 한 줄씩 추가하면 된다. 예:
 //   { id: 'continue', label: 'Continue', show: ctx => ctx.hasSave(), run: ctx => ctx.continueGame() }
-// ctx = { character 고른 캐릭터, start(캐릭터) 게임 시작, exit(), openCode() 코드창 열기 }
+// ctx = { character 고른 캐릭터, start(캐릭터) 게임 시작, exit(), openCode() 코드창 열기, toggleStyle() 그래픽 바꾸기 }
 const TITLE_SCREENS = {
   title: {
     title: '회귀자', note: 'The Regressor',
@@ -15,11 +15,12 @@ const TITLE_SCREENS = {
   characters: { // 등록된 캐릭터가 저절로 나온다. 데이터에 locked를 적으면 잠긴 캐릭터가 된다
     title: 'Character Select', note: '고르면 바로 시작합니다', wide: true,
     items: () => [
-      ...SecretCodes.visible().map(c => ({ id: c.id, label: c.name, hint: c.summary, body: c.features, locked: c.locked, run: ctx => ctx.start(c) })),
+      ...SecretCodes.visible().map(c => ({ id: c.id, label: c.name, portrait: c, hint: c.summary, body: c.features, locked: c.locked, run: ctx => ctx.start(c) })),
       { id: 'back', label: '돌아가기', go: 'back' }
     ]
   },
-  settings: { title: 'Settings', note: '코드를 입력하면 숨은 캐릭터를 얻을 수 있습니다', items: [
+  settings: { title: 'Settings', note: '그래픽은 언제든 기존 그림으로 되돌릴 수 있습니다', items: [
+    { id: 'style', label: '그래픽', hint: () => ArtStyle.name, run: ctx => ctx.toggleStyle() },
     { id: 'code', label: '코드 입력', hint: '비밀 코드', run: ctx => ctx.openCode() },
     { id: 'back', label: '돌아가기', go: 'back' }] },
   exit: { title: 'Exit', note: '이 탭을 닫으면 게임이 끝납니다', items: [{ id: 'back', label: '타이틀로 돌아가기', go: 'back' }] }
@@ -37,6 +38,15 @@ const TitleView = {
     else if (Input.wasPressed(...up, ...left)) menu.move(-1);
     else if (Input.wasPressed(...down, ...right)) menu.move(1);
   },
+  // 캐릭터 카드의 픽셀 초상: 게임 속 그림을 그대로 그린다
+  portraits: {},
+  portrait(c) {
+    if (this.portraits[c.id]) return this.portraits[c.id];
+    const canvas = Object.assign(document.createElement('canvas'), { width: 72, height: 72, className: 'portrait' }), ctx = canvas.getContext('2d');
+    ctx.scale(0.5, 0.5); // 점 하나가 캔버스의 한 칸
+    c.look.draw(ctx, 64, 132, 1, c.look.clips.idle.keys[0], { look: c.look, weapon: c.weapons[0].weapon });
+    return this.portraits[c.id] = canvas;
+  },
   render(root, menu) {
     root.hidden = !menu.isOpen;
     if (!menu.isOpen) return;
@@ -50,6 +60,7 @@ const TitleView = {
       if (i === menu.place.index) row.setAttribute('aria-current', 'true');
       row.classList.toggle('locked', !!locked);
       row.classList.toggle('card', !!item.body);
+      if (ArtStyle.pixel && item.portrait && !locked) row.append(this.portrait(item.portrait));
       row.append(el('strong', '', locked ? '???' : item.label));
       const hint = locked || menu.text(item.hint);
       if (hint) row.append(el('span', 'hint', hint));

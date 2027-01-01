@@ -1,10 +1,10 @@
 // 자동 테스트. 실행: node tests/run.js
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const root = path.join(__dirname, '..');
-const world = vm.createContext({ console });
+const world = vm.createContext({ console, URLSearchParams });
 for (const f of ['engine/loop', 'engine/frame-stats', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
   'engine/animation', 'engine/combat', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
-  'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut', 'game/skills/time-slip', 'game/models/chaerin', 'game/characters/chaerin',
+  'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/pixel/style', 'game/pixel/sprite', 'game/pixel/people', 'game/pixel/knight', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut', 'game/skills/time-slip', 'game/models/chaerin', 'game/characters/chaerin',
   'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/scenery', 'game/secret-codes', 'game/title'])
   vm.runInContext(fs.readFileSync(path.join(root, f + '.js'), 'utf8'), world, { filename: f });
 const { GameLoop, FrameStats, SecretCodes, TIME_SLIP, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS,
@@ -12,8 +12,8 @@ const { GameLoop, FrameStats, SecretCodes, TIME_SLIP, Input, TileMap, Camera, Pl
   LEARNING, Prediction, Regression, SOUNDS, Events,
   AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
-  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics } =
-  vm.runInContext('({ SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics })', world);
+  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics } =
+  vm.runInContext('({ SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -1025,6 +1025,26 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
         if (q.grounded && (map.isSolid(col, feet) || gap)) press('Space'); else if (q.grounded) Input.down.Space = false;
       });
       assert.equal(p.x + p.w, end, `${c.id} ${p.x / TILE}칸에서 멈춤`);
+    }
+  },
+  '그래픽 스타일은 저장되고 바꾸면 곧바로 다른 그림을 쓴다'() {
+    const saved = {}, storage = { getItem: k => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } }, draw = ArtStyle.pick(() => '기존', () => '픽셀');
+    ArtStyle.load(storage); assert.equal(draw(), '픽셀', '처음에는 픽셀');
+    ArtStyle.toggle(storage); assert.equal(draw(), '기존'); ArtStyle.load(storage); assert.equal(draw(), '기존', '다시 켜도 그대로');
+    ArtStyle.load(storage, '?style=pixel'); assert.equal(draw(), '픽셀', '주소가 먼저다'); ArtStyle.load(null);
+  },
+  '픽셀 그림은 모든 동작을 그리고, 발은 바닥에, 무기 끝은 판정 끝에 닿는다'() {
+    const S = pixelSheet, near = (x, y) => { const q = S.at({ x, y }); for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (S.has(Math.floor(q.x) + a, Math.floor(q.y) + b)) return true; return false; };
+    for (const c of Object.values(Characters.all)) for (const [name, clip] of Object.entries(c.look.clips)) for (const pose of clip.keys) {
+      c.look.draw({}, 0, 0, 1, pose, { look: c.look, weapon: c.weapons[0].weapon, flow: { x: 300, y: 0, time: 1 } });
+      assert(S.y1 - S.y0 > 15 && S.y1 <= S.oy + (pose.sword === undefined ? 200 : 60), `${c.id} ${name}`);
+    }
+    for (const type of Object.values(ENEMY_TYPES)) for (const attack of type.attacks) {
+      const e = { type, arms: { held: type.weapon }, anim: { pose: type.clips[attack.clips.ready].keys[0], time: 0 }, weapon: attack.ready, facing: 1, flash: 0, state: 'attack', action: null };
+      type.draw({}, 0, 0, e);
+      assert(S.y1 >= S.oy - 3, `${type.id}의 발`);
+      if (type.weapon === WEAPONS.bow) continue;
+      const g = Combat.segment(e.weapon, { x: 0, y: 0 }, 1); S.spin = 0; assert(near(g.x2 / S.scale, g.y2 / S.scale), `${type.id} ${attack.name}의 무기 끝`);
     }
   }
 };

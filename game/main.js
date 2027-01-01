@@ -1,7 +1,10 @@
 // 게임 조립: 엔진 부품과 회귀자 콘텐츠를 연결한다
 const VIEW_W = 1280, VIEW_H = 720; // 게임 안의 화면 크기. 실제 창 크기에 맞춰 확대/축소된다
 const $ = id => document.getElementById(id);
-const canvas = $('screen'), ctx = canvas.getContext('2d');
+const screen2d = $('screen').getContext('2d');
+// 픽셀 스타일은 640x360 도화지에 그린 뒤 정수배로 키워 화면에 붙인다. 기존 그림은 화면에 바로 그린다
+const pixelScreen = Object.assign(document.createElement('canvas'), { width: VIEW_W / PIXEL, height: VIEW_H / PIXEL }), pixel2d = pixelScreen.getContext('2d');
+let canvas = $('screen'), ctx = screen2d; // 지금 그리는 도화지. applyStyle이 정한다
 
 const level = buildLevel();
 const markPoint = mark => { const t = level.find(mark); return { x: (t.col + 0.5) * TILE, y: (t.row + 1) * TILE }; };
@@ -45,7 +48,7 @@ Events.on((name, data) => {
 });
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)'); // 화면 흔들림을 원하지 않는 사용자
 const PANELS = ['menu', 'inventory', 'result'];
-const title = new Menu(TITLE_SCREENS, { character: player.character, start: startGame, exit: () => window.close(), openCode: () => openCode(true) }, what => {
+const title = new Menu(TITLE_SCREENS, { character: player.character, start: startGame, exit: () => window.close(), toggleStyle, openCode: () => openCode(true) }, what => {
   TitleView.render($('title'), title);
   Events.emit({ move: 'menuMove', locked: 'deny' }[what] ?? 'menuSelect');
 });
@@ -158,6 +161,25 @@ function submitCode() {
 $('code-input').addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Enter') submitCode(); if (e.code === 'Escape') openCode(false); }); // 입력하는 글자가 게임 키로 읽히지 않게
 $('code-ok').onclick = submitCode;
 $('code-close').onclick = () => openCode(false);
+// 그래픽 스타일(픽셀, 기존)을 바꾼다. 게임 도중에도 바로 바뀐다
+function applyStyle() {
+  [canvas, ctx] = ArtStyle.pixel ? [pixelScreen, pixel2d] : [$('screen'), screen2d];
+  document.body.classList.toggle('pixel', ArtStyle.pixel);
+  Effects.blocky = ArtStyle.pixel;
+  $('style').textContent = `그래픽: ${ArtStyle.name}`;
+  resize();
+}
+function toggleStyle() {
+  ArtStyle.toggle(storage);
+  applyStyle();
+  TitleView.render($('title'), title);
+}
+// 픽셀 도화지를 화면에 붙인다
+function present() {
+  if (!ArtStyle.pixel) return;
+  screen2d.imageSmoothingEnabled = false;
+  screen2d.drawImage(pixelScreen, 0, 0, $('screen').width, $('screen').height);
+}
 function toggleMute() {
   sound.toggleMute();
   $('mute').textContent = `효과음: ${sound.muted ? '꺼짐' : '켜짐'}`;
@@ -217,11 +239,12 @@ function render(alpha) {
   const started = performance.now();
   if (lastFrameAt) frameStats.push(started - lastFrameAt);
   lastFrameAt = started;
-  if (title.isOpen) { renderTitle(); return; }
+  if (title.isOpen) { renderTitle(); present(); return; }
   if (isPaused() || hitStop.active) alpha = 1; // 멈춘 동안 화면이 떨리지 않게
   const shake = isPaused() || calmMotion.matches ? 0 : Effects.shake;
-  const camX = clamp(lerp(camera.prevX, camera.x, alpha) + (Math.random() - 0.5) * shake, 0, level.width - VIEW_W);
-  const camY = clamp(lerp(camera.prevY, camera.y, alpha) + (Math.random() - 0.5) * shake, 0, level.height - VIEW_H);
+  let camX = clamp(lerp(camera.prevX, camera.x, alpha) + (Math.random() - 0.5) * shake, 0, level.width - VIEW_W);
+  let camY = clamp(lerp(camera.prevY, camera.y, alpha) + (Math.random() - 0.5) * shake, 0, level.height - VIEW_H);
+  if (ArtStyle.pixel) { camX = pixelSnap(camX); camY = pixelSnap(camY); } // 점의 칸에 맞춰 움직여 번지지 않게
   ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
   Scenery.drawBackground(ctx, camX, camY, level);
   ctx.translate(-camX, -camY);
@@ -241,7 +264,7 @@ function render(alpha) {
   player.draw(ctx, alpha);
   near.filter(e => !e.action?.attack.shot).forEach(e => Effects.drawTrail(ctx, e.action, e.origin, e.facing, '#ff7a4d'));
   Effects.drawTrail(ctx, player.action, player.origin, player.facing, '#e8fbff');
-  [player, ...enemies].forEach(b => drawLooseWeapon(ctx, b.arms.loose));
+  [player, ...enemies].forEach(b => drawWeaponOnGround(ctx, b.arms.loose));
   Effects.draw(ctx);
   Hud.drawRewind(ctx, player.origin);
   near.filter(e => !e.type.boss).forEach(e => Hud.drawEnemyBody(ctx, e));
@@ -274,15 +297,21 @@ function render(alpha) {
   if (stage.fighting) Hud.drawBoss(ctx, VIEW_W, VIEW_H, stage.boss);
   Hud.drawTold(ctx, VIEW_W, VIEW_H, stage.locked);
   Hud.drawStatus(ctx, VIEW_W, player.has('regression') ? `회귀 ${regression.count}회` : player.character.name);
-  drawStats.push(performance.now() - started);
   if (showStats) Hud.drawStats(ctx, frameStats, drawStats);
+  present();
+  drawStats.push(performance.now() - started);
 }
 
 // 고해상도 화면에서도 선명하게
 function resize() {
-  const ratio = Math.min(devicePixelRatio || 1, 2);
-  canvas.width = Math.round(canvas.clientWidth * ratio);
-  canvas.height = Math.round(canvas.clientHeight * ratio);
+  const view = $('screen'), ratio = Math.min(devicePixelRatio || 1, 2);
+  if (ArtStyle.pixel) { // 화면보다 크거나 같은 정수배. 남는 만큼은 브라우저가 부드럽게 줄여서 점의 크기가 고르다
+    const k = clamp(Math.ceil(view.clientWidth * ratio / pixelScreen.width), 1, 6);
+    view.width = pixelScreen.width * k; view.height = pixelScreen.height * k;
+    return;
+  }
+  view.width = Math.round(view.clientWidth * ratio);
+  view.height = Math.round(view.clientHeight * ratio);
 }
 
 toggleMute(); toggleMute(); // 저장된 설정을 버튼 글자에 반영
@@ -291,16 +320,19 @@ $('result-title').onclick = toTitle;
 $('resume').onclick = $('close').onclick = () => openPanel(null);
 $('bag').onclick = () => openPanel('inventory');
 $('mute').onclick = toggleMute;
+$('style').onclick = toggleStyle;
 $('restart').onclick = () => { restart(); openPanel(null); };
 $('to-title').onclick = toTitle;
 $('swap').onclick = () => { openPanel(null); if (!player.swapWeapon()) Hud.say(player.character.weapons.length < 2 ? '바꿀 무기가 없습니다' : '지금은 무기를 바꿀 수 없습니다'); };
 $('hitbox').onclick = () => { showHitbox = !showHitbox; openPanel(null); };
 $('forget').onclick = () => { learning.forget(); openPanel(null); Hud.say('공격의 경험을 지웠습니다'); };
-new ResizeObserver(resize).observe(canvas); // 창 크기뿐 아니라 레이아웃이 바뀌어도 캔버스 해상도를 맞춘다
+new ResizeObserver(resize).observe($('screen')); // 창 크기뿐 아니라 레이아웃이 바뀌어도 캔버스 해상도를 맞춘다
 ['keydown', 'pointerdown'].forEach(type => addEventListener(type, () => sound.unlock()));
 
 Input.attach(window);
 Scenery.init(VIEW_W, VIEW_H);
-resize();
+ArtStyle.load(storage, location.search);
+['12px Galmuri11', '10px Galmuri9'].forEach(font => document.fonts?.load(font, '가A')); // 캔버스 글씨는 미리 불러와야 보인다
+applyStyle();
 title.open('title');
 new GameLoop(update, render, () => slow.scale).start();

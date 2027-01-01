@@ -29,7 +29,7 @@ const Inventory = {
     ctx.translate(240, 290);
     ctx.fillStyle = '#7f9a94'; ctx.fillRect(-240, 0, 480, 3);
     ctx.scale(0.92, 0.92);
-    type.draw(ctx, 0, 0, { anim: { pose }, weapon: attack.ready, facing: 1, flash: 0, state: 'attack' });
+    type.draw(ctx, 0, 0, { type, arms: { held: type.weapon }, anim: { pose, time: 0 }, weapon: attack.ready, facing: 1, flash: 0, state: 'attack' });
     ctx.fillStyle = '#d9fff2';
     for (const d of Prediction.dots(attack, o, 1)) {
       ctx.globalAlpha = d.tip ? 0.95 : 0.45;
