@@ -54,7 +54,7 @@ const Weather = {
   // 젖은 땅을 밟은 발: 움직인 거리만큼 물이 튄다. 웅덩이에서는 더 크게
   tread(b) {
     const { x, y } = b.origin, last = this.paces.get(b), now = { x, grounded: b.grounded, walked: 0 };
-    this.paces.set(b, now); if (!last || b.state === 'dead' || b.dead) return;
+    this.paces.set(b, now); if (!last || b.state === 'dead' || b.dead || b.absent) return;
     const moved = Math.abs(x - last.x), landed = b.grounded && !last.grounded; if (moved > 200) return;
     now.walked = b.grounded ? last.walked + moved : last.walked;
     if (!landed && now.walked < 46) return;

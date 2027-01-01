@@ -23,7 +23,7 @@ function play({ seed = 1, miss = 0.35, style = 'mix', limit = 1800, character = 
     if (n === 'shoot') shots.push(new G.Projectile(d));
     if (n === 'experienced') sys.experience(d.enemyType, d.attack);
     if (n === 'death') { const k = d.enemyType ? d.enemyType.id + '_' + d.attack.id : '?'; deaths[k] = (deaths[k] ?? 0) + 1; if (d.attack) sys.experience(d.enemyType, d.attack, G.LEARNING.death - (d.bled ? 0 : 1)); const s = Math.floor(p.x / 960) + 1; places[s] = (places[s] ?? 0) + 1; } });
-  const plan = new WeakMap(); let idle = 0, best = 0, stall = 0, bossStart = 0, bossWin = 0, calm = 0;
+  const plan = new WeakMap(); let idle = 0, best = 0, stall = 0, bossStart = 0, bossWins = [], calm = 0;
   for (let t = 0; t < limit && !stage.cleared; t += DT) {
     for (const k of ['KeyA', 'KeyD', 'KeyK']) down[k] = false;
     const threats = [...enemies.filter(e => e.action && e.action.phase !== 'recovery'), ...shots.filter(s => s.flying)], ox = p.origin.x;
@@ -39,7 +39,7 @@ function play({ seed = 1, miss = 0.35, style = 'mix', limit = 1800, character = 
       if (how === 'guard') { if (p.facing !== side) down[side > 0 ? 'KeyD' : 'KeyA'] = true; down.KeyK = true; }
       else if (d <= lead && !a.answered) { a.answered = true; if (how === 'parry') { down[side > 0 ? 'KeyD' : 'KeyA'] = true; tap('KeyK'); } else tap('KeyL'); }
     }
-    const foes = enemies.filter(e => e.state !== 'dead' && e.state !== 'idle' && Math.abs(e.y + e.h - p.y - p.h) < 60 && (e.type.boss || e.origin.x > ox - 170)).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x)), foe = foes[0];
+    const foes = enemies.filter(e => e.state !== 'dead' && e.state !== 'idle' && !e.absent && Math.abs(e.y + e.h - p.y - p.h) < 60 && (e.type.boss || e.origin.x > ox - 170)).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x)), foe = foes[0];
     const busy = threats.length > 0; idle = foe && !busy && !p.action ? idle + DT : busy ? 0 : idle; if (idle > 3) idle = 0; // 상대가 가만히 있으면 먼저 친다
     if (style === 'mash' && foe && Math.abs(foe.origin.x - ox) < 300) { const gap = foe.origin.x - ox; if (Math.abs(gap) > 80) down[gap > 0 ? 'KeyD' : 'KeyA'] = true; tap('KeyJ'); acting = true; }
     if (!acting && foe && Math.abs(foe.origin.x - ox) < 520) {
@@ -58,17 +58,18 @@ function play({ seed = 1, miss = 0.35, style = 'mix', limit = 1800, character = 
       if (!p.grounded) down.KeyD = true;
     }
     if (p.grounded && p.contacts.wall && p.inputDir === p.contacts.wall.side) down.Space = Input.pressed.Space = true; // 벽에 막히면 뛴다
-    if (p.x > best + 200) { best = p.x; stall = 0; } else if ((stall += DT) > 420) break; // 7분 동안 나아가지 못하면 그만둔다
-    p.update(DT, world); G.updateEnemies(DT, world, p, enemies); shots.forEach(s => s.update(DT, world)); shots = shots.filter(s => !s.gone);
-    const was = stage.fighting; rec.update(DT, stage.locked);
+    if (p.x > best + 200) { best = p.x; stall = 0; } else if ((stall += DT) > 900) break; // 15분 동안 나아가지 못하면 그만둔다
+    if (stage.scene) Input.ignored(() => p.update(DT, world)); else p.update(DT, world); // 보스가 나타나는 동안에는 main.js처럼 조작이 듣지 않는다
+    G.updateEnemies(DT, world, p, enemies); shots.forEach(s => s.update(DT, world)); shots = shots.filter(s => !s.gone);
+    const was = stage.fight; rec.update(DT, stage.locked);
     if (stage.update(DT, p) && p.has('regression')) reg.save();
-    if (!was && stage.fighting) bossStart = t; if (stage.fighting && stage.boss.state === 'dead' && !bossWin) bossWin = t - bossStart;
+    if (stage.fight > was) bossStart = t; if (stage.fighting && stage.boss.state === 'dead' && bossWins.length <= stage.fight) bossWins[stage.fight] = t - bossStart;
     slow.tick(DT); sys.update([...enemies, ...shots], p); G.resolveBattle(p, enemies, shots);
     real += DT;
     if (p.y > world.bottom || p.deadTime > (p.has('regression') ? 1.1 : 2.6)) { if (p.y > world.bottom) places.pit = (places.pit ?? 0) + 1; reg.regress(); shots = []; }
     Input.endStep();
   }
-  return { cleared: stage.cleared, time: real, bossWin, x: p.x / 960, rec, deaths, places, levels: learning.levels, p, enemies };
+  return { cleared: stage.cleared, time: real, bossWins, x: p.x / 960, rec, deaths, places, levels: learning.levels, p, enemies };
 }
 module.exports = { play, G };
 if (require.main === module) {
@@ -76,7 +77,7 @@ if (require.main === module) {
   for (const [name, o] of [['능숙(놓침 10%)', { miss: 0.1 }], ['보통(35%)', { miss: 0.35 }], ['초보(60%)', { miss: 0.6 }], ['패링만', { style: 'parry' }], ['위빙만', { style: 'weave' }], ['방어만', { style: 'guard' }], ['공격 연타', { style: 'mash', limit: 600 }]]) {
     const all = Array.from({ length: n }, (_, i) => play({ seed: i + 1, character, ...o })), sum = k => all.reduce((out, a) => { for (const [x, v] of Object.entries(a[k])) out[x] = +((out[x] ?? 0) + v / n).toFixed(1); return out; }, {});
     const counts = all.reduce((out, a) => { for (const [x, v] of Object.entries(a.rec.counts)) out[x] = +((out[x] ?? 0) + v / n).toFixed(1); return out; }, {});
-    console.log(`\n${name}: 완주 ${all.filter(a => a.cleared).length}/${n}, 평균 ${(mean(all.map(a => a.time)) / 60).toFixed(1)}분, 멈춘 구역 ${all.map(a => (a.x + 1).toFixed(1)).join()}, 보스 도전 ${mean(all.map(a => a.rec.bossTries)).toFixed(1)}번, 이긴 판 ${mean(all.map(a => a.bossWin)).toFixed(0)}초`);
+    console.log(`\n${name}: 완주 ${all.filter(a => a.cleared).length}/${n}, 평균 ${(mean(all.map(a => a.time)) / 60).toFixed(1)}분, 멈춘 구역 ${all.map(a => (a.x + 1).toFixed(1)).join()}, 보스 도전 ${mean(all.map(a => a.rec.bossTries)).toFixed(1)}번, 이긴 판 ${[0, 1].map(i => mean(all.map(a => a.bossWins[i]).filter(Boolean)).toFixed(0) + '초').join(' / ')}`);
     console.log('  구역별 죽음', JSON.stringify(sum('places')), '\n  원인', JSON.stringify(sum('deaths')), '\n  기록', JSON.stringify(counts));
   }
 }

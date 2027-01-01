@@ -4,16 +4,16 @@ const root = path.join(__dirname, '..');
 const world = vm.createContext({ console, URLSearchParams });
 for (const f of ['engine/loop', 'engine/frame-stats', 'engine/events', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/attack-step', 'engine/weapon', 'engine/impact', 'engine/effects', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/physics', 'engine/camera',
   'engine/animation', 'engine/combat', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
-  'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/pixel/style', 'game/pixel/sprite', 'game/pixel/people', 'game/pixel/knight', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut', 'game/skills/time-slip', 'game/models/chaerin', 'game/characters/chaerin',
-  'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/rain/props', 'game/rain/street', 'game/rain/light', 'game/rain/weather', 'game/scenery', 'game/secret-codes', 'game/title'])
+  'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/attacks-parasite', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/pixel/style', 'game/pixel/sprite', 'game/pixel/people', 'game/pixel/knight', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/characters/regressor', 'game/characters/juggernaut', 'game/skills/time-slip', 'game/models/chaerin', 'game/characters/chaerin',
+  'game/enemy-art', 'game/enemy-ai', 'game/models/foes', 'game/models/parasite', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/stage', 'game/playtest', 'game/battle', 'game/regression', 'game/learning', 'game/sounds', 'game/rain/props', 'game/rain/street', 'game/rain/light', 'game/rain/weather', 'game/scenery', 'game/secret-codes', 'game/title'])
   vm.runInContext(fs.readFileSync(path.join(root, f + '.js'), 'utf8'), world, { filename: f });
 const { GameLoop, FrameStats, Snapshot, SecretCodes, TIME_SLIP, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS,
   ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS,
   LEARNING, Prediction, Regression, SOUNDS, Events,
   AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
-  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite } =
-  vm.runInContext('({ Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite })', world);
+  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite } =
+  vm.runInContext('({ Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -83,6 +83,36 @@ const swinging = (attack, mark, character = HERO) => { // 원하는 단계(mark)
   const p = make(200, 432, character); p.state.change(p, 'attack'); p.action = new AttackAction(attack, attack.ready);
   p.action.time = mark < 1 ? attack.windup * mark : mark < 2 ? attack.windup + attack.active * (mark - 1) : attack.windup + attack.active + attack.recovery * (mark - 2);
   return p;
+};
+
+// 기생목의 공격 하나를 받는다. 박자마다 닿기 lead초 전에 key를 한 번 누른다(막을 수 없는 공격은 회피)
+const treeAttack = (character, attack, distance, lead, key, before = () => {}) => {
+  const e = new Enemy(ENEMY_TYPES.parasiteTree, { x: 1400, y: 432 }), p = make(1400 - distance, 432, character), events = [], listen = (n, d) => events.push([n, d]); let beat = null, pressed = false, struck = false;
+  p.facing = 1; before(p); e.startAttack(attack, p); Events.on(listen);
+  while (e.action && !p.dead) {
+    if (e.action !== beat) { beat = e.action; pressed = false; }
+    const h = key && !pressed ? Combat.timeToHit(e, p, 0.3) : null;
+    if (h !== null && h <= lead) { pressed = true; if (key === 'KeyK' && beat.attack.canParry !== false) { Input.down[e.origin.x > p.origin.x ? 'KeyD' : 'KeyA'] = true; tapKey('KeyK'); } else tapKey('KeyL'); }
+    const hits = p.anatomy.hits; p.update(DT, arena); e.update(DT, arena, p); resolveBattle(p, [e]); struck ||= p.anatomy.hits > hits; Input.endStep(); Input.down = {};
+  }
+  Events.handlers.splice(Events.handlers.indexOf(listen), 1);
+  return { p, e, events, struck };
+};
+// 기생목과 끝까지 싸운다. 박자마다 회피하고 빈틈에만 때리는 로봇, 또는 연타만 하는 로봇
+const treeDuel = (character, seed, mash = false) => {
+  const e = new Enemy(ENEMY_TYPES.parasiteTree, { x: 1400, y: 432 }, seed), p = make(1100, 432, character); let beat = null, pressed = false, t = 0;
+  for (; t < 200 && !p.dead && e.state !== 'dead'; t += DT) {
+    const gap = e.origin.x - p.origin.x, far = Math.abs(gap), to = gap > 0 ? 'KeyD' : 'KeyA', away = gap > 0 ? 'KeyA' : 'KeyD'; Input.down = {};
+    if (e.action !== beat) { beat = e.action; pressed = false; }
+    if (mash) { if (far > 80) Input.down[to] = true; tapKey('KeyJ'); } else {
+      const h = pressed ? null : Combat.timeToHit(e, p, 0.3), a = e.action, open = a?.phase === 'recovery' && !a.attack.follow ? a.remaining : e.state === 'stagger' ? e.timer : 0;
+      if (h !== null && h <= 0.08) { pressed = true; tapKey('KeyL'); }
+      else if (open > 0.3) { if (far > 85 || p.facing !== Math.sign(gap)) Input.down[to] = true; if (far <= 85) tapKey('KeyJ'); }
+      else if (!a && far < 150) Input.down[away] = true;
+    }
+    p.update(DT, arena); e.update(DT, arena, p); resolveBattle(p, [e]); Input.endStep();
+  }
+  Input.clear(); return { p, e, t, won: e.state === 'dead' };
 };
 
 const tests = {
@@ -355,7 +385,7 @@ const tests = {
     const codes = ['KeyA', 'KeyD', 'Space', 'KeyJ', 'KeyK', 'KeyL']; let shotsSaved = 0, attacksSaved = 0, runs = 0;
     for (let seed = 1; seed <= 24; seed++) {
       let n = seed * 7919; const random = () => (n = n * 16807 % 2147483647) / 2147483647;
-      const p = make(900), foes = [ENEMY_TYPES[['swordsman', 'spearman', 'gatekeeper', 'clockKnight'][seed % 4]], ENEMY_TYPES.archer].map((t, i) => new Enemy(t, { x: 1150 + i * 320, y: 432 }, seed * 31 + i));
+      const p = make(900), foes = [ENEMY_TYPES[['swordsman', 'parasiteTree', 'gatekeeper', 'clockKnight'][seed % 4]], ENEMY_TYPES.archer].map((t, i) => new Enemy(t, { x: 1150 + i * 320, y: 432 }, seed * 31 + i));
       const r = new Regression(p, foes), l = new AttackLearning(null, 'L', LEARNING_STAGES), s = new LearningSystem(l, new SlowMotion(), ENEMY_TYPES); let shots = [];
       for (const id of Object.keys(ENEMY_TYPES)) for (const a of ENEMY_TYPES[id].attacks) l.levels[`${id}_${a.id}`] = 10;
       const listen = (name, d) => { if (name === 'shoot') shots.push(new Projectile(d)); }; Events.on(listen);
@@ -411,8 +441,9 @@ const tests = {
     assert(fight(230, (p, e, t) => { if (Math.abs(t - a.windup + 0.1) < DT / 2) press('KeyL'); }, { force: a, seconds: a.windup + a.active }).p.anatomy.hits);
   },
   '게임에서 알리는 모든 일에 효과음이 있다'() {
-    const names = new Set(), src = ['../engine/player-engine', '../engine/player-states', '../engine/weapon', 'enemy', 'battle', 'main', 'learning', 'skills/time-anchor'].map(f => fs.readFileSync(path.join(root, 'game', f + '.js'), 'utf8')).join();
+    const names = new Set(), src = ['../engine/player-engine', '../engine/player-states', '../engine/weapon', 'enemy', 'battle', 'main', 'learning', 'stage', 'skills/time-anchor'].map(f => fs.readFileSync(path.join(root, 'game', f + '.js'), 'utf8')).join();
     for (const m of src.matchAll(/emit\(([^{;]*)/g)) for (const s of m[1].matchAll(/'(\w+)'/g)) names.add(s[1]);
+    for (const t of Object.values(ENEMY_TYPES)) for (const b of [...(t.entrance?.beats ?? []), ...(t.dying?.beats ?? [])]) names.add(b.emit);
     assert(names.size >= 14); names.forEach(n => assert(SOUNDS[n], n));
     Object.values(SOUNDS).flat().forEach(l => assert(l.from > 0 && l.to > 0 && l.time > 0 && l.gain > 0));
   },
@@ -1043,15 +1074,51 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
   '스테이지: 적과 보스가 땅 위에 서 있고, 이야기와 시간의 틈이 순서대로 나온다'() {
     const map = buildLevel(), foes = Stage.spawn(map), said = [], stage = new Stage(map, foes, (text, key) => said.push(text || key)), p = make();
     for (const id of Object.values(SPAWNS)) assert(foes.some(e => e.type.id === id), id);
-    assert.equal(foes.filter(e => e.type.boss).length, 1); assert(foes.at(-1).type.boss, '보스는 마지막');
+    assert.equal(foes.filter(e => e.type.boss).map(e => e.type.id).join(), 'gatekeeper,parasiteTree'); assert(foes.at(-1).type.boss, '보스는 마지막');
     for (const e of foes) { const x = e.x, y = e.y; for (let i = 0; i < 30; i++) e.update(DT, map, make(10, 100)); assert(e.grounded && e.x === x && e.y === y, `${e.type.id} ${x / TILE}칸`); }
-    let rests = 0; for (let x = 0; x < stage.gate.x; x += 20) { p.x = x; p.grounded = true; if (x === 5000) p.anatomy.receive(blow('leftLeg')); if (stage.update(DT, p)) { rests++; assert(p.anatomy.unhurt, '상처가 낫는다'); } }
-    assert.equal(rests, stage.rests.length); assert.equal(said[0], STORY[1].text); assert.equal(new Set(said).size, said.length);
+    let rests = 0; for (let x = 0; x < stage.fights.at(-1).gate.x; x += 20) { p.x = x; p.grounded = true; if (x === 5000) p.anatomy.receive(blow('leftLeg')); if (stage.update(DT, p)) { rests++; assert(p.anatomy.unhurt, '상처가 낫는다'); } }
+    assert.equal(rests, stage.rests.length, '시간의 틈'); assert.equal(said[0], STORY[1].text); assert.equal(new Set(said).size, said.length);
   },
   '보스전이 시작되면 문이 닫히고, 회귀하면 다시 열리고, 이기면 끝난다'() {
     const map = buildLevel(), foes = Stage.spawn(map), stage = new Stage(map, foes), p = make(), r = new Regression(p, foes, [stage]), at = x => { p.x = x; p.grounded = true; stage.update(DT, p); };
     at(stage.gate.x - 100); r.save(); assert(!stage.locked); at(stage.gate.x + 60); assert(stage.locked && stage.colliders().length); stage.boss.takeHit(tap()); r.regress(); assert(!stage.locked && stage.boss.anatomy.unhurt);
-    at(stage.gate.x + 60); stage.boss.fallDown(); assert(!stage.locked); for (let t = 0; t < 2.5; t += DT) at(stage.gate.x + 60); assert(stage.cleared);
+    at(stage.gate.x + 60); stage.boss.fallDown(); assert(!stage.locked); for (let t = 0; t < 8; t += DT) at(stage.gate.x + 60); assert(!stage.cleared, '아직 기생목이 남았다');
+    const last = stage.fights[1]; at(last.gate.x + 60); assert(stage.locked && stage.boss === last.boss); stage.boss.fallDown(); for (let t = 0; t < 8; t += DT) at(last.gate.x + 60); assert(stage.cleared);
+  },
+  '기생목: 모든 공격은 박자마다 회피를 한 번씩만 누르면 다 흘리고, 막을 수 있는 찌르기는 패링도 된다'() {
+    const tree = ENEMY_TYPES.parasiteTree;
+    for (const [c, how, leads] of [[HERO, 'KeyL', [0.04, 0.11, 0.18]], [HERO, 'KeyK', [0.07, 0.13]], [HEAVY, 'KeyK', [0.06]], [Characters.get('chaerin'), 'KeyK', [0.07]]]) for (const a of tree.attacks)
+      for (let d = Math.max(20, a.range.min); d <= a.range.max - 10; d += 70) for (const lead of leads) assert(!treeAttack(c, a, d, lead, how).struck, `${c.id} ${how} ${a.id} ${d} ${lead}초 전`);
+  },
+  '기생목: 촉수가 닿는 간격은 회피가 다시 준비되는 시간보다 짧지 않고, 팔다리를 잃어도 박자가 그대로다'() {
+    const tree = ENEMY_TYPES.parasiteTree;
+    for (const a of tree.attacks) {
+      const play = part => { const e = new Enemy(tree, { x: 1400, y: 432 }), p = make(1400 - a.range.min - 30), times = []; if (part) { e.anatomy.parts[part].left = 0; e.anatomy.parts[part].severed = true; } e.startAttack(a, p); let was = null; for (let t = 0; e.action; t += DT) { if (e.action.phase === 'active' && e.action !== was) { was = e.action; times.push(t); } e.update(DT, arena, p); } return times; };
+      const beats = play(); beats.slice(1).forEach((t, i) => assert(t - beats[i] >= BEAT_GAP - DT, `${a.id} ${i + 2}번째 ${t - beats[i]}`));
+      for (const part of ['leftArm', 'rightLeg']) assert.deepEqual(play(part), beats, `${a.id} ${part}`);
+    }
+  },
+  '기생목: 덩굴에 잡히면 팔 하나가 바로 잘리고, 피할 수 있고, 회귀하면 돌아온다'() {
+    for (const c of Object.values(Characters.all)) for (let d = 60; d <= 260; d += 100) {
+      const { p, events } = treeAttack(c, ATTACKS.vineGrab, d, 0, null, p => { p.keep = new Regression(p, []); p.keep.save(); }); // 가만히 서 있는다
+      const arms = Object.keys(p.anatomy.missing); assert.equal(arms.length, 1, `${c.id} ${d}`); assert(/Arm$/.test(arms[0]) && !p.dead); assert(events.find(([n]) => n === 'sever')[1].seized);
+      p.keep.regress(); assert.equal(Object.keys(p.anatomy.missing).length, 0, '회귀하면 팔이 돌아온다');
+    }
+    assert.equal(ATTACKS.vineGrab.canParry, false); assert(ATTACKS.vineGrab.windup >= 1, '가장 위험한 만큼 길게 알린다');
+    for (const t of Object.values(ENEMY_TYPES)) for (const a of t.attacks) if (a !== ATTACKS.vineGrab) assert(!a.severs, a.id);
+  },
+  '기생목: 한 대도 맞지 않고 이길 수 있고, 연타로는 이길 수 없다'() {
+    for (const seed of [1, 2]) { const r = treeDuel(HERO, seed); assert(r.won && r.p.anatomy.hits === 0, `씨앗 ${seed}: ${r.p.anatomy.hits}번 맞음`); assert.equal(r.e.phase, 2, '세 단계를 모두 거친다'); assert(r.t > 45 && r.t < 150, `${r.t}초`); }
+    for (const c of Object.values(Characters.all)) for (const seed of [1, 2]) { const r = treeDuel(c, seed, true); assert(r.p.dead && r.e.anatomy.vitality > 0.7, `${c.id} 연타`); }
+  },
+  '보스 등장: 나타나는 동안에는 서로 때릴 수 없고, 다시 도전하면 짧고, 쓰러뜨려야 문이 열린다'() {
+    const map = buildLevel(), foes = Stage.spawn(map), stage = new Stage(map, foes), p = make(), r = new Regression(p, foes, [stage]), [first, second] = stage.fights, tree = second.boss;
+    const at = x => { p.x = x; p.grounded = true; stage.update(DT, p); }, open = f => !stage.colliders().some(w => w.x === f.door.x - 24);
+    assert(tree.dormant && tree.absent && !open(first)); at(first.gate.x + 60); first.boss.fallDown(); at(first.gate.x + 60); assert(open(first) && !stage.cleared);
+    at(second.gate.x - 100); r.save(); at(second.gate.x + 60); assert(stage.scene === tree && stage.locked); const long = tree.entering; assert(tree.absent);
+    p.x = tree.x - 20; p.state.change(p, 'idle'); press('KeyJ'); for (let i = 0; i < 60; i++) { p.update(DT, flat); resolveBattle(p, [tree]); Input.endStep(); } assert(tree.anatomy.unhurt && p.anatomy.unhurt);
+    stage.skipScene(); assert(tree.entering < long); while (tree.absent) tree.update(DT, map, p); assert(!stage.scene && tree.cooldown > 0.5, '숨 고를 틈');
+    r.regress(); assert(tree.dormant && !stage.locked && open(first), '회귀하면 다시 잠든다'); at(second.gate.x + 60); assert(tree.entering < long / 2, '두 번째는 짧다'); assert(new Stage(map, Stage.spawn(map)).met.size === 0);
   },
   '화살은 겨눈 곳으로 날아가 맞고, 패링, 위빙, 방어가 되고, 경험이 쌓인다'() {
     const duel = brain => {
@@ -1149,7 +1216,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     for (const c of [HERO, HEAVY]) {
       const map = buildLevel(), s = map.find('P'), p = make((s.col + 0.5) * TILE, (s.row + 1) * TILE, c), end = map.width - 2 * TILE;
       Input.down.KeyD = true;
-      run(p, map, 90, q => { // 앞이 벽이거나 낭떠러지면 점프하는 간단한 로봇
+      run(p, map, 130, q => { // 앞이 벽이거나 낭떠러지면 점프하는 간단한 로봇
         const col = Math.floor((q.x + q.w + 14) / TILE), feet = Math.floor((q.y + q.h - 1) / TILE);
         const gap = ![1, 2, 3, 4, 5, 6, 7, 8, 9].some(k => map.isSolid(col, feet + k) || map.isPlatform(col, feet + k));
         if (q.grounded && (map.isSolid(col, feet) || gap)) press('Space'); else if (q.grounded) Input.down.Space = false;

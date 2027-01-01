@@ -22,7 +22,13 @@ const STREET = {
   17: [['lamp', 5], ['fence', 9], ['fallenPole', 15]],
   18: [['lamp', 4.5], ['wall', 11, { w: 70, h: 56, seed: 50 }], ['lamp', 16, { side: -1 }]],
   19: [['alarm', 3], ['lamp', 8, { side: 1 }], ['fence', 14]],
-  20: [['lamp', 3], ['wall', 8.5, { w: 66, h: 62, seed: 61 }], ['alarm', 13], ['rubble', 16, { w: 54, h: 16 }]]
+  20: [['lamp', 3], ['wall', 8.5, { w: 66, h: 62, seed: 61 }], ['alarm', 13], ['rubble', 16, { w: 54, h: 16 }]],
+  21: [['rubble', 2, { w: 46, h: 12 }], ['lamp', 6], ['wall', 11.5, { w: 76, h: 66, seed: 71 }], ['neon', 15, { text: '약국' }], ['fallenPole', 18]],
+  22: [['lamp', 4, { side: 1 }], ['fence', 8], ['wall', 13.2, { w: 58, h: 50, seed: 77 }], ['lamp', 15.6, { side: -1 }]],
+  23: [['lamp', 3], ['vines', 6.5, { h: 34 }], ['vines', 8.4, { h: 28, seed: 6 }], ['vines', 13.4, { h: 62 }], ['vines', 15.4, { h: 50, seed: 2 }], ['rubble', 18.4, { w: 44 }]],
+  24: [['fence', 4.5], ['lamp', 7.5], ['wall', 14, { w: 64, h: 44, seed: 83 }], ['lamp', 18.5, { side: -1 }]],
+  25: [['rubble', 5, { w: 50, h: 12 }], ['alarm', 9]],
+  26: [['lamp', 2.5, { side: 1 }], ['fence', 8], ['alarm', 12.5], ['vines', 17.5, { h: 40 }]]
 };
 
 
@@ -81,7 +87,7 @@ const Street = {
   paint(makeLayer) {
     const { map, scale, chunk } = this, w = chunk * map.size / scale, h = map.height / scale; this.sheets = [];
     for (let i = 0; i * chunk < map.cols; i++) this.sheets.push(makeLayer(w, h, ctx => this.paintChunk(ctx, i)));
-    this.mask = makeLayer(Math.ceil(map.width / scale), 24, ctx => this.paintMask(ctx)); // 바닥이 비치는 정도
+    this.mask = makeLayer(Math.ceil(map.width / scale), 24, ctx => this.paintMask(ctx)); // 바닥이 비치는 정도. 한 장이라 34구역(16384점)이 한계다
   },
   paintChunk(ctx, index) {
     const { map, chunk } = this, t = map.size / this.scale, c0 = index * chunk, ox = c0 * t;

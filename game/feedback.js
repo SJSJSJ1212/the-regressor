@@ -6,12 +6,13 @@ const KILL_SLOW = { scale: 0.35, seconds: 0.2, ease: 0.12, quiet: true };     //
 const BOSS_KILL_SLOW = { scale: 0.18, seconds: 1, ease: 0.45, quiet: true };  // 보스를 쓰러뜨린 순간
 // 타격 이펙트의 색 { core 심, edge 번지는 색 }. 적의 몸은 쇠와 태엽이라 금빛, 플레이어는 붉은빛
 const STEEL = { core: '#ffffff', edge: '#ffd58a' }, WOUND = { core: '#ffe9e0', edge: '#ff4d3d' };
-const TRAILS = { player: { core: '#ffffff', edge: '#a9e4f5' }, enemy: { core: '#ffe2c4', edge: '#ff7a4d' } };
+const TRAILS = { player: { core: '#ffffff', edge: '#a9e4f5' }, enemy: { core: '#ffe2c4', edge: '#ff7a4d' }, red: { core: '#fff0e4', edge: '#ff4636' } };
+const SAP = '#b9e34f', SOIL = '#7a6250'; // 기생목의 수액과 흙
 
 const Feedback = {
   ghostWait: 0,
   init(sound, slow, hitStop, shake) {
-    this.slow = slow; this.shake = shake;
+    this.slow = slow; this.shake = shake; this.hitStop = hitStop;
     Events.on((name, data) => {
       sound.play(name, this.voice(data));
       if (WOUND_SOUNDS.includes(name) && data.feel) sound.play(data.feel.edge, this.voice(data)); // 베는 소리, 꿰뚫는 소리, 둔탁한 소리를 겹친다
@@ -89,6 +90,76 @@ const Feedback = {
     Effects.hit(p.x, y, p.dir, '#d8483f', 3);
     this.shake.add(9, p.dir * 0.8);
     this.slow.start({ scale: 0.3, seconds: 0.25 });
+    if (p.seized) this.seized(p, y);
+  },
+  // 덩굴이 팔을 잡아 뜯었다: 화면이 멈추고 갈라진다. 잘린 팔이 덩굴 쪽으로 끌려가며 돈다
+  seized(p, y) {
+    this.hitStop.start(0.24, player); this.slow.start({ scale: 0.22, seconds: 0.7, ease: 0.35, quiet: true });
+    Hud.cut = Hud.cutTime; this.shake.add(16, p.dir, 0.4);
+    Effects.spray(p.x, y, p.dir > 0 ? Math.PI : 0, 1.7, 34, 620, '#d8483f', 0.7); Effects.spray(p.x, y, -Math.PI / 2, 1.2, 16, 480, '#8d1f2a', 0.8);
+    Effects.ring(p.x, y, 190, '#ff4636');
+    Effects.add(1.1, (ctx, t) => {
+      const k = 1 - t, x = p.x - p.dir * 250 * k, h = y - 210 * k + 330 * k * k, a = k * 13 * -p.dir, at = d => [x + Math.cos(a) * d, h + Math.sin(a) * d];
+      if (h > p.y) return;
+      Brush.blade(ctx, at(-17), at(15), 13, '#1c2230', t * 3, 0.4); Brush.blade(ctx, at(8), at(20), 8, '#e8b894', t * 3); Brush.dot(ctx, ...at(-17), 8, '#c4303a', t * 3);
+    });
+  },
+
+  // ── 기생목 ──
+  vineRise(p) { // 촉수가 고개를 든다. 땅에서 나올 때는 흙이 튄다
+    if (p.attack.sprout !== 'ground') return;
+    for (const x of p.attack.field ? [0.06, 0.28, 0.72, 0.94].map(k => lerp(p.x1, p.x2, k)) : [p.x1]) { Effects.dust(x, p.ground, 0, 7); Effects.spray(x, p.ground - 4, -Math.PI / 2, 1.2, 7, 260, SOIL, 0.45); }
+    this.shake.add(1.6, 0, 0.6);
+  },
+  vineStrike(p) {
+    const { attack } = p, red = attack.canParry === false, color = red ? '#ff5a46' : SAP, weight = HitFeel.of(attack).weight;
+    if (attack.field) { // 땅 전체가 터진다
+      for (let i = 0; i <= 10; i++) { const x = lerp(p.x1, p.x2, i / 10); Effects.spray(x, p.ground - 6, -Math.PI / 2, 0.9, 7, 560, i % 2 ? SOIL : '#ff7a5a', 0.5); Effects.dust(x, p.ground, 0, 3); }
+      this.shake.add(11, 0, 1); return;
+    }
+    if (attack.sprout === 'ground') { Effects.ground(p.x1, p.ground, 0.75); Effects.spray(p.x1, p.ground - 6, -Math.PI / 2, 0.8, 10, 480, SOIL, 0.5); }
+    else Effects.add(0.16, (ctx, t) => Brush.ring(ctx, p.x2, p.y2, 46 * (1 - t), 2 + 6 * t, color, t)); // 떠난 자리의 충격
+    this.shake.add(2.4 + 3 * weight, p.facing * (attack.fromBehind ? -0.5 : 0.5));
+  },
+  vineReturn(p) { // 뻗은 촉수가 끌려 돌아간다. 끝이 멈춘 자리에서 수액이 튄다
+    if (p.attack.field) return;
+    const color = p.attack.canParry === false ? '#8d2f34' : '#55743c', way = Math.atan2(p.y2 - p.y1, p.x2 - p.x1);
+    Effects.add(0.2, (ctx, t) => { const end = [lerp(p.x1, p.x2, t * t), lerp(p.y1, p.y2, t * t) + Math.sin(t * 9) * 7 * (1 - t)]; Brush.blade(ctx, [p.x1, p.y1], end, 15 * t + 2, '#1c2420', t, 0.3); Brush.blade(ctx, [p.x1, p.y1], end, 10 * t + 1, color, t, 0.3); });
+    Effects.spray(p.x2, p.y2, way, 0.9, 7, 340, p.attack.canParry === false ? '#ff8a6a' : SAP, 0.3);
+  },
+  // 등장: 땅이 갈라지고, 뿌리가 뚫고 올라오고, 포효한다
+  rootCrack(p) { for (let i = -2; i <= 2; i++) { Effects.dust(p.x + i * 46, p.y, 0, 5); Effects.spray(p.x + i * 46, p.y - 3, -Math.PI / 2, 1, 4, 300, SOIL, 0.5); } this.shake.add(5, 0, 0.8); },
+  rootBurst(p) {
+    for (const side of [-1, 1]) for (const d of [70, 150, 235]) { // 둘레의 땅을 뚫고 솟았다가 가라앉는 촉수
+      const x = p.x + side * d, tall = 190 - d * 0.35, bend = side * (20 + d * 0.12);
+      Effects.ground(x, p.y, 0.7); Effects.spray(x, p.y - 6, -Math.PI / 2, 0.8, 9, 560, SOIL, 0.6);
+      Effects.add(1.1, (ctx, t) => { const h = tall * Math.min(1, (1 - t) * 7) * Math.min(1, t * 2.4), sway = Math.sin(t * 16 + d) * 9;
+        Brush.blade(ctx, [x, p.y + 6], [x + bend + sway, p.y - h], 27, '#1c2420', 1, 0.25); Brush.blade(ctx, [x, p.y + 6], [x + bend + sway, p.y - h], 18, '#55743c', 1, 0.25); });
+    }
+    this.shake.add(13, 0, 1);
+  },
+  rootRoar(p) {
+    for (const [r, life] of [[260, 0.35], [460, 0.55], [680, 0.75]]) Effects.ring(p.x, p.y - p.height * 0.6, r, SAP, { life, width: 9 });
+    Effects.spray(p.x, p.y - p.height, -Math.PI / 2, 6.2, 40, 620, '#7f9a4a', 1); this.shake.add(15, 0, 0.5);
+  },
+  // 최후: 껍질이 갈라지고 잎이 지고, 끝내 무너진다
+  wither(p) {
+    Effects.spray(p.x, p.y - p.height * (0.4 + Math.random() * 0.8), -Math.PI / 2, 3.6, 16, 230, '#8a7a62', 1.1);
+    for (let i = 0; i < 9; i++) { const x = p.x + (Math.random() - 0.5) * 210, y = p.y - p.height * (0.9 + Math.random() * 0.5), sway = Math.random() * 6; Effects.add(1.6, (ctx, t) => { const k = 1 - t; Brush.dot(ctx, x + Math.sin(k * 7 + sway) * 22, Math.min(p.y - 2, y + k * 230), 6, '#8d7a4c', t * 2); }); } // 지는 잎
+    this.shake.add(3, 0.4);
+  },
+  treeCollapse(p) {
+    for (const d of [-120, -60, 0, 60, 120]) { Effects.ground(p.x + d, p.y, 1); Effects.dust(p.x + d, p.y, 0, 12); }
+    Effects.spray(p.x, p.y - 60, -Math.PI / 2, 3, 46, 520, '#6f6259', 1); this.shake.add(14, 0, 1);
+  },
+  // 포자: 싸우는 동안 공기 중에 떠다닌다. 다칠수록 짙고 붉어지고, 쓰러지면 재가 되어 가라앉는다
+  sporeWait: 0,
+  spores(boss, camera, dt) {
+    if (!boss.type.glow || boss.dormant || (boss.state === 'dead' && boss.timer > boss.fadeTime) || (this.sporeWait -= dt) > 0) return;
+    const dead = boss.state === 'dead', color = dead ? '#8a8078' : boss.type.glow[Math.min(2, boss.phase)];
+    this.sporeWait = 0.085 - boss.phase * 0.015;
+    const near = Math.random() < 0.4, x = near ? boss.origin.x + (Math.random() - 0.5) * 260 : camera.x + Math.random() * camera.w, y = boss.origin.y - 20 - Math.random() * (near ? 250 : 330), drift = (Math.random() - 0.5) * 90, sway = Math.random() * 6, size = 2 + Math.random() * 4;
+    Effects.add(2.4 + Math.random() * 1.4, (ctx, t) => { const k = 1 - t; Brush.dot(ctx, x + drift * k + Math.sin(k * 6 + sway) * 14, Math.min(boss.origin.y - 2, y + (dead ? 120 : -46) * k), size, color, Math.min(1, k * 5, t * 3) * 0.6); });
   },
   save(p) { Effects.ring(p.x, p.y - 45, 90, '#9fdcff'); },
   recalled() { Effects.ring(player.origin.x, player.origin.y - 45, 220, '#9fdcff'); },
@@ -115,7 +186,7 @@ const Feedback = {
     Effects.dust(p.x, p.y, 0, 8);
     this.slow.start(STEP_SLOW);
   },
-  bossStart(p) { Effects.ring(p.x, p.y - 90, 420, '#ff7a4d'); this.shake.add(10); },
+  bossStart(p) { if (p.rises) return; Effects.ring(p.x, p.y - 90, 420, '#ff7a4d'); this.shake.add(10); },
   rest(p) { Effects.ring(p.x, p.y - 58, 130, '#ffe2a8'); Hud.say('시간의 틈: 상처가 사라졌습니다'); },
   enemyDown(h) { // 마지막 일격: 한 번 더 크게 베이고 시간이 잠깐 늘어진다
     const size = h.boss ? 1.8 : 1, feet = h.y + h.height / 2;

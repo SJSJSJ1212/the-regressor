@@ -1,6 +1,6 @@
 // 인벤토리: 기억한 공격을 확인한다. 피하는 방법은 알려주지 않고 겪은 것만 기록한다.
 const Inventory = {
-  kinds: { line: '직선 공격', overhead: '내려치는 공격', wide: '앞뒤를 휩쓰는 공격' },
+  kinds: { line: '직선 공격', overhead: '내려치는 공격', wide: '앞뒤를 휩쓰는 공격', rise: '땅에서 솟는 공격' },
 
   render(list, types, learning) {
     list.replaceChildren();

@@ -1,5 +1,5 @@
 // 스테이지 진행: 적 배치, 이야기, 시간의 틈(체크포인트), 보스전의 문, 끝. 위치는 전부 level.js의 글자가 정한다.
-const SPAWNS = { s: 'swordsman', l: 'spearman', g: 'guardsman', n: 'assassin', a: 'archer', K: 'clockKnight', B: 'gatekeeper' };
+const SPAWNS = { s: 'swordsman', l: 'spearman', g: 'guardsman', n: 'assassin', a: 'archer', K: 'clockKnight', B: 'gatekeeper', T: 'parasiteTree' };
 
 // 지나갈 때 화면 아래에 나오는 말. 글자가 짧을수록 좋다. key: 조작 안내
 const STORY = {
@@ -13,20 +13,23 @@ const STORY = {
   6: { text: '화살. 맞아 본 적이 있다. 몇 번이고.', key: '여러 번 겪은 공격은 미래가 푸르게 보인다' },
   7: { text: '저 종소리. 지난번에도, 그 지난번에도 여기서 끝났다.' },
   8: { text: '이번에는 넘는다.', key: '회귀자  싸우기 전에 Shift로 저장. 다치거나 죽어도 그 순간으로 돌아간다' },
+  q: { text: '문 너머에 가족은 없었다. 뿌리에 먹힌 거리가 이어져 있을 뿐.' },
+  u: { text: '숨 쉬는 나무. 박자를 외워라. 몇 번을 죽더라도.', key: '고개를 든 촉수의 수만큼 찌른다.  붉은 덩굴에 잡히면 팔을 잃는다' },
   9: { text: '방금 전의 나를 기억한다. 다쳐도, 죽어도, 그 순간으로 돌아간다.', key: '회귀자  Shift: 지금 이 순간을 기억   U: 그 순간으로 회귀' }
 };
-const ENDING = ['자정의 문지기가 쓰러졌다.', '문 너머에 가족은 없었다. 시계 하나가 아직 돌고 있을 뿐.', '다음 종이 울리기 전에.'];
+const ENDING = ['기생목이 말라 죽었다.', '뿌리가 쥐고 있던 시계 하나가 다시 돌기 시작한다.', '다음 종이 울리기 전에.'];
 
 class Stage {
   // tell(말, 안내): 화면에 보여주는 함수
   constructor(level, enemies, tell = () => {}) {
     this.level = level; this.enemies = enemies; this.tell = tell;
-    this.boss = enemies.find(e => e.type.boss) ?? null;
     const at = mark => level.findAll(mark).map(({ col, row }) => ({ mark, x: (col + 0.5) * level.size, y: (row + 1) * level.size }));
     this.stories = Object.keys(STORY).flatMap(at);
     this.rests = at('C');
-    this.gate = at('G')[0] ?? null;
+    const bosses = enemies.filter(e => e.type.boss).sort((a, b) => a.spawn.x - b.spawn.x), doors = at('D');
+    this.fights = at('G').map((gate, i) => ({ gate, boss: bosses[i], door: doors[i] ?? null })); // 왼쪽부터 차례로 싸운다
     this.told = [];  // 회귀해도 같은 말을 되풀이하지 않는다
+    this.met = new Set(); // 등장 장면을 본 보스. 다시 도전할 때는 짧게 나타난다. 스냅샷과 같은 Set을 함께 쓰므로 회귀해도 남는다
     this.reset();
   }
   // 적을 배치한다
@@ -38,13 +41,23 @@ class Stage {
   // 회귀하면 되돌아가는 값 (Snapshot이 복사한다)
   reset() {
     this.rested = -1;      // 마지막으로 지난 시간의 틈
-    this.fighting = false; // 보스전이 시작됐는지
-    this.endTime = 0;      // 보스가 쓰러진 뒤 지난 시간
+    this.fight = -1;       // 시작한 보스전 (fights의 몇 번째인지)
+    this.endTime = 0;      // 마지막 보스가 쓰러진 뒤 지난 시간
+    for (const { boss } of this.fights) boss.sleep();
   }
+  get now() { return this.fights[Math.max(0, this.fight)]; } // 지금의(아직 시작하지 않았으면 첫) 보스전
+  get boss() { return this.now.boss; }
+  get gate() { return this.now.gate; }
+  get fighting() { return this.fight >= 0; }
   get locked() { return this.fighting && this.boss.state !== 'dead'; }
-  // 보스전 동안 닫히는 문 (CollisionWorld의 공급원 형식)
-  colliders() { return this.locked ? [{ x: this.gate.x - 24, y: 0, w: 24, h: this.gate.y, surface: 'solid' }] : []; }
-  get cleared() { return this.endTime > 2.2; }
+  get scene() { return this.locked && this.boss.absent ? this.boss : null; } // 나타나는 중인 보스. 그동안 조작을 멈추고 비춘다
+  // 보스전 동안 닫히는 문과, 보스를 쓰러뜨려야 열리는 문 (CollisionWorld의 공급원 형식)
+  colliders() {
+    const wall = ({ x, y }) => ({ x: x - 24, y: 0, w: 24, h: y, surface: 'solid' });
+    return [...(this.locked ? [wall(this.gate)] : []), ...this.fights.filter(f => f.door && f.boss.state !== 'dead').map(f => wall(f.door))];
+  }
+  get cleared() { return this.endTime > Math.max(2.2, this.fights.at(-1).boss.fadeTime + 0.4); }
+  skipScene() { if (this.scene) this.boss.entering = Math.min(this.boss.entering, this.boss.entrance * 0.25); }
 
   // 이번에 시간의 틈에 닿았으면 true (main.js가 세이브한다)
   update(dt, player) {
@@ -55,13 +68,17 @@ class Stage {
       const { text, key } = STORY[s.mark];
       if (text || key) this.tell(text, key);
     }
-    if (this.gate && !this.fighting && x > this.gate.x + 40 && !player.dead) {
-      this.fighting = true;
-      Events.emit('bossStart', this.boss.origin);
+    const next = this.fights[this.fight + 1];
+    if (next && !this.locked && x > next.gate.x + 40 && !player.dead) {
+      this.fight++;
+      const { boss } = next, { id, entrance } = boss.type;
+      if (entrance) boss.wake(this.met.has(id) ? entrance.again : entrance.seconds);
+      this.met.add(id);
+      Events.emit('bossStart', { ...boss.origin, rises: !!entrance });
     }
-    if (this.fighting && this.boss.state === 'dead') this.endTime += dt;
-    const next = this.rests[this.rested + 1];
-    if (!next || x < next.x || player.dead || !player.grounded || player.action) return false;
+    if (this.fight === this.fights.length - 1 && this.boss.state === 'dead') this.endTime += dt;
+    const rest = this.rests[this.rested + 1];
+    if (!rest || x < rest.x || player.dead || !player.grounded || player.action) return false;
     this.rested++;
     player.anatomy = new Anatomy(player.character.physique, player.character.injuries); // 시간의 틈에서는 상처가 없던 때로 돌아간다
     player.posture.refill();
@@ -77,6 +94,12 @@ class Stage {
       ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(0, 0); ctx.lineTo(12, 8); ctx.stroke();
       ctx.restore();
     });
+    for (const { door, boss } of this.fights) if (door) { // 멈춘 문: 보스가 쓰러지면 열린다
+      const { x, y } = door, open = boss.state === 'dead';
+      ctx.fillStyle = '#15141b'; ctx.fillRect(x - 34, y - 260, 44, 20); if (!open) ctx.fillRect(x - 24, y - 240, 24, 240);
+      ctx.fillStyle = '#8a6534'; ctx.fillRect(x - 34, y - 244, 44, 4);
+      if (!open) for (let i = 0; i < 5; i++) { ctx.fillStyle = i % 2 ? '#3a3944' : '#54372a'; ctx.fillRect(x - 20, y - 232 + i * 46, 16, 38); }
+    }
     if (this.locked) { // 닫힌 시간의 문
       const { x, y } = this.gate;
       const g = ctx.createLinearGradient(x - 40, 0, x + 6, 0); g.addColorStop(0, 'rgba(255,122,77,0)'); g.addColorStop(0.7, 'rgba(255,122,77,.45)'); g.addColorStop(1, 'rgba(255,122,77,0)');

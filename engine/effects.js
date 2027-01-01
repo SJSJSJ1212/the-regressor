@@ -174,15 +174,18 @@ const Effects = {
   // 날이 지나간 자리: 끝으로 갈수록 두꺼워지는 초승달(베기)이나 곧은 바늘(찌르기). 색은 { core 날 쪽, edge 번지는 쪽 }
   drawTrail(ctx, action, origin, facing, { core, edge }) {
     const span = Trail.span(action);
-    if (!span || span.head <= 0) return;
+    if (!span || span.head <= 0 || action.attack.trail === false) return;
     const { attack } = action, { weight } = HitFeel.of(attack), fading = action.phase === 'recovery';
     const rows = Trail.rows(attack, span, origin, facing), head = rows[rows.length - 1];
     ctx.save();
     if (Trail.kind(attack) === 'thrust') {
-      const [x, y] = head.tip, back = rows[0].tip, thick = attack.radius * (1.1 + 0.5 * weight) * (fading ? 1 - (span.tail - 0.2) / 0.8 : 1), from = fading ? back[0] : lerp(head.hand[0], back[0], 0.5);
-      Brush.blade(ctx, [from, y], [x + facing * 16, y], thick * 2, edge, 0.55, 0.75);
-      Brush.blade(ctx, [lerp(from, x, 0.3), y], [x + facing * 12, y], thick * 0.9, core, 0.95, 0.8);
-      for (const side of [-1, 1]) Brush.blade(ctx, [lerp(from, x, 0.1), y + side * thick * 1.5], [lerp(from, x, 0.85), y + side * thick * 1.2], 2.2, core, 0.55); // 바람을 가르는 선
+      const { tip, hand } = head, back = rows[0].tip, thick = attack.radius * (1.1 + 0.5 * weight) * (fading ? 1 - (span.tail - 0.2) / 0.8 : 1);
+      const d = Math.hypot(tip[0] - hand[0], tip[1] - hand[1]) || 1, way = [(tip[0] - hand[0]) / d, (tip[1] - hand[1]) / d]; // 찌르는 방향. 옆, 뒤, 위 어디든
+      const long = (fading ? 0 : 0.5 * d) + (fading ? 1 : 0.5) * ((tip[0] - back[0]) * way[0] + (tip[1] - back[1]) * way[1]); // 꼬리의 길이
+      const at = (k, off = 0, extra = 0) => [tip[0] + way[0] * (extra - long * (1 - k)) - way[1] * off, tip[1] + way[1] * (extra - long * (1 - k)) + way[0] * off];
+      Brush.blade(ctx, at(0), at(1, 0, 16), thick * 2, edge, 0.55, 0.75);
+      Brush.blade(ctx, at(0.3), at(1, 0, 12), thick * 0.9, core, 0.95, 0.8);
+      for (const side of [-1, 1]) Brush.blade(ctx, at(0.1, side * thick * 1.5), at(0.85, side * thick * 1.2), 2.2, core, 0.55); // 바람을 가르는 선
     } else {
       // 안쪽으로 depth만큼 들어간 띠. 꼬리는 0으로 모인다
       const band = (depth, tail) => { const part = rows.filter(r => r.w >= tail), k = r => depth * ((r.w - tail) / (1 - tail || 1)) ** 1.3;

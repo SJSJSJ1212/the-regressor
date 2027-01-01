@@ -292,7 +292,7 @@ class PlayerEngine {
     const blocked = this.guarding && dir !== this.facing && attack.canGuard !== false; // 앞에서 온 공격만 막는다
     const wound = this.anatomy.receive(blow, blocked ? guard : guardOf(this));
     if (wound.severed) {
-      this.emit('sever', { part: wound.part, dir, height: this.h });
+      this.emit('sever', { part: wound.part, dir, height: this.h, at: blow.at, seized: !!attackValue(attack, 'severs') });
       if (this.handless && this.arms.held) this.arms.drop(this.origin.x, this.origin.y - 50, dir, momentum);
     }
     if (wound.fatal) { this.die(dir, momentum); return true; }

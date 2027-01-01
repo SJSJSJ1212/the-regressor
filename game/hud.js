@@ -3,17 +3,19 @@ const Hud = {
   message: '', messageTime: 0, // 잠깐 떴다 사라지는 안내
   rewind: 0,                   // 회귀 연출이 남은 시간
   recall: 0,                   // 전투 회귀의 암전이 걷히는 남은 시간
+  cut: 0, cutTime: 0.75,       // 팔이 뜯긴 순간의 연출이 남은 시간과 전체 시간
   combo: 0, comboTime: 0,      // 연속으로 맞힌 횟수
   addCombo() { this.combo = this.comboTime > 0 ? this.combo + 1 : 1; this.comboTime = 1.2; },
   say(text) { this.message = text; this.messageTime = 2.2; },
   told: '', key: '', toldTime: 0, // 화면 아래의 이야기와 조작 안내
   tell(text = '', key = '') { this.told = text; this.key = key; this.toldTime = 6.5; },
   bossShown: 1,                // 보스 생명 표시가 천천히 줄어드는 자국
-  reset() { this.bossShown = 1; this.toldTime = this.messageTime = this.recall = this.rewind = this.comboTime = 0; },
+  reset() { this.bossShown = 1; this.toldTime = this.messageTime = this.recall = this.rewind = this.comboTime = this.cut = 0; },
   update(dt) {
     this.messageTime = Math.max(0, this.messageTime - dt);
     this.toldTime = Math.max(0, this.toldTime - dt);
     this.recall = Math.max(0, this.recall - dt);
+    this.cut = Math.max(0, this.cut - dt);
     this.rewind = Math.max(0, this.rewind - dt);
     this.comboTime = Math.max(0, this.comboTime - dt);
   },
@@ -44,6 +46,28 @@ const Hud = {
     const g = ctx.createRadialGradient(w / 2, h / 2, h * 0.1, w / 2, h / 2, w * 0.62), blue = Math.sin(Math.PI * Math.min(1, t * 0.95 + 0.05));
     g.addColorStop(0, `rgba(127,208,255,${0.1 * blue})`); g.addColorStop(1, `rgba(127,208,255,${0.6 * blue})`);
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  },
+  // 팔이 뜯긴 순간: 화면이 검붉게 굳고 흰 금이 비스듬히 지나간다. 히트스톱 동안은 멈춰 있다가 붉은 테두리만 남기고 걷힌다
+  drawSever(ctx, w, h, calm) {
+    if (!this.cut) return;
+    const t = this.cut / this.cutTime, strong = clamp((t - 0.72) / 0.28, 0, 1), g = ctx.createRadialGradient(w / 2, h / 2, h * 0.22, w / 2, h / 2, w * 0.6);
+    g.addColorStop(0, 'rgba(120,8,16,0)'); g.addColorStop(1, `rgba(150,10,20,${0.85 * t})`);
+    ctx.save(); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    if (strong > 0 && !calm) {
+      ctx.fillStyle = `rgba(36,2,8,${0.62 * strong})`; ctx.fillRect(0, 0, w, h);
+      Brush.blade(ctx, [-60, h * 0.78], [w + 60, h * 0.2], 34 * strong, '#ff3a30', 0.9); Brush.blade(ctx, [-60, h * 0.78], [w + 60, h * 0.2], 13 * strong, '#ffffff');
+    }
+    ctx.restore();
+  },
+  // 보스의 등장 장면: 위아래 검은 띠와 이름
+  label(ctx, text, x, y, size, color) { ctx.textAlign = 'center'; ctx.fillStyle = color; ctx.font = `700 ${size}px "Malgun Gothic", sans-serif`; ctx.fillText(text, x, y); },
+  drawScene(ctx, w, h, boss) {
+    const t = boss.emerged, bar = Math.round(78 * Math.min(1, t * 9, (1 - t) * 9) / 2) * 2, show = clamp((t - 0.66) * 9, 0, 1) * clamp((1 - t) * 14, 0, 1);
+    ctx.save(); ctx.fillStyle = '#05060a'; ctx.fillRect(0, 0, w, bar); ctx.fillRect(0, h - bar, w, bar);
+    if (bar > 70) { ctx.globalAlpha = 0.7; this.label(ctx, 'Space  건너뛰기', w - 130, h - 28, 20, '#c9c2b4'); }
+    ctx.globalAlpha = show;
+    if (show > 0) { this.label(ctx, boss.type.title ?? '', w * 0.2, h - 262, 20, '#c9f26b'); this.label(ctx, boss.type.name, w * 0.2, h - 180, 60, '#f6efe0'); }
+    ctx.restore();
   },
   // 회귀 순간: 시계 고리가 플레이어에게 모여든다
   drawRewind(ctx, { x, y }) {

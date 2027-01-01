@@ -6,9 +6,13 @@
 //   wary 빈틈이 없을 때 맞으면 받는 피해와 자세 피해의 비율. 버튼 연타로 이길 수 없게 한다. 없으면 그대로 다친다
 //   relentless 연속 공격이 패링 한 번에 멈추지 않는다, boss 큰 생명 표시와 이름
 //   style 싸우는 방식. 화면에는 나오지 않는다. 실루엣과 자세만 보고 알 수 있어야 한다
-//   phases 보스의 페이즈 [{ below 생명이 이 비율 이하가 되면 시작, attacks 쓰는 공격, main 그중 자주 쓰는 공격, cooldown, closeRange, keepAway, patience 자주 쓰는 공격의 기회를 이만큼(초) 더 기다린다, say 바뀔 때 나오는 말 }]. 적지 않은 값은 적의 값을 쓴다
+//   phases 보스의 페이즈 [{ below 생명이 이 비율 이하가 되면 시작, attacks 쓰는 공격, main 그중 자주 쓰는 공격, cooldown, closeRange, keepAway, patience 자주 쓰는 공격의 기회를 이만큼(초) 더 기다린다, say 바뀔 때 나오는 말 }]. 적지 않은 값은 적의 값을 쓴다. attacks에 같은 공격을 여러 번 적으면 그만큼 자주 나온다
+//   trail 무기가 지나간 자리의 색, glow 페이즈마다 몸에서 나는 빛의 색
+//   entrance 보스전이 시작될 때 나타나는 장면 { seconds 처음 볼 때, again 다시 도전할 때, beats [{ at 0~1, emit 알릴 일 }] }. dying 쓰러져 사라지는 장면 { seconds, beats }
 // 이동 속도, 선딜, 휘두르는 시간, 후딜, 거리, 쉬는 시간은 적마다 모두 다르다 (tests/run.js가 확인한다)
 // 일반 몬스터는 약하다: 패링이나 위빙 한 번이면 큰 빈틈이 생기고 몇 번 베면 쓰러진다. 긴장은 엘리트(시침의 기사)와 보스가 맡는다
+const ROOTED = Object.fromEntries(Object.keys(BODY_PARTS).map(id => [id, { impaired: {}, disabled: {}, severed: {} }])); // 어디를 다쳐도 그대로인 몸
+
 const ENEMY_TYPES = {
   // 느리지만 강한 적: 거대한 시침을 땅에 끌며 다가온다. 느리게 들어 올리지만 한 번 맞으면 치명적이다
   clockKnight: {
@@ -122,6 +126,32 @@ const ENEMY_TYPES = {
       { below: 0.4, attacks: [ATTACKS.bossReap, ATTACKS.bossLeap, ATTACKS.bossFlurry], main: [ATTACKS.bossReap, ATTACKS.bossLeap], cooldown: [0.4, 0.3], say: '멈춘 시계가 달아오른다. 광장 전체가 시침의 길이다.' }
     ],
     clips: CLOCK_KNIGHT_CLIPS, draw: ArtStyle.pick(drawClockKnight, drawPixelKnight)
+  },
+
+  // 두 번째 보스: 박자를 외워야 하는 상대. 공격은 attacks-parasite.js, 그림은 models/parasite.js
+  // 1 촉수의 수만큼 찌른다 → 2 촉수마다 다른 박자 → 3 촉수와 본체가 함께. 붙잡기는 모든 페이즈에 가끔 나온다
+  parasiteTree: {
+    name: '기생목', title: '도시를 삼킨 뿌리', style: '보스', boss: true, w: 84, h: 168,
+    physique: { health: 100, durability: { head: 400, torso: 490, arm: 190, leg: 240 }, boneStrength: 3, cutResistance: 1, severResistance: 20,
+      bleedingResistance: 60, impactResistance: 1.4, weight: 900, agility: 1, recoverySpeed: 1.3 },
+    injuries: ROOTED, // 다쳐도 느려지지 않는다. 몸으로 외운 박자가 싸움 도중에 바뀌면 안 된다
+    weapon: WEAPONS.vine, strength: 8, grip: 400000, // 촉수는 손에서 놓칠 수 없다
+    motion: { drive: 500000, brake: 800000, turn: 800000, air: 20000, glide: 5000 },
+    wary: { cut: 0.25, pierce: 0.25, blunt: 0.25, posture: 0.3 },
+    parryStun: 1.2, vaultStun: 1, clashStun: 0.5,
+    speed: 105, sight: 1100, territory: 1200, closeRange: 235, turnTime: 0.3, cooldown: [0.7, 0.35],
+    relentless: true,
+    posture: { max: 320, delay: 3, recover: 9, breakTime: 3 },
+    rest: { x: 20, y: -70, angle: FRONT, length: 60 }, dropped: { x: 20, y: -10, angle: FRONT, length: 60 },
+    entrance: { seconds: 4.2, again: 1.3, beats: [{ at: 0.12, emit: 'rootCrack' }, { at: 0.26, emit: 'rootCrack' }, { at: 0.4, emit: 'rootBurst' }, { at: 0.56, emit: 'rootBurst' }, { at: 0.72, emit: 'rootRoar' }] },
+    dying: { seconds: 5, beats: [0.1, 0.22, 0.34, 0.45, 0.55].map(at => ({ at, emit: 'wither' })).concat({ at: 0.68, emit: 'treeCollapse' }, { at: 0.8, emit: 'wither' }) },
+    attacks: [ATTACKS.vineThrust, ATTACKS.vineTwin, ATTACKS.vineTriple, ATTACKS.vineQuad, ATTACKS.vineCross, ATTACKS.vineRhythm, ATTACKS.vineWaltz, ATTACKS.vineBelow, ATTACKS.vineStorm, ATTACKS.treeCharge, ATTACKS.treeSlam, ATTACKS.thornField, ATTACKS.vineGrab],
+    phases: [
+      { attacks: [ATTACKS.vineThrust, ATTACKS.vineThrust, ATTACKS.vineTwin, ATTACKS.vineTwin, ATTACKS.vineTriple, ATTACKS.vineQuad, ATTACKS.vineCross, ATTACKS.vineCross, ATTACKS.vineGrab] },
+      { below: 0.72, attacks: [ATTACKS.vineRhythm, ATTACKS.vineWaltz, ATTACKS.vineBelow, ATTACKS.vineCross, ATTACKS.vineQuad, ATTACKS.vineGrab], main: [ATTACKS.vineRhythm, ATTACKS.vineWaltz], cooldown: [0.55, 0.3], say: '땅속의 촉수가 모두 깨어난다. 저마다 다른 박자로 뛴다.' },
+      { below: 0.42, attacks: [ATTACKS.vineStorm, ATTACKS.treeCharge, ATTACKS.treeSlam, ATTACKS.thornField, ATTACKS.vineRhythm, ATTACKS.vineWaltz, ATTACKS.vineGrab], main: [ATTACKS.vineStorm, ATTACKS.treeCharge, ATTACKS.treeSlam, ATTACKS.thornField], cooldown: [0.42, 0.25], say: '기생목이 뿌리를 뽑아 들고 일어선다.' }
+    ],
+    clips: PARASITE_CLIPS, draw: drawParasite, trail: { core: '#f8ffe0', edge: '#a6d84c' }, glow: TREE_GLOW
   }
 };
 for (const [id, type] of Object.entries(ENEMY_TYPES)) {

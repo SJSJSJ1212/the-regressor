@@ -96,7 +96,7 @@ const Scenery = {
   artConfig: {
     scale: 4, dir: 'assets/backgrounds/busan_rain/',
     back: [
-      { file: '01_sky.png', parallax: 0.04, vertical: 0, y: 0 },
+      { file: '01_sky.png', parallax: 0.028, vertical: 0, y: 0 },
       { file: '02_skyline.png', parallax: 0.1, vertical: 0.1, y: 0 },
       { file: '03_ruins.png', parallax: 0.2, vertical: 0.2, y: -20, rain: 0 },
       { file: '04_street.png', parallax: 0.34, vertical: 0.34, y: -32, mist: { y: 424, speed: 9, alpha: 0.8 } }, // 도로 윗선이 바닥 타일 윗면(화면 y 576)과 만나게 올린다

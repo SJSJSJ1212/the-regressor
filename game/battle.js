@@ -81,7 +81,7 @@ function hitPlayer(player, enemy) {
   enemy.action.scored = !player.guarding;
   player.contacts.attack = enemy.action.attack;
   learnFrom(enemy);
-  const dir = Math.sign(player.origin.x - enemy.origin.x) || 1;
+  const dir = (Math.sign(player.origin.x - enemy.origin.x) || 1) * (enemy.action.attack.fromBehind ? -1 : 1); // 등 뒤에서 온 촉수는 적 쪽으로 민다
   // 쓰러지는지는 캐릭터의 신체와 맞은 부위가 정한다. 회귀자의 몸은 보통 사람이라 급소에 맞으면 한 번에 쓰러진다
   const blow = blowFrom(enemy, player, contact, dir, enemy.swingMomentum, enemy.type), feel = HitFeel.of(blow.attack);
   const fell = player.takeHit(blow);
@@ -108,7 +108,7 @@ function senseDanger(player, enemies) {
 // shots: 날아다니는 화살 (projectile.js)
 function resolveBattle(player, enemies, shots = []) {
   for (const enemy of enemies) {
-    if (enemy.state === 'dead') continue;
+    if (enemy.state === 'dead' || enemy.absent) continue;
     touchEnemy(player, enemy);
     clashWeapons(player, enemy);
     hitEnemy(player, enemy);

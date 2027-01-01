@@ -61,6 +61,14 @@ const SOUNDS = {
   deflect: [layer('triangle', 1500, 1100, 0.12, 0.28), layer('noise', 3200, 900, 0.07, 0.5)], // 빈틈이 없는 적에게 막혔다
   arrowStick: [layer('noise', 1200, 300, 0.06, 0.4), layer('triangle', 260, 230, 0.12, 0.2)],
   bossStart: [layer('sine', 98, 92, 2.4, 0.9), layer('triangle', 196, 192, 2, 0.4), layer('sine', 294, 290, 1.6, 0.25), layer('noise', 400, 60, 0.5, 0.6)], // 자정의 종
+  vineRise: [layer('noise', 260, 900, 0.16, 0.35), layer('sine', 70, 120, 0.16, 0.3)], // 촉수가 고개를 든다
+  vineStrike: [whoosh('noise', 900, 5200, 0.11, 0.55), crack('sine', 150, 48, 0.12, 0.5)], // 채찍처럼 공기를 찢는다
+  vineReturn: [layer('noise', 1100, 320, 0.1, 0.18)],
+  rootCrack: [crack('noise', 900, 120, 0.3, 0.8), crack('sine', 62, 34, 0.5, 0.8)], // 땅이 갈라진다
+  rootBurst: [crack('noise', 1600, 110, 0.5, 1), crack('sine', 84, 28, 0.7, 1), layer('sawtooth', 70, 42, 0.6, 0.25)],
+  rootRoar: [layer('sawtooth', 62, 118, 1.3, 0.4), layer('noise', 240, 1300, 1.1, 0.7), layer('sine', 49, 44, 1.5, 0.9)], // 기생목의 포효
+  wither: [layer('noise', 2400, 600, 0.45, 0.35), layer('triangle', 190, 80, 0.5, 0.25)], // 마른 가지가 갈라진다
+  treeCollapse: [crack('noise', 900, 70, 1, 1), crack('sine', 72, 24, 1.1, 1), layer('noise', 3200, 500, 0.9, 0.3, 0.15)],
   rest: [layer('sine', 392, 392, 0.5, 0.2), layer('sine', 587, 587, 0.6, 0.2, 0.12), layer('sine', 784, 784, 0.9, 0.18, 0.24)],
   open: [layer('triangle', 420, 560, 0.07, 0.16)]
 };

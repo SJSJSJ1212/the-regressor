@@ -114,16 +114,22 @@ class Anatomy {
     let turn = this.hits * 0.618034 % 1 * here.reduce((sum, id) => sum + BODY_PARTS[id].weight, 0);
     return here.find(id => (turn -= BODY_PARTS[id].weight) < 0) ?? here.at(-1);
   }
+  // 반드시 자르는 공격이 노리는 부위: 그 종류 중 아직 남은 것 하나. 모두 잘렸으면 null
+  limbFor(kind) {
+    const left = Object.keys(BODY_PARTS).filter(id => BODY_PARTS[id].kind === kind && !this.parts[id].severed);
+    return left[this.hits % left.length] ?? null;
+  }
   // 타격을 받는다. guard: 방어 상태(GUARDS). 결과 = 상처 + { part, fatal, fractured, text }
   receive(blow, guard = GUARDS.open) {
-    const id = blow.part ?? this.partAt(blow.height ?? 0.4), part = this.parts[id], { name, spill } = BODY_PARTS[id];
+    const severs = attackValue(blow.attack, 'severs'), limb = severs && this.limbFor(severs);
+    const id = blow.part ?? limb ?? this.partAt(blow.height ?? 0.4), part = this.parts[id], { name, spill } = BODY_PARTS[id];
     const wound = Damage.wound(blow, this.physique, { armor: this.physique.armor[id], guard });
     this.hits++;
     if (wound.total <= 0) return { ...wound, part: id, fatal: false, fractured: false, text: '' };
     this.cause = blow;
     const over = wound.total - part.left, fractured = part.bone > 0 && part.bone <= wound.stress;
     // 절단: 팔다리에 내구도의 sever만큼 깊은 베기를 한 번에 맞았다
-    const severed = !part.severed && !!spill && wound.cut >= part.max * DAMAGE.sever * this.physique.severResistance;
+    const severed = !part.severed && !!spill && (id === limb || wound.cut >= part.max * DAMAGE.sever * this.physique.severResistance);
     part.left = severed ? 0 : Math.max(0, -over);
     part.bone = Math.max(0, part.bone - wound.stress);
     if (severed) part.severed = true;
