@@ -15,9 +15,9 @@ const WeaponPhysics = {
     return { ...attack, windup: attack.windup * weight, active: attack.active * Math.sqrt(weight),
       recovery: attack.recovery * weight, ready: stretch(attack.ready), path: attack.path.map(stretch) };
   },
-  // 다친 몸으로 휘두르면 느려진다. rate는 공격 속도의 배율
-  paced(attack, rate) {
-    return rate === 1 ? attack : { ...attack, windup: attack.windup / rate, active: attack.active / rate, recovery: attack.recovery / rate };
+  // 다친 몸으로 휘두르면 느려진다. rate는 공격 속도의 배율, tempo는 준비와 빈틈에만 곱하는 배율 (무기 속도가 같으므로 피해는 그대로)
+  paced(attack, rate, tempo = 1) {
+    return rate * tempo === 1 && tempo === 1 ? attack : { ...attack, windup: attack.windup / rate / tempo, active: attack.active / rate, recovery: attack.recovery / rate / tempo };
   },
   // 휘두르는 동안 무기 중심의 평균 속도(px/s)
   speed(attack) {

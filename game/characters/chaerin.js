@@ -15,7 +15,7 @@ Characters.define({
   weapons: [{ weapon: WEAPONS.dagger, moveset: MOVESETS.dagger }],
   move: { attack: 0.5 },    // 공격하면서도 잘 움직인다
   jump: { speed: 1000 },
-  combat: { buffer: 0.28, chainAt: 0.2, comboTime: 0.45 }, // 연타가 쉽게 이어진다
+  combat: { tempo: 1, buffer: 0.28, chainAt: 0.2, comboTime: 0.45 }, // 연타가 쉽게 이어진다
   // 무적 대시를 여러 번 연달아 쓴다
   dash: { distance: 190, time: 0.17, charges: 4, cooldown: 0.08, recharge: 0.35, invincible: 0.17 },
   weave: null,

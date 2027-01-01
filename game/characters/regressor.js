@@ -25,18 +25,16 @@ const HERO_SWORD = { rest: HERO_REST, combo: MOVESETS.sword.combo.map(a => {
 Characters.define({
   id: 'regressor', name: '회귀자',
   summary: '죽음으로 적의 공격을 배우고, 아슬아슬하게 흘려 내는 검사',
-  features: ['롱소드', '회귀 능력', '공격 학습', '뛰어난 회피'],
-  body: { strength: 4.5 }, // 롱소드를 편하게 다룬다
+  features: ['하얀 한손검', '회귀 능력', '공격 학습', '뛰어난 회피'],
+  body: { strength: 4.5 }, // 한손검을 편하게 다룬다
   // 갑옷도 없는 보통 사람의 몸. 급소에 맞으면 쓰러지고, 강한 베기에는 팔다리가 잘리고, 피가 잘 멎지 않는다. 버티지 말고 피해야 한다
   // 출혈 저항: 크게 한 번 다쳐도 만회할 시간은 남고, 거듭 다치면 쓰러지는 값이다 (tests/run.js가 지킨다)
   physique: { health: 100, durability: { head: 16, torso: 28, arm: 18, leg: 20 }, boneStrength: 0.8, cutResistance: 0.7,
     severResistance: 0.7, bleedingResistance: 0.7, impactResistance: 0.9, weight: 60, agility: 1, recoverySpeed: 1 },
-  weapons: [
-    { weapon: WEAPONS.longsword, moveset: HERO_SWORD },   // 기본 무기: 길고 강하다
-    { weapon: WEAPONS.schoolSword, moveset: HERO_SWORD }  // 짧고 약하지만 더 빠르다
-  ],
+  weapons: [{ weapon: WEAPONS.longsword, moveset: HERO_SWORD }], // 상징 무기. 언제나 오른손에 쥔 하얀 한손검 하나만 쓴다
   // 약한 대신 흘리고 튕겨 내는 감각이 좋다. 세 자세를 번갈아 쓰며 반걸음만 옮긴다 (그림은 pixel/hero-motions.js)
   weave: { window: 0.22, cooldown: 0.45, distance: 10, step: 0.09, flow: 1.5, clips: { front: HERO_WEAVES, back: HERO_WEAVES, still: HERO_WEAVES } },
+  guard: { stances: 4 }, // 정면, 위, 사선, 몸을 비튼 자세를 번갈아 쓴다 (그림은 pixel/hero-motions.js의 HERO_GUARDS)
   parry: { window: 0.16, recovery: 0.34, buffer: 0.08 },
   skills: { timeAnchor: TIME_ANCHOR,                    // Shift: 지금의 전투를 기억한다
     battleRecall: BATTLE_RECALL },                      // U: 기억한 순간으로 즉시 돌아간다. 다쳤어도 된다

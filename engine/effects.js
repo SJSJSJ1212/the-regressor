@@ -97,6 +97,18 @@ const Brush = {
     const g = ctx.createRadialGradient(w / 2, h / 2, inner, w / 2, h / 2, outer);
     g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(1, `rgba(${rgb},${alpha})`); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   },
+  // 화면의 네 가장자리에서 안쪽으로 번진다. 가운데는 건드리지 않는다. depth: 번지는 깊이(px)
+  rim(ctx, w, h, depth, rgb, alpha) {
+    if (alpha <= 0) return;
+    const c = 4, pw = Math.ceil(w / c), ph = Math.ceil(h / c), near = (d, k) => clamp(1 - d * c / k, 0, 1);
+    this.paste(ctx, this.mask(`rim${depth}`, pw, ph, rgb, (x, y) => Math.hypot(near(Math.min(x, pw - x), depth * 1.15), near(Math.min(y, ph - y), depth)) ** 1.7), 0, 0, c, alpha);
+  },
+  // 바닥에 눌어붙은 자국. 아래 줄이 더 짧다
+  stain(ctx, x, y, width, color, alpha = 1) {
+    const c = this.cell, w = Math.max(c, this.snap(width)), left = this.snap(x - w / 2), top = this.snap(y);
+    ctx.globalAlpha = Math.min(1, alpha); ctx.fillStyle = color; ctx.fillRect(left, top, w, c);
+    if (w > c * 2) ctx.fillRect(left + c, top + c, w - c * 2, c);
+  },
   // 둥글게 번지는 빛
   glow(ctx, x, y, radius, rgb, alpha) {
     if (alpha <= 0) return;
@@ -147,9 +159,13 @@ const Trail = {
 // 공격 궤적 잔상과 타격 이펙트. 보이기만 할 뿐 판정에는 영향을 주지 않는다.
 const Effects = {
   sparks: [],
+  stains: [],  // 바닥에 남은 핏자국 { x, y, w, color, life }
+  limit: { sparks: 260, stains: 60 }, // 넘치면 오래된 것부터 지운다
+  // 떨어지는 방울과 파편이 (x, y)에서 땅에 닿았는지: 땅의 높이, 벽 속이면 false, 허공이면 null. 게임이 정한다 (main.js)
+  landing: () => null,
   items: [],   // 잠깐 보였다 사라지는 그림 { life, max, draw(ctx, 남은 비율 1~0) }
   frozen: 0.3, // 히트스톱 동안 이펙트가 흐르는 빠르기. 완전히 멈추지 않아야 터지는 느낌이 산다
-  clear() { this.sparks = []; this.items = []; },
+  clear() { this.sparks = []; this.items = []; this.stains = []; },
 
   add(life, draw) { this.items.push({ life, max: life, draw }); },
 
@@ -164,6 +180,10 @@ const Effects = {
         Brush.blade(ctx, ...line(reach), 15 * size * open, edge, 0.85, 0.6);
         Brush.blade(ctx, ...line(reach * 0.94), 7 * size * open, core, 1, 0.6);
       });
+      if (size > 1.15) { // 묵직한 베기: 가로지르는 짧은 선이 한 번 더 번쩍여 십자가 된다
+        const cross = k => [[x - way.y * long * k, y + way.x * long * k], [x + way.y * long * k, y - way.x * long * k]];
+        fx.add(0.1, (ctx, t) => Brush.blade(ctx, ...cross(0.35 + 0.3 * (1 - t)), 8 * size * t, core, 1));
+      }
       fx.add(0.26, (ctx, t) => Brush.blade(ctx, ...line(1.25, lerp(1, -1, Math.min(1, t * 1.3))), 2.5, edge, t));
     },
     // 찌르기: 바늘처럼 좁은 빛이 몸을 뚫고 나가고, 뚫린 자리에 세로로 선 고리가 벌어진다
@@ -203,6 +223,36 @@ const Effects = {
       this.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: last, max: last, color });
     }
   },
+  // 피: 포물선을 그리며 떨어져 바닥에 자국을 남긴다
+  blood(x, y, dir, count, color, speed = 300) {
+    for (let i = 0; i < count; i++) {
+      const v = speed * (0.3 + Math.random() * 0.9), a = -0.15 - Math.random() * 0.9;
+      this.sparks.push({ x, y, vx: (dir || Math.random() - 0.5) * Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.2, max: 1.2, color, lands: 'stain' });
+    }
+  },
+  // 단단한 조각: 바닥에 한두 번 튀고 사라진다
+  shards(x, y, dir, count, color) {
+    for (let i = 0; i < count; i++) {
+      const life = 0.55 + Math.random() * 0.45;
+      this.sparks.push({ x, y, vx: dir * 130 + (Math.random() - 0.5) * 340, vy: -130 - Math.random() * 260, life, max: life, color, lands: 'bounce' });
+    }
+  },
+  // 불똥: 쇠가 부딪친 자리에서 튀어 천천히 식으며 떨어진다. dir 0이면 양쪽으로
+  embers(x, y, dir, count, color) {
+    for (let i = 0; i < count; i++) {
+      const life = 0.35 + Math.random() * 0.4, vx = dir ? dir * (60 + Math.random() * 260) : (Math.random() - 0.5) * 520;
+      this.sparks.push({ x, y, vx, vy: -60 - Math.random() * 260, life, max: life, color: Math.random() < 0.3 ? '#fff0c4' : color, lands: 'bounce' });
+    }
+  },
+  // 충돌: 네 갈래로 뻗는 별빛
+  star(x, y, size, color) {
+    this.add(0.13, (ctx, t) => {
+      for (const [dx, dy, long] of [[1, 0, 78], [0, 1, 46]]) {
+        const d = long * size * (0.5 + 0.5 * t), at = (k) => [[x - dx * d * k, y - dy * d * k], [x + dx * d * k, y + dy * d * k]];
+        Brush.blade(ctx, ...at(1), 12 * size * t, color, 0.9); Brush.blade(ctx, ...at(0.7), 6 * size * t, '#ffffff');
+      }
+    });
+  },
   // 특정 무기와 관계없는 불꽃 (튕김, 무너짐). power: 1 보통, 2 이상 강함
   hit(x, y, dir, color, power) {
     const way = dir || (Math.random() < 0.5 ? -1 : 1), tilt = -0.7 + Math.random() * 1.4, long = 45 + power * 18, a = [Math.cos(tilt) * long, Math.sin(tilt) * long];
@@ -230,11 +280,22 @@ const Effects = {
     }
   },
   update(dt) {
-    for (const s of this.sparks) { const drag = 1 - damp(3, dt); s.vx *= drag; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 900 * dt; s.life -= dt; }
-    this.sparks = this.sparks.filter(s => s.life > 0);
+    for (const s of this.sparks) { const drag = 1 - damp(3, dt); s.vx *= drag; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 900 * dt; s.life -= dt; if (s.lands && s.vy > 0) this.land(s); }
+    this.sparks = this.sparks.filter(s => s.life > 0).slice(-this.limit.sparks);
+    for (const s of this.stains) s.life -= dt;
+    this.stains = this.stains.filter(s => s.life > 0).slice(-this.limit.stains);
     for (const i of this.items) i.life -= dt;
     this.items = this.items.filter(i => i.life > 0);
   },
+  land(s) { // 떨어지던 방울이나 파편이 땅에 닿았다
+    const ground = this.landing(s.x, s.y);
+    if (ground === null) return;
+    if (ground === false) { s.life = 0; return; }
+    if (s.lands === 'stain') { s.life = 0; this.stains.push({ x: s.x, y: ground, w: 4 + Math.random() * 12, color: s.color, life: 14 }); return; }
+    s.y = ground - 1; s.vy *= -0.38; s.vx *= 0.55;
+    if (s.vy > -40) { s.vy = 0; s.lands = null; s.life = Math.min(s.life, 0.06); }
+  },
+  drawStains(ctx) { for (const s of this.stains) Brush.stain(ctx, s.x, s.y, s.w, s.color, 0.8 * Math.min(1, s.life / 4)); ctx.globalAlpha = 1; }, // 몸보다 먼저 그린다
   draw(ctx) {
     for (const i of this.items) { ctx.save(); i.draw(ctx, i.life / i.max); ctx.restore(); }
     for (const s of this.sparks) {

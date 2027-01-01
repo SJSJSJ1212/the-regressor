@@ -10,8 +10,15 @@
 ## 움직이는 지형
 `colliders(area)`를 가진 객체를 `world.add(...)`로 넣으면 바닥, 벽, 천장 판정이 그대로 적용됩니다.
 돌려주는 값은 `[{ x, y, w, h, surface: 'platform' }]`입니다.
-- 이동 발판, 낙하 발판, 공중 발판이 여기에 해당합니다.
-- 발판 위의 플레이어를 함께 옮기려면 `player.contacts.floor.box`로 어떤 발판인지 확인합니다.
+- 지금 게임에는 엘리베이터가 이 방법으로 들어 있습니다. 성주의 맵 규칙에 따라 떠 있는 발판은 만들지 않습니다.
+- 위에 선 플레이어를 함께 옮기려면 `player.contacts.floor.box`로 무엇을 밟았는지 확인합니다.
+
+## 계단, 엘리베이터, 낙하 피해 (게임에 들어 있음)
+- 한 층은 5칸(240px)입니다. 높은 곳은 건물로 만들고 계단, 엘리베이터, 파쿠르로 오릅니다. 떠 있는 땅과 바닥 구멍은 테스트가 막습니다.
+- 계단: 맵에 `/`(오른쪽으로 오름)나 `%`(왼쪽으로 오름)를 대각선으로 이어 적습니다. `Physics.walkStairs`가 발을 계단에 붙입니다. 아래에서 지나가면 막지 않습니다.
+- 엘리베이터(`engine/elevator.js`): 같은 세로줄에 `E`를 층마다 적습니다. `E`는 폭 3칸의 가운데이고, 옆 벽이 뚫린 쪽에 문이 생깁니다. 속도와 기다리는 시간은 `LIFT`. 상태는 `stage.lifts`에 있어 회귀하면 함께 돌아갑니다.
+- 낙하 피해: 캐릭터 데이터의 `landing.safe`(다치기 시작하는 높이, px)와 `landing.bone`(뼈가 부러지는 높이, `boneStrength`를 곱함). 다치는 계산은 `Anatomy.tumble`.
+- 건물의 안쪽 벽과 겉모습: `game/rain/buildings.js`의 `BUILDINGS`에 구역, 종류, 가로 칸의 범위를 적습니다. 종류는 `shop`, `hall`, `flat`, `parking`, `bridge`, `link`.
 
 ## 물리 한계 (`engine/physics.js`)
 - `Physics.maxSpeed`: 가로와 위로 솟는 속도의 상한(초당 2400px). 한 스텝(1/120초)에 20px를 넘지 않아야 얇은 벽을 뚫지 않습니다. 더 빠른 것이 필요하면 충돌 검사를 먼저 바꿔야 합니다.
@@ -40,7 +47,7 @@
 5. 남은 상처가 내구도, 뼈, 출혈이 됩니다.
 
 ## 부위와 상태 이상 (`engine/anatomy.js`)
-- 부위는 `BODY_PARTS`, 기능 저하는 `INJURIES`, 출혈 단계는 `BLOOD_LOSS`, 상태 이상은 `STATUSES`에 있습니다.
+- 부위는 `BODY_PARTS`, 기능 저하는 `INJURIES`, 출혈의 단계(경상, 중상, 절단)는 `BLEEDING`, 피를 잃은 정도는 `BLOOD_LOSS`, 상태 이상은 `STATUSES`에 있습니다.
 - 새 상태 이상: `STATUSES.poison = { name: '독', seconds: 5, drain: 2, effects: { move: 0.9 } }`를 추가하고 `anatomy.afflict('poison')`으로 겁니다.
 - 보스는 `ENEMY_TYPES`에 `physique`와 방어구를 적으면 같은 규칙으로 다칩니다.
 
@@ -55,7 +62,7 @@
 
 | 바꾸고 싶은 것 | 고칠 곳 |
 |---|---|
-| 일어난 일마다 나오는 이펙트, 슬로우모션, 색 | `game/feedback.js` |
+| 일어난 일마다 나오는 이펙트, 색 | `game/feedback.js` |
 | 타격 자국의 모양 (스프라이트로 바꿀 때도) | `engine/effects.js`의 `Effects.marks.cut`, `pierce`, `blunt` |
 | 검 궤적의 모양 | `Effects.drawTrail`. 위치는 `Trail`이 공격의 `path`에서 계산합니다 |
 | 소리 | `game/sounds.js`. `cut`, `pierce`, `blunt`는 타격음에 겹칩니다 |
@@ -107,7 +114,7 @@
 
 ## 비 오는 밤 (`game/rain/`)
 보이기만 하고 판정에는 닿지 않습니다. `game/scenery.js`가 순서대로 부릅니다.
-- `street.js`: 구역마다 둘 소품의 표 `STREET`. `['lamp', 8, { side: -1 }]`처럼 종류, 가로 칸, 옵션을 적습니다. 새 구역은 표에 번호만 더하면 되고, 땅이 없는 자리의 소품은 저절로 빠집니다
+- `street.js`: 구역마다 둘 소품의 표 `STREET`. `['lamp', 8, { side: -1 }]`처럼 종류, 가로 칸, 옵션을 적습니다. 새 구역은 표에 번호만 더하면 되고, 땅이 없는 자리의 소품은 저절로 빠집니다. 위층에 둘 때는 `up` 옵션으로 높이를 정합니다
 - `props.js`: 소품 그림. `light.js`: 빛의 색과 세기(`LIGHTS`), 달빛(`MOON`), 그림자. `weather.js`: 비의 양과 세기(`RAIN`), 물 튀김, 안개, 바닥에 비친 모습
 - 밝은 불빛은 사람 키보다 높이 둡니다. 공격 예고의 금빛과 붉은빛, 미래의 푸른 잔상과 헷갈리지 않게 하려는 것이고 테스트가 지킵니다
 - 비와 물은 몸 위에, 공격 궤적과 예고와 HUD 아래에 그립니다
@@ -115,3 +122,9 @@
 - 점의 크기는 배경, 땅, 소품, 적이 모두 2칸입니다. 배경 그림은 `python3 tools/backgrounds/make_rain.py`로 다시 만듭니다. 간판 글자의 모양은 `hangul.json`에 있습니다
 - 빛의 방향은 하나입니다. 달은 늘 오른쪽 위에 있고(`MOON.side`), 윗면과 오른쪽 면이 밝고 왼쪽 면이 어둡습니다. 새로 그리는 것도 이 규칙을 따릅니다
 - 가로등과 간판의 빛은 시작할 때 `Lights.bake`가 땅과 벽과 소품의 점에 스며들게 합니다. 매 프레임에는 비에 번진 옅은 빛만 얹습니다
+
+## 음악
+곡은 `game/music.js`의 `SOUNDTRACK`에 이름으로 적습니다. 무엇이 흐를지는 `Soundtrack.choose`가 보스의 `music`(enemy-types.js), `stage.music`, `street` 순서로 정합니다. `stage.music = null`이면 조용합니다.
+
+- 음원은 곡의 마지막 `pad`초를 앞에, 첫 `pad`초를 뒤에 붙인 파일입니다. 그래서 압축 파일이어도 이음새가 없습니다.
+- `layers`에 길이와 박자가 같은 편곡을 여러 개 적으면 함께 흐르고, `rise`에 적은 보스의 남은 생명에서 다음 편곡으로 넘어갑니다.

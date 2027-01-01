@@ -84,12 +84,13 @@ const PLAYER_STATES = {
 
   // 패링: 처음 window초만 막는다. 그때까지 버튼을 누르고 있으면 방어로 이어지고, 뗐으면 무방비인 후딜
   parry: { allow: [], clip: p => [p.parrying ? 'parry' : 'parryMiss', p.parrying ? 0.03 : 0.12],
-    enter(p) { p.emit('parryStart'); },
+    enter(p) { p.shiftStance(); p.emit('parryStart'); },
     update: settleFeet,
     next: (p, time) => time <= p.parryWindow ? null : p.holdingGuard && time - p.parryWindow < 0.05 ? 'guard'
       : time >= p.character.parry.window + p.character.parry.recovery ? locomotion(p) : null },
   // 방어: 누르고 있는 동안 앞에서 온 공격을 받아낸다. 자세가 다 깎이면 무너진다
   guard: { allow: ['move', 'jump', 'dash', 'weave', 'attack'], lockFacing: true, clip: p => [Math.abs(p.vx) > 25 ? 'guardWalk' : 'guard', 0.08],
+    enter(p) { if (p.sinceStance > p.parryWindow + 0.1) p.shiftStance(); }, // 패링에서 이어졌으면 그 자세 그대로 버틴다
     exit(p) { p.parryRest = p.character.parry.rest; },
     next: p => p.holdingGuard && p.grounded && p.arms.held ? null : locomotion(p) },
   // 자동 파쿠르: 벽 끝을 잡고(hang) → 몸을 끌어올려(pull) 위에 선다
