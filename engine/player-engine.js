@@ -45,6 +45,8 @@ class PlayerEngine {
     this.abilities = new AbilitySet(this.character.abilities);
     this.dodge = null;      // 마지막 위빙 { dir 움직이는 방향, clip 동작, chain 몇 번째 연속 위빙인지, beat 몇 번째 동작인지 }
     this.sinceWeave = Infinity; // 마지막 위빙부터 지난 시간
+    this.stance = -1;        // 몇 번째 방어 자세인지 (guard.stances)
+    this.sinceStance = Infinity; // 방어 자세를 바꾼 뒤 지난 시간
     this.danger = null;     // 적의 공격이 닿기까지 남은 시간(초). 곧 닿을 공격이 없으면 null (전투 규칙이 알려준다)
     this.insight = 1;       // 외운 공격을 상대할 때 패링과 위빙의 판정 시간이 늘어나는 배율
     this.sinceDodge = Infinity; // 회피를 마지막으로 누른 뒤 지난 시간
@@ -135,7 +137,7 @@ class PlayerEngine {
     this.attackWait = wait(this.keys.attack, combat.buffer, this.attackWait);
     this.parryWait = wait(this.keys.guard, parry.buffer, this.parryWait);
     this.coyote = this.grounded ? jump.coyote : this.coyote - dt;
-    this.comboLeft -= dt; this.sinceWeave += dt;
+    this.comboLeft -= dt; this.sinceWeave += dt; this.sinceStance += dt;
     this.posture.update(dt * this.anatomy.scale('posture') * (this.guarding ? 0.3 : 1));
     this.safe = Math.max(0, this.safe - dt);
     this.abilities.update(dt, this);
@@ -228,6 +230,7 @@ class PlayerEngine {
     this.jumping = false;
     this.state.change(this, 'vault');
   }
+  shiftStance() { this.stance = (this.stance + 1) % this.character.guard.stances; this.sinceStance = 0; }
   // 방어 버튼: 누른 순간은 패링, 계속 누르고 있으면 방어. 방어를 막 풀었다면 방어만 된다
   tryParry() {
     if (!this.grounded || !this.arms.held) return;
@@ -297,6 +300,7 @@ class PlayerEngine {
     }
     if (wound.fatal) { this.die(dir, momentum); return true; }
     if (blocked) {
+      this.shiftStance();
       Body.push(this, dir * momentum * 0.5);
       this.emit('guard', { ...hit, text: wound.fractured ? wound.text : '' }); // 충격에 뼈가 부러졌을 때만 말로 알린다
       if (wound.fractured) this.emit('fracture', { height: this.h });
@@ -381,7 +385,7 @@ class PlayerEngine {
   // 지금 하는 동작. 관절 대신 프레임 그림을 쓰는 모델이 몇 번째 그림인지 고를 때 본다
   //   weapon 공격 판정이 있는 무기의 위치. length는 평소 길이에 대한 비율이고 음수면 반대쪽이다
   get acting() {
-    const { anim, action, rest } = this, out = { name: anim.name, time: anim.time, duration: anim.clips[anim.name].duration, grounded: this.grounded, sway: (this.sway ?? 0) * this.facing };
+    const { anim, action, rest } = this, out = { name: anim.name, time: anim.time, duration: anim.clips[anim.name].duration, grounded: this.grounded, sway: (this.sway ?? 0) * this.facing, stance: this.stance, stanceTime: this.sinceStance };
     if (!action) return out;
     const w = action.weapon(rest);
     return { ...out, attack: action.attack.id, phase: action.phase, progress: action.progress, weapon: { ...w, length: w.length / rest.length } };

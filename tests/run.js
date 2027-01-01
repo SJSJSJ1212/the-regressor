@@ -18,6 +18,7 @@ const { GameLoop, FrameStats, Snapshot, SecretCodes, TIME_SLIP, Input, TileMap, 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
 const HERO = Characters.get('regressor'), HEAVY = Characters.get('juggernaut'), PLAYER_COMBO = HERO.weapons[0].moveset.combo;
+const TWO = { ...HERO, weapons: [HERO.weapons[0], { weapon: WEAPONS.schoolSword, moveset: HERO.weapons[0].moveset }] }; // 무기를 둘 가진 캐릭터
 const make = (x = 200, y = 432, character = HERO) => { Input.clear(); return new PlayerEngine({ x, y }, character, KEYS); };
 const run = (p, map, seconds, each) => {
   for (let i = 0; i < Math.round(seconds / DT); i++) { if (each) each(p, i); p.update(DT, map); Input.endStep(); }
@@ -61,8 +62,8 @@ const jumpAt = when => (p, e, t) => { if (Math.abs(t - when) < DT / 2) press('Sp
 const flee = key => () => { Input.down[key] = true; };
 
 const fakeStorage = () => ({ data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } });
-const newWorld = () => {
-  const p = make(1200), e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 });
+const newWorld = character => {
+  const p = make(1200, 432, character), e = new Enemy(ENEMY_TYPES.clockKnight, { x: 1400, y: 432 });
   return { p, e, r: new Regression(p, [e]) };
 };
 
@@ -720,7 +721,7 @@ const tests = {
     assert.equal(p.state.name, 'parry'); assert(p.grounded); run(p, flat, 0.4); assert.equal(p.state.name, 'idle');
   },
   '무거운 무기와 맞부딪치면 약한 쪽이 무기를 놓치고, 다시 주울 수 있다'() {
-    const { p, e } = newWorld(); e.startAttack(ATTACKS.thrust); e.action.time = ATTACKS.thrust.windup + 0.05; p.x = 1290; p.swapWeapon(); press('KeyJ'); p.update(DT, arena); p.action.time = 0.14;
+    const { p, e } = newWorld(TWO); e.startAttack(ATTACKS.thrust); e.action.time = ATTACKS.thrust.windup + 0.05; p.x = 1290; p.swapWeapon(); press('KeyJ'); p.update(DT, arena); p.action.time = 0.14;
     resolveBattle(p, [e]); assert(!p.arms.held && p.arms.loose); assert.equal(p.state.name, 'recoil'); assert(e.action.landed && e.anatomy.unhurt, '서로 막혔다');
     Input.clear(); const l = p.arms.loose; for (let i = 0; i < 300; i++) l.update(DT, arena); assert(l.grounded && Math.abs(l.vx) < 40); assert(Math.abs(l.x - p.x) > 60 && Math.abs(l.x - p.x) < 380, `${l.x - p.x}px`); assert(Math.abs(Math.cos(l.angle)) < 0.1, '바닥에 눕는다');
     const q = make(l.x); q.arms = p.arms; press('KeyJ'); run(q, arena, 0.1); assert(q.arms.held && !q.arms.loose);
@@ -782,9 +783,9 @@ const tests = {
     const p = make(200, 432, HERO), q = make(200, 432, HEAVY); Body.push(p, 12000); Body.push(q, 12000); assert(p.vx > q.vx * 2);
   },
   '무기를 바꾸면 길이와 힘이 달라지고, 하나뿐이면 바뀌지 않는다'() {
-    const p = make(); assert(p.swapWeapon()); assert.equal(p.arms.held, WEAPONS.schoolSword);
-    const slash = (swap, d) => fight(d, (q, e, t) => { e.cooldown = 9; if (!swap && t < DT / 2) q.swapWeapon(); if (Math.abs(t - 0.1) < DT / 2) press('KeyJ'); }, { seconds: 0.6 }).e.anatomy.hits;
-    const far = [...Array(60).keys()].map(i => 100 + i).find(d => !slash(false, d)); assert(slash(true, far), '롱소드가 더 멀리 닿는다');
+    assert.equal(HERO.weapons.length, 1, '회귀자는 하얀 한손검 하나만 쓴다'); const p = make(200, 432, TWO); assert(p.swapWeapon()); assert.equal(p.arms.held, WEAPONS.schoolSword);
+    const slash = (swap, d) => fight(d, (q, e, t) => { e.cooldown = 9; if (!swap && t < DT / 2) q.swapWeapon(); if (Math.abs(t - 0.1) < DT / 2) press('KeyJ'); }, { seconds: 0.6, character: TWO }).e.anatomy.hits;
+    const far = [...Array(60).keys()].map(i => 100 + i).find(d => !slash(false, d)); assert(slash(true, far), '하얀 한손검이 더 멀리 닿는다');
     const r = newWorld(); r.p.arms.drop(0, 0, 1, 5000); assert(!r.p.swapWeapon() && !r.p.arms.held, '놓친 동안에는 못 바꾼다');
     const q = make(200, 432, HEAVY); assert(!q.swapWeapon()); assert.equal(q.arms.held, WEAPONS.greatsword);
     p.reset(); assert.equal(p.arms.held, WEAPONS.longsword);
@@ -811,7 +812,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     assert.equal(s.experience(ENEMY_TYPES.clockKnight, ATTACKS.slam), ''); assert.equal(l.level('clockKnight_slam'), 0);
   },
   '회귀하면 바꾼 무기와 회피 상태도 세이브 시점으로 돌아간다'() {
-    const { p, r } = newWorld(); p.swapWeapon(); p.update(DT, arena); r.save(); const saved = JSON.stringify(p);
+    const { p, r } = newWorld(TWO); p.swapWeapon(); p.update(DT, arena); r.save(); const saved = JSON.stringify(p);
     Input.clear(); p.swapWeapon(); p.danger = 0.1; press('KeyL'); p.update(DT, arena); p.evade(); p.posture.hit(30); r.regress(); assert.equal(JSON.stringify(p), saved); assert.equal(p.arms.held, WEAPONS.schoolSword); assert(!p.invincible);
   },
   '맞고 버틴 직후에도 무적이 아니다'() {
@@ -1356,7 +1357,19 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     for (const name of Object.keys(HERO.look.clips)) if (!name.startsWith('cut')) assert(name === 'idle' || name === 'vault' || HERO_MOTIONS[name], `그림이 없는 동작 ${name}`);
     for (let i = 0; i < 8; i++) check(`idle ${i}`, { name: 'idle', time: (i + 0.5) / 8 }, true);
     for (const [name, m] of Object.entries(HERO_MOTIONS)) m.frames.forEach((f, i) => check(`${name} ${i}`, { name, time: m.gait ? (i + 0.5) / m.frames.length : (i + 0.5) / m.fps, duration: 1 }, !m.air && name !== 'dash' && !(name === 'run' && i % 4 === 3)));
+    for (const name of ['guard', 'guardWalk', 'parry']) for (let stance = 0; stance < 4; stance++) for (const stanceTime of [0, 0.05, 1]) check(`${name} 자세 ${stance} ${stanceTime}`, { name, stance, stanceTime, time: 0.2 }, true);
     for (let q = 0; q < 4; q++) check(`공중제비 ${q}`, { name: 'vault' }, false, { spin: q * Math.PI / 2 });
+  },
+  '방어는 할 때마다 네 자세를 차례로 바꾸고, 패링에서 이어진 방어는 그 자세 그대로다'() {
+    const p = make(), seen = []; for (let i = 0; i < 5; i++) { press('KeyK'); run(p, flat, 0.3); assert(p.guarding); seen.push(p.drawing.act.stance); Input.clear(); run(p, flat, 0.6); } assert.equal(seen.join(), '0,1,2,3,0');
+    const { p: q, e } = newWorld(); q.facing = 1; press('KeyK'); run(q, flat, 0.3); const was = q.stance; q.takeHit({ ...tap(), dir: -1 }); assert(q.stance !== was, '막아 낼 때마다 바뀐다');
+    const S = heroSheet, white = S.color('#fcf6f9'), pictures = new Set(); let blades = 0;
+    for (const name of ['guard', 'guardWalk', 'parry']) for (let stance = 0; stance < 4; stance++) for (const stanceTime of [0, 0.05, 0.2, 0.8]) {
+      HERO.look.draw({}, 0, 0, 1, {}, { weapon: WEAPONS.longsword, act: { name, stance, stanceTime, time: 0.2, duration: 1 } }); let n = 0, sum = 0; S.each(c => { n++; if (c === white) blades++; sum = (sum * 31 + c + n) >>> 0; return c; }); assert(blades > 0); assert.equal(S.y1, S.oy - 1, `${name} ${stance}: 발`);
+      if (name === 'guard' && stanceTime === 0.2) pictures.add(sum);
+    }
+    assert.equal(pictures.size, 4); assert(e);
+    assert.equal(CHARACTER_DEFAULTS.guard.stances, 1);
   },
   '4연타는 모든 장에서 얼굴과 검 길이가 그대로이고, 검기는 판정이 닿는 곳까지 뻗는다'() {
     const S = heroSheet, head = HeroArt.get('head'), ground = S.oy - 1, face = [], held = HeroRig.held; let sword = null;
@@ -1393,9 +1406,9 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
   },
   '주인공은 팔다리나 무기를 잃은 모습, 다른 무기, 잔상도 그린다'() {
     const S = heroSheet, draw = extra => { HERO.look.draw({}, 0, 0, 1, {}, { weapon: WEAPONS.longsword, act: { name: 'idle' }, ...extra }); let n = 0; S.each(c => { n++; return c; }); return n; };
-    const whole = draw(), blue = S.color('#71d6f8'), sees = c => { let found = false; S.each(v => { found ||= v === c; return v; }); return found; };
-    draw(); assert(sees(blue)); assert(draw({ weapon: null }) < whole); assert(!sees(blue), '빈손');
-    draw({ missing: { leftArm: true } }); assert(sees(S.color('#a3262b')) && sees(blue), '한 팔로 검을 든다'); draw({ weapon: WEAPONS.schoolSword }); assert(sees(S.color(WEAPONS.schoolSword.look.blade)));
+    const whole = draw(), blade = S.color('#fcf6f9'), sees = c => { let found = false; S.each(v => { found ||= v === c; return v; }); return found; };
+    draw(); assert(sees(blade) && !sees(S.color('#71d6f8')), '검은 하얗고 푸른 검은 없다'); assert(draw({ weapon: null }) < whole); assert(draw({ weapon: null }) < whole - 200, '빈손');
+    draw({ missing: { leftArm: true } }); assert(sees(S.color('#a3262b')) && sees(blade), '한 팔로 검을 든다'); draw({ weapon: WEAPONS.schoolSword }); assert(sees(S.color(WEAPONS.schoolSword.look.blade)));
     draw({ tint: '#a9dcff' }); S.each(c => { assert.equal(c, S.color('#a9dcff')); return c; });
     const p = make(); press('KeyJ'); run(p, flat, 0.12); const { act } = p.drawing; assert.equal(act.attack, 'slash1'); assert.equal(act.phase, 'active'); assert(Number.isFinite(act.weapon.length));
   },
