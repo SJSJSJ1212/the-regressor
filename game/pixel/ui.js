@@ -74,12 +74,14 @@ const PixelHud = {
     PixelUI.bar(ctx, x - w / 2, y, w, 4, posture.broken ? 1 : 1 - posture.ratio, posture.broken ? BAR.broken : BAR.posture, { middle: true });
   },
   drawBody(ctx, anatomy) {
-    PixelUI.panel(ctx, 16, 12, 196, 156);
-    this.figure(ctx, anatomy, 30, 66, 4);
-    this.drawBlood(ctx, 30, 146, 168, anatomy);
     const list = [...anatomy.conditions];
     if (anatomy.bleeding > 0) list.unshift('출혈 중');
-    list.slice(0, 3).forEach((text, i) => PixelUI.text(ctx, text, 82, 86 + i * 22, { font: PIXEL_FONT.small, color: UI.warn }));
+    const shown = list.slice(0, 3);
+    ctx.font = PIXEL_FONT.small;
+    PixelUI.panel(ctx, 16, 12, Math.max(196, 84 + pixelSnap(Math.max(0, ...shown.map(t => ctx.measureText(t).width)))), 156); // 부상이 길면 창도 넓어진다
+    this.figure(ctx, anatomy, 30, 66, 4);
+    this.drawBlood(ctx, 30, 146, 168, anatomy);
+    shown.forEach((text, i) => PixelUI.text(ctx, text, 82, 86 + i * 22, { font: PIXEL_FONT.small, color: UI.warn }));
   },
   drawStatus(ctx, w, status) {
     ctx.save();
@@ -91,7 +93,9 @@ const PixelHud = {
       PixelUI.text(ctx, 'HIT', w - 92, 72);
       ctx.globalAlpha = 1;
     }
-    if (this.messageTime) { ctx.globalAlpha = Math.min(1, this.messageTime * 3); PixelUI.text(ctx, this.message, w / 2, 130, { align: 'center', color: UI.gold }); }
+    if (this.messageTime) { ctx.globalAlpha = Math.min(1, this.messageTime * 3); ctx.font = PIXEL_FONT.big; const wide = pixelSnap(ctx.measureText(this.message).width / 2) * 2 + 40;
+      PixelUI.rect(ctx, w / 2 - wide / 2, 102, wide, 40, UI.panel); PixelUI.rect(ctx, w / 2 - wide / 2, 140, wide, 2, UI.frame); // 달과 간판 위에서도 읽히게
+      PixelUI.text(ctx, this.message, w / 2, 130, { align: 'center', color: UI.gold }); }
     ctx.restore();
   },
   label(ctx, text, x, y, size, color) { PixelUI.text(ctx, text, x, y, { font: size > 40 ? PIXEL_FONT.huge : PIXEL_FONT.small, align: 'center', color }); },

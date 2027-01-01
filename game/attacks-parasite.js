@@ -38,16 +38,16 @@ function vineString(id, name, beats, { range = { min: 0, max: 395 }, recovery = 
 }
 
 Object.assign(ATTACKS, {
-  // ── 1페이즈: 박자를 배운다. 촉수의 수가 곧 찌르는 횟수다 ──
-  vineThrust: vineString('vineThrust', '촉수 찌르기', [[0.78, 'front', -58]], { recovery: 1.4, damage: 1.3, last: { canStep: true } }), // 밟고 넘을 수 있는 하나뿐인 촉수
-  vineTwin: vineString('vineTwin', '두 갈래 찌르기', [[0.66, 'front', -64], [0.5, 'front', -50]]),
-  vineTriple: vineString('vineTriple', '세 갈래 찌르기', [[0.66, 'front', -64], [0.46, 'front', -50], [0.46, 'front', -60]]),
-  vineQuad: vineString('vineQuad', '네 갈래 찌르기', [[0.66, 'front', -64], [0.42, 'front', -50], [0.42, 'front', -60], [0.66, 'front', -56]], { recovery: 1.5 }), // 셋, 그리고 한 박자 쉬고 하나
-  vineCross: vineString('vineCross', '앞뒤 찌르기', [[0.72, 'front', -60], [0.6, 'back'], [0.56, 'front', -54], [0.6, 'back']], { range: { min: 60, max: 395 }, recovery: 1.45 }), // 앞, 뒤, 앞, 뒤
+  // ── 1페이즈: 박자를 배운다. 촉수의 수가 곧 찌르는 횟수다. 배우는 동안의 실수는 덜 아프고, 페이즈가 오를수록 아파진다 ──
+  vineThrust: vineString('vineThrust', '촉수 찌르기', [[0.78, 'front', -58]], { recovery: 1.4, damage: 0.95, last: { canStep: true } }), // 밟고 넘을 수 있는 하나뿐인 촉수
+  vineTwin: vineString('vineTwin', '두 갈래 찌르기', [[0.66, 'front', -64], [0.5, 'front', -50]], { damage: 0.72 }),
+  vineTriple: vineString('vineTriple', '세 갈래 찌르기', [[0.66, 'front', -64], [0.46, 'front', -50], [0.46, 'front', -60]], { damage: 0.72 }),
+  vineQuad: vineString('vineQuad', '네 갈래 찌르기', [[0.66, 'front', -64], [0.42, 'front', -50], [0.42, 'front', -60], [0.66, 'front', -56]], { recovery: 1.5, damage: 0.72 }), // 셋, 그리고 한 박자 쉬고 하나
+  vineCross: vineString('vineCross', '앞뒤 찌르기', [[0.72, 'front', -60], [0.6, 'back'], [0.56, 'front', -54], [0.6, 'back']], { range: { min: 60, max: 395 }, recovery: 1.45, damage: 0.8 }), // 앞, 뒤, 앞, 뒤
 
   // ── 2페이즈: 촉수마다 박자가 다르다. 리듬을 외운다 ──
-  vineRhythm: vineString('vineRhythm', '엇박 찌르기', [[0.58, 'front', -62], [0.36, 'front', -50], [0.64, 'front', -58], [0.36, 'front', -64], [0.36, 'front', -52], [0.66, 'under']], { recovery: 1.5 }), // 둘, 셋, 그리고 발밑
-  vineWaltz: vineString('vineWaltz', '세 박자 찌르기', [[0.58, 'front', -60], [0.38, 'front', -52], [0.38, 'front', -62], [0.62, 'back'], [0.47, 'front', -52], [0.38, 'front', -62]], { range: { min: 40, max: 395 }, recovery: 1.5 }), // 하나둘셋, 하나둘셋
+  vineRhythm: vineString('vineRhythm', '엇박 찌르기', [[0.58, 'front', -62], [0.36, 'front', -50], [0.64, 'front', -58], [0.36, 'front', -64], [0.36, 'front', -52], [0.66, 'under']], { recovery: 1.5, damage: 0.85 }), // 둘, 셋, 그리고 발밑
+  vineWaltz: vineString('vineWaltz', '세 박자 찌르기', [[0.58, 'front', -60], [0.38, 'front', -52], [0.38, 'front', -62], [0.62, 'back'], [0.47, 'front', -52], [0.38, 'front', -62]], { range: { min: 40, max: 395 }, recovery: 1.5, damage: 0.85 }), // 하나둘셋, 하나둘셋
   vineBelow: vineString('vineBelow', '땅속 추적', [[0.72, 'under'], [0.46, 'under'], [0.46, 'under'], [0.62, 'back']], { range: { min: 150, max: 560 }, recovery: 1.3 }), // 멀리 달아난 상대를 따라온다
 
   // ── 3페이즈: 촉수와 본체가 함께 덤빈다 ──

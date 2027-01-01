@@ -63,7 +63,8 @@ function parryAttack(player, enemy) {
   const blow = blowFrom(enemy, player, player.origin, -dir, enemy.swingMomentum, enemy.type);
   a.landed = true;
   const momentum = enemy.swingMomentum, { parry } = player.character;
-  Events.emit('parry', { x: player.origin.x + dir * 34, y: player.origin.y - 58, dir, hitStop: parry.hitStop });
+  const more = !!a.attack.follow && !!enemy.type.relentless; // 아직 이어지는 공격: 짧게 멈춰 박자를 지킨다
+  Events.emit('parry', { x: player.origin.x + dir * 34, y: player.origin.y - 58, dir, more, hitStop: parry.hitStop * (more ? 0.6 : 1) });
   player.parried(-dir, momentum, attackValue(a.attack, 'posture'), blow);
   enemy.parried(dir, momentum, player.arms.held.hardness, parry);
 }
@@ -95,7 +96,7 @@ function weaveAttack(player, enemy) {
   if (!player.evading || !a || a.attack.canWeave === false || !a.hits(enemy.origin, enemy.facing, player)) return;
   a.landed = true;
   learnFrom(enemy);
-  player.evade();
+  player.evade(!!a.attack.follow);
 }
 
 // 위빙할 수 있는 공격이 몇 초 뒤에 닿는지. 회피 버튼이 대시와 위빙을 고르는 데 쓴다

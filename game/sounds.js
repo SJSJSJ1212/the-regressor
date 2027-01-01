@@ -44,6 +44,7 @@ const SOUNDS = {
   groundHit: [crack('sine', 84, 30, 0.24, 0.8), crack('noise', 480, 80, 0.2, 0.6), layer('noise', 2200, 900, 0.16, 0.12, 0.05)],           // 땅을 친 뒤 돌조각이 구른다
   enemyReady: [layer('triangle', 620, 640, 0.07, 0.16), layer('triangle', 470, 480, 0.09, 0.16, 0.1)], // 시계 초침
   enemyTell: [layer('triangle', 2100, 2300, 0.05, 0.2), layer('triangle', 3150, 3150, 0.07, 0.08, 0.02)], // 휘두르기 직전의 번뜩임
+  enemyTellRed: [layer('sawtooth', 980, 740, 0.09, 0.16), layer('triangle', 1480, 1110, 0.12, 0.2)], // 막을 수 없는 공격의 번뜩임. 낮고 거칠어 귀로도 구분된다
   scrape: [layer('noise', 700, 220, 0.12, 0.45), layer('sine', 80, 50, 0.1, 0.3)], // 땅을 긁는 발
   bossPhase: [layer('sine', 98, 92, 1.8, 0.8), layer('triangle', 147, 220, 0.9, 0.35), layer('noise', 300, 1800, 0.5, 0.35)], // 다시 울리는 종
   enemySwing: [whoosh('noise', 420, 2000, 0.17, 0.85), whoosh('sawtooth', 95, 50, 0.17, 0.18)],

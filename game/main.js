@@ -224,9 +224,17 @@ function update(dt) {
     if (fallen && !player.dead && !player.has('regression')) player.die(1);
     const hurry = player.dead && player.has('regression') && Input.wasPressed(...KEYS.regress); // 쓰러진 뒤 U: 기다리지 않는다
     if ((fallen && player.has('regression')) || hurry || player.deadTime > deathTime()) regress();
-    else camera.update(stage.scene ? { ...stage.scene.origin, w: 0, h: 0, facing: 0 } : player, level, dt);
+    else if (stage.scene) camera.update({ ...stage.scene.origin, w: 0, h: 0, facing: 0 }, level, dt);
+    else camera.update(player, level, dt, rival());
   }
   Input.endStep();
+}
+
+// 지금 싸우는 상대까지의 가로 거리. 여럿이면 공격하는 적, 그다음은 가까운 적. 없으면 null (카메라가 둘의 가운데를 비춘다)
+function rival() {
+  const gap = e => e.origin.x - player.origin.x, rank = e => Math.abs(gap(e)) - (e.action ? 300 : 0) - (e.type.boss ? 1000 : 0);
+  const foes = enemies.filter(e => e.state !== 'dead' && e.state !== 'idle' && !e.absent && Math.abs(gap(e)) < 620 && Math.abs(e.origin.y - player.origin.y) < 220);
+  return foes.length ? gap(foes.reduce((a, b) => rank(b) < rank(a) ? b : a)) : null;
 }
 
 // 마지막 보스를 쓰러뜨렸다: 짧은 마무리와 플레이 기록
@@ -307,6 +315,7 @@ function render(alpha) {
   Scenery.drawForeground(ctx, camX, camY, level);
   Scenery.drawVignette(ctx);
   if ((slow.active && !slow.quiet) || player.timeSlip) Hud.drawSlow(ctx, VIEW_W, VIEW_H);
+  if (!player.dead) Hud.drawPain(ctx, VIEW_W, VIEW_H, player.anatomy.bloodRatio, calmMotion.matches);
   Hud.drawBlur(ctx, VIEW_W, VIEW_H, player.dead ? 0 : player.anatomy.blur, calmMotion.matches);
   Hud.drawDeathFade(ctx, VIEW_W, VIEW_H, Math.max((player.deadTime - 0.6) / 0.5, 0));
   if (!player.has('regression')) Hud.drawGameOver(ctx, VIEW_W, VIEW_H, (player.deadTime - 0.8) / 0.4);

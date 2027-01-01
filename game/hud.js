@@ -3,6 +3,7 @@ const Hud = {
   message: '', messageTime: 0, // 잠깐 떴다 사라지는 안내
   rewind: 0,                   // 회귀 연출이 남은 시간
   recall: 0,                   // 전투 회귀의 암전이 걷히는 남은 시간
+  pain: 0, painTime: 0.35,     // 맞은 순간 화면 가장자리가 붉어지는 남은 시간과 전체 시간
   cut: 0, cutTime: 0.75,       // 팔이 뜯긴 순간의 연출이 남은 시간과 전체 시간
   combo: 0, comboTime: 0,      // 연속으로 맞힌 횟수
   addCombo() { this.combo = this.comboTime > 0 ? this.combo + 1 : 1; this.comboTime = 1.2; },
@@ -10,12 +11,13 @@ const Hud = {
   told: '', key: '', toldTime: 0, // 화면 아래의 이야기와 조작 안내
   tell(text = '', key = '') { this.told = text; this.key = key; this.toldTime = 6.5; },
   bossShown: 1,                // 보스 생명 표시가 천천히 줄어드는 자국
-  reset() { this.bossShown = 1; this.toldTime = this.messageTime = this.recall = this.rewind = this.comboTime = this.cut = 0; },
+  reset() { this.bossShown = 1; this.toldTime = this.messageTime = this.recall = this.rewind = this.comboTime = this.cut = this.pain = 0; },
   update(dt) {
     this.messageTime = Math.max(0, this.messageTime - dt);
     this.toldTime = Math.max(0, this.toldTime - dt);
     this.recall = Math.max(0, this.recall - dt);
     this.cut = Math.max(0, this.cut - dt);
+    this.pain = Math.max(0, this.pain - dt);
     this.rewind = Math.max(0, this.rewind - dt);
     this.comboTime = Math.max(0, this.comboTime - dt);
   },
@@ -145,6 +147,14 @@ const Hud = {
     if (anatomy.bleeding > 0) list.unshift('출혈 중');
     list.slice(0, 4).forEach((text, i) => ctx.fillText(text, 58, 14 + i * 19));
     ctx.restore();
+  },
+  // 맞은 순간과, 피가 얼마 남지 않았을 때(30% 아래) 화면 가장자리가 붉어진다. 눈을 몸 상태 창으로 돌리지 않아도 안다
+  drawPain(ctx, w, h, blood, calm) {
+    const low = blood < 0.3 ? (0.3 - blood) / 0.3 * (calm ? 0.24 : 0.2 + 0.08 * Math.sin(performance.now() / 190)) + 0.08 : 0, amount = Math.max(0.36 * (this.pain / this.painTime) ** 1.5, low);
+    if (amount <= 0) return;
+    const g = ctx.createRadialGradient(w / 2, h / 2, h * 0.42, w / 2, h / 2, w * 0.6);
+    g.addColorStop(0, 'rgba(170,20,24,0)'); g.addColorStop(1, `rgba(170,20,24,${amount})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   },
   // 머리를 세게 맞으면 눈앞이 어두워진다
   drawBlur(ctx, w, h, amount, calm) {

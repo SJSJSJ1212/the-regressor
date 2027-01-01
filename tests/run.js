@@ -238,6 +238,25 @@ const tests = {
     t.x = 99999; for (let i = 0; i < 600; i++) cam.update(t, map, DT);
     assert(cam.x <= map.width - 1280 && cam.y <= map.height - 720);
   },
+  '카메라: 싸울 때는 상대와의 가운데를 비추고, 제자리 점프에는 위아래로 흔들리지 않는다'() {
+    const map = buildLevel(), t = { x: 3000, y: 700, w: 30, h: 90, facing: 1, grounded: true }, settle = (cam, foe) => { for (let i = 0; i < 480; i++) cam.update(t, map, DT, foe); return cam.x; };
+    const cam = new Camera(1280, 720); cam.snap(t, map); const right = settle(cam, 300); t.facing = -1; assert(Math.abs(settle(cam, 300) - right) < 1, '돌아서도 그대로'); assert(settle(cam, -300) < right - 250);
+    const y = cam.y; t.grounded = false; t.y = 600; settle(cam, null); assert.equal(cam.y, y, '점프'); t.y = 250; settle(cam, null); assert(cam.y < y - 100, '높이 오르면 따라간다'); t.y = 800; settle(cam, null); assert(cam.y >= y, '떨어지면 따라간다');
+  },
+  '연속 공격의 한 대를 맞아도 다음 타 전에 몸이 풀린다'() {
+    const all = Object.values(ENEMY_TYPES).flatMap(t => t.attacks.flatMap(a => { const out = []; for (; a.follow; a = a.follow) out.push([t, a]); return out; })); assert(all.length > 20);
+    for (const [type, a] of all) {
+      const p = make(); p.takeHit({ ...blow('leftLeg', { weapon: { ...type.weapon, power: 0.1 } }), attack: { ...a, posture: 0 } }); assert(p.state.is('hurt'));
+      assert(p.stunTime <= a.follow.windup - 0.15, `${a.id} ${p.stunTime}`);
+    }
+  },
+  '연속 공격은 첫 타에서만 세 번 느려지고, 그 뒤로는 닿기 직전에만 느려진다'() {
+    const l = new AttackLearning(null, 'L', LEARNING_STAGES), slow = new SlowMotion(), s = new LearningSystem(l, slow, ENEMY_TYPES), count = linked => {
+      const e = new Enemy(ENEMY_TYPES.parasiteTree, { x: 1400, y: 432 }), p = make(1200); l.levels.parasiteTree_vineTwin = 10; e.startAttack(ATTACKS.vineTwin, p); e.action.linked = linked; let slowed = 0, seen = 0;
+      for (; e.action.phase !== 'recovery'; e.action.time += DT) { const was = e.action.seen; slow.clear(); s.update([e], p); if (slow.active) slowed++; if (e.action.seen !== was) seen++; } return [slowed, seen]; };
+    assert.deepEqual(count(false), [3, 3]); assert.deepEqual(count(true), [1, 3], '미래는 똑같이 보인다');
+    l.levels.swordsman_chop = l.levels.parasiteTree_treeSlam = 2; assert(s.experience(ENEMY_TYPES.swordsman, ATTACKS.chop).includes("'내려베기'가 ")); l.levels.gatekeeper_bossCharge = 2; assert(s.experience(ENEMY_TYPES.gatekeeper, ATTACKS.bossCharge).includes("'시침 돌진'이 "));
+  },
   '맵의 줄 길이와 동작 데이터가 올바르다'() {
     LEVEL_SECTIONS.forEach((s, i) => { assert.equal(s.length, 14); s.forEach((r, j) => assert.equal(r.length, 20, `구역 ${i + 1}, ${j + 1}번째 줄`)); });
     assert.equal(buildLevel().rows.length, LEVEL_ROWS);

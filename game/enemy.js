@@ -84,7 +84,7 @@ class Enemy {
       if (before === 'active' && this.action.phase === 'recovery') {
         if (this.action.attack.sprout) Events.emit('vineReturn', { ...Combat.segment(Combat.pathAt(this.action.attack, 1), this.origin, this.facing), attack: this.action.attack });
         if (this.action.attack.follow) { // 연속 공격은 빈틈 없이 이어지고, 앞의 한 대라도 맞혔으면 빈틈을 감춘다
-          const { scored } = this.action; this.startAttack(this.action.attack.follow, player); this.action.scored = scored; return this.settle(dt, map);
+          const { scored } = this.action; this.startAttack(this.action.attack.follow, player); this.action.scored = scored; this.action.linked = true; return this.settle(dt, map);
         }
         const { attack } = this.action, ground = attackValue(attack, 'stun') === 'heavy' && Combat.groundHit(attack, this.origin, this.facing);
         if (ground) Events.emit('groundHit', { ...ground, feel: HitFeel.of(attack) });

@@ -30,12 +30,13 @@ class SoundPlayer {
     try { this.storage.setItem('regressor.muted', this.muted ? '1' : '0'); } catch { /* 이번 실행 동안만 */ }
   }
   // pitch 음높이 배율, gain 크기 배율, stretch 길이 배율 (휘두르는 시간에 맞출 때)
-  play(name, { pitch = 1, gain = 1, stretch = 1 } = {}) {
+  // pan 왼쪽 -1 ~ 오른쪽 1
+  play(name, { pitch = 1, gain = 1, stretch = 1, pan = 0 } = {}) {
     if (!this.audio || this.muted || !this.recipes[name]) return;
     const vary = pitch * (0.94 + Math.random() * 0.12); // 반복해도 기계적으로 들리지 않게
-    for (const l of this.recipes[name]) this.playLayer({ ...l, gain: l.gain * gain, time: l.time * stretch, delay: (l.delay ?? 0) * stretch }, vary);
+    for (const l of this.recipes[name]) this.playLayer({ ...l, gain: l.gain * gain, time: l.time * stretch, delay: (l.delay ?? 0) * stretch, pan }, vary);
   }
-  playLayer({ wave, from, to, time, gain, delay = 0, rise }, pitch) {
+  playLayer({ wave, from, to, time, gain, delay = 0, rise, pan = 0 }, pitch) {
     const a = this.audio, start = a.currentTime + delay, end = start + time, amp = a.createGain();
     let source, target;
     if (wave === 'noise') {
@@ -53,7 +54,10 @@ class SoundPlayer {
     amp.gain.setValueAtTime(0.0001, start);
     amp.gain.exponentialRampToValueAtTime(gain, start + (rise === undefined ? Math.min(0.012, time / 4) : Math.max(0.001, time * rise)));
     amp.gain.exponentialRampToValueAtTime(0.0001, end);
-    amp.connect(this.out);
+    if (pan && a.createStereoPanner) {
+      const side = a.createStereoPanner(); side.pan.value = pan;
+      amp.connect(side).connect(this.out);
+    } else amp.connect(this.out);
     source.start(start); source.stop(end + 0.02);
   }
 }

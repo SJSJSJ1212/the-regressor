@@ -1,4 +1,5 @@
 // 적의 판단. 성격은 전부 데이터(enemy-types.js, 보스는 phases)에서 온다:  언제 다가가고, 돌아서고, 어떤 공격을 할지 정한다. (몸의 움직임은 enemy.js)
+const WAIT_RANGE = 165; // 차례를 기다리는 거리(px). 겹쳐 서서 예고를 가리지 않게
 const EnemyAI = {
   decide(e, player, dt, crowded = false) {
     const dx = (player.x + player.w / 2) - e.origin.x, distance = Math.abs(dx);
@@ -25,7 +26,8 @@ const EnemyAI = {
       return;
     }
     e.turning = 0;
-    const next = e.origin.x + side * 10, { keepAway = 0, closeRange } = e.tactics;
+    const { keepAway = 0 } = e.tactics, closeRange = crowded ? Math.max(e.tactics.closeRange, WAIT_RANGE) : e.tactics.closeRange; // 다른 적이 공격하는 동안에는 한 걸음 밖에서 차례를 기다린다
+    const next = e.origin.x + side * 10;
     if (distance < keepAway) { // 궁수, 창병, 자객은 물러나며 자기 거리를 만든다
       if (Math.abs(e.origin.x - side * 10 - e.home) < e.type.territory) e.want = -side * e.speed;
     } else if (distance > closeRange && Math.abs(next - e.home) < e.type.territory) e.want = side * e.speed;

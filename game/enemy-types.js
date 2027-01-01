@@ -132,7 +132,7 @@ const ENEMY_TYPES = {
   // 1 촉수의 수만큼 찌른다 → 2 촉수마다 다른 박자 → 3 촉수와 본체가 함께. 붙잡기는 모든 페이즈에 가끔 나온다
   parasiteTree: {
     name: '기생목', title: '도시를 삼킨 뿌리', style: '보스', boss: true, w: 84, h: 168,
-    physique: { health: 100, durability: { head: 400, torso: 490, arm: 190, leg: 240 }, boneStrength: 3, cutResistance: 1, severResistance: 20,
+    physique: { health: 100, durability: { head: 260, torso: 315, arm: 135, leg: 170 }, boneStrength: 3, cutResistance: 1, severResistance: 20,
       bleedingResistance: 60, impactResistance: 1.4, weight: 900, agility: 1, recoverySpeed: 1.3 },
     injuries: ROOTED, // 다쳐도 느려지지 않는다. 몸으로 외운 박자가 싸움 도중에 바뀌면 안 된다
     weapon: WEAPONS.vine, strength: 8, grip: 400000, // 촉수는 손에서 놓칠 수 없다
@@ -141,7 +141,7 @@ const ENEMY_TYPES = {
     parryStun: 1.2, vaultStun: 1, clashStun: 0.5,
     speed: 105, sight: 1100, territory: 1200, closeRange: 235, turnTime: 0.3, cooldown: [0.7, 0.35],
     relentless: true,
-    posture: { max: 320, delay: 3, recover: 9, breakTime: 3 },
+    posture: { max: 230, delay: 3, recover: 9, breakTime: 3 },
     rest: { x: 20, y: -70, angle: FRONT, length: 60 }, dropped: { x: 20, y: -10, angle: FRONT, length: 60 },
     entrance: { seconds: 4.2, again: 1.3, beats: [{ at: 0.12, emit: 'rootCrack' }, { at: 0.26, emit: 'rootCrack' }, { at: 0.4, emit: 'rootBurst' }, { at: 0.56, emit: 'rootBurst' }, { at: 0.72, emit: 'rootRoar' }] },
     dying: { seconds: 5, beats: [0.1, 0.22, 0.34, 0.45, 0.55].map(at => ({ at, emit: 'wither' })).concat({ at: 0.68, emit: 'treeCollapse' }, { at: 0.8, emit: 'wither' }) },

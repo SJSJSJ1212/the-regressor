@@ -1,5 +1,6 @@
 // 게임에서 일어난 일 → 소리와 이펙트. 느낌을 바꾸고 싶으면 이 파일을 수정한다.
 const PARRY_SLOW = { scale: 0.25, seconds: 0.18 }; // 패링 성공 순간의 슬로우모션 (모든 적 공통)
+const PARRY_LINK = { scale: 0.45, seconds: 0.07 }; // 아직 이어지는 연속 공격을 튕겨 냈을 때. 짧아야 다음 박자를 놓치지 않는다
 const STEP_SLOW = { scale: 0.3, seconds: 0.12 };   // 공격을 밟은 순간
 const WOUND_SOUNDS = ['hit', 'hitHeavy', 'hurt', 'death']; // 상처의 종류(베기, 찌르기, 때리기) 소리를 겹치는 일
 const KILL_SLOW = { scale: 0.35, seconds: 0.2, ease: 0.12, quiet: true };     // 적을 쓰러뜨린 순간
@@ -14,11 +15,20 @@ const Feedback = {
   init(sound, slow, hitStop, shake) {
     this.slow = slow; this.shake = shake; this.hitStop = hitStop;
     Events.on((name, data) => {
-      sound.play(name, this.voice(data));
-      if (WOUND_SOUNDS.includes(name) && data.feel) sound.play(data.feel.edge, this.voice(data)); // 베는 소리, 꿰뚫는 소리, 둔탁한 소리를 겹친다
+      const voice = this.placed(data, this.voice(data));
+      if (name === 'parry') { this.streak = this.streakTime > 0 ? Math.min(this.streak + 1, 6) : 0; this.streakTime = 1.6; voice.pitch = (voice.pitch ?? 1) * (1 + 0.055 * this.streak); } // 이어서 튕겨 낼수록 맑게 올라간다
+      sound.play(name === 'enemyTell' && data.red ? 'enemyTellRed' : name, voice);
+      if (WOUND_SOUNDS.includes(name) && data.feel) sound.play(data.feel.edge, voice); // 베는 소리, 꿰뚫는 소리, 둔탁한 소리를 겹친다
       hitStop.start(data?.hitStop, data?.target); // 히트스톱은 공격 데이터가 정한다
       if (this[name]) this[name](data);
     });
+  },
+  streak: 0, streakTime: 0, // 이어서 패링한 횟수와, 이어졌다고 보는 남은 시간
+  // 소리가 난 쪽을 귀로 알 수 있게 좌우로 나누고, 화면 밖의 소리는 줄인다
+  placed(data, voice) {
+    if (!Number.isFinite(data?.x)) return voice;
+    const gap = data.x - player.origin.x, far = clamp((Math.abs(gap) - 560) / 600, 0, 1);
+    return { ...voice, pan: Math.abs(gap) < 40 ? 0 : clamp(gap / 700, -0.7, 0.7), gain: (voice.gain ?? 1) * (1 - 0.75 * far) };
   },
   // 공격의 무게와 휘두르는 시간에 소리를 맞춘다: 무거울수록 낮고 크게, 느린 휘두르기는 길게
   voice({ feel, seconds, boss } = {}) {
@@ -83,6 +93,7 @@ const Feedback = {
   fracture(p) { Effects.ring(p.x, p.y - p.height * 0.55, 60, '#f0e6cd'); }, // 뼈가 부러졌다
   hurt(p) {
     this.strike(p, WOUND, 0.75);
+    Hud.pain = Hud.painTime;
     if (p.text) Hud.say(p.text);
   },
   sever(p) { // 팔다리가 잘렸다: 붉은 선이 스치고 화면이 크게 흔들린다
@@ -164,9 +175,17 @@ const Feedback = {
   save(p) { Effects.ring(p.x, p.y - 45, 90, '#9fdcff'); },
   recalled() { Effects.ring(player.origin.x, player.origin.y - 45, 220, '#9fdcff'); },
   swap(p) { Hud.say(p.weapon.name); },
-  hit(h) { this.strike(h, STEEL); Hud.addCombo(); },
-  deflect(h) { this.spark(h.at.x - h.dir * 10, h.at.y, -h.dir, '#aeb9c4', 0.6 + h.feel.weight); }, // 쇠에 튕긴 불꽃은 내 쪽으로 튄다
+  hit(h) { this.strike(h, STEEL); Hud.addCombo(); this.blocked = 0; },
+  deflect(h) { this.spark(h.at.x - h.dir * 10, h.at.y, -h.dir, '#aeb9c4', 0.6 + h.feel.weight); this.explain(); }, // 쇠에 튕긴 불꽃은 내 쪽으로 튄다
+  // 막히는 공격을 계속 되풀이하면 이유를 알려준다. 한 판에 세 번까지만
+  blocked: 0, explained: 0,
+  explain() {
+    if (++this.blocked < 4 || this.explained >= 3) return;
+    this.blocked = 0; this.explained++;
+    Hud.say('빈틈이 없다. 피하거나 튕겨 낸 다음에 베어라');
+  },
   hitHeavy(h) {
+    this.blocked = 0;
     this.strike(h, STEEL);
     Effects.ring(h.at.x, h.at.y, 45 + 35 * h.feel.weight, '#ffe2a8');
     Hud.addCombo();
@@ -179,7 +198,7 @@ const Feedback = {
     this.spark(h.x, h.y, h.dir, '#bff4ff', 2.6);
     Effects.ring(h.x, h.y, 130, '#ffffff');
     Effects.dust(player.origin.x, player.origin.y, -h.dir, 6); // 밀려나며 버틴 발
-    this.slow.start(PARRY_SLOW);
+    this.slow.start(h.more ? PARRY_LINK : PARRY_SLOW);
   },
   attackStep(p) {
     Effects.ring(p.x, p.y, 70, '#bff4ff');
@@ -222,6 +241,7 @@ const Feedback = {
     }
   },
   update(player, dt) { // 대시와 위빙의 잔상
+    this.streakTime -= dt;
     // 시간 감속 중에는 움직일 때마다 분홍빛 잔상이 남는다
     const slipping = player.timeSlip && (Math.abs(player.vx) > 40 || !!player.action);
     if ((!player.dashing && !player.weaving && !slipping) || (this.ghostWait -= dt) > 0) return;

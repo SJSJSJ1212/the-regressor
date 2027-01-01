@@ -18,6 +18,10 @@ const attackValue = (attack, key) => attack[key] ?? ATTACK_DEFAULTS[key];
 const HIT_STUN = { light: 0.4, medium: 0.55, heavy: 0.8 };
 const stunTime = (blow, wound, physique) => HIT_STUN[wound.fractured ? 'heavy' : attackValue(blow.attack, 'stun')] / physique.recoverySpeed;
 
+// 연속 공격의 한 대를 맞았을 때의 경직. 다음 타가 휘둘러지기 CHAIN_GRACE초 전에는 풀려서, 한 번의 실수가 피할 수 없는 연타가 되지 않는다
+const CHAIN_GRACE = 0.16;
+const chainStun = (attack, stun) => attack.follow ? Math.min(stun, Math.max(0.12, attack.follow.windup - CHAIN_GRACE)) : stun;
+
 // 자세 게이지. 0이 되면 무너져(broken) 큰 경직에 빠진다
 //   max 최대치   delay 이만큼 맞지 않으면 회복 시작(초)   recover 초당 회복량   breakTime 무너졌을 때의 경직(초)
 class Posture {

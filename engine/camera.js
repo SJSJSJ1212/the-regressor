@@ -3,7 +3,9 @@ class Camera {
   constructor(viewW, viewH) {
     this.w = viewW; this.h = viewH;
     this.x = this.y = this.prevX = this.prevY = 0;
-    this.look = 0;
+    this.look = this.floor = 0; // floor: 세로로 따라가는 기준 높이
+    this.duel = 210;       // 싸울 때 상대 쪽으로 옮겨 가는 최대 거리(px)
+    this.hop = 150;        // 이 높이까지의 점프는 화면이 따라 올라가지 않는다(px)
     this.lookAhead = 110;  // 앞쪽을 더 보여주는 거리(px)
     this.followRate = 6;   // 클수록 빠르게 따라감
     this.shake = new CameraShake();
@@ -12,12 +14,16 @@ class Camera {
   goal(target, map) {
     return {
       x: clamp(target.x + target.w / 2 + this.look - this.w / 2, 0, Math.max(0, map.width - this.w)),
-      y: clamp(target.y + target.h / 2 - this.h * 0.58, 0, Math.max(0, map.height - this.h))
+      y: clamp(this.floor + target.h / 2 - this.h * 0.58, 0, Math.max(0, map.height - this.h))
     };
   }
-  update(target, map, dt) {
+  // foe: 싸우는 상대까지의 가로 거리(px). 있으면 바라보는 방향 대신 둘의 가운데를 비춰, 돌아설 때마다 화면이 흔들리지 않는다
+  update(target, map, dt, foe = null) {
     this.prevX = this.x; this.prevY = this.y;
-    this.look = lerp(this.look, target.facing * this.lookAhead, damp(this.lookRate, dt));
+    const look = foe === null ? target.facing * this.lookAhead : clamp(foe / 2, -this.duel, this.duel);
+    this.look = lerp(this.look, look, damp(this.lookRate, dt));
+    // 제자리 점프에는 위아래로 따라가지 않는다. 떨어지거나 hop보다 높이 오르면 따라간다
+    this.floor = target.grounded === false ? clamp(this.floor, target.y, target.y + this.hop) : target.y;
     const g = this.goal(target, map);
     this.x = lerp(this.x, g.x, damp(this.followRate, dt));
     this.y = lerp(this.y, g.y, damp(this.followRate, dt));
@@ -25,6 +31,7 @@ class Camera {
   // 시작/회귀처럼 순간이동할 때 즉시 맞춘다
   snap(target, map) {
     this.look = target.facing * this.lookAhead;
+    this.floor = target.y;
     const g = this.goal(target, map);
     this.x = this.prevX = g.x;
     this.y = this.prevY = g.y;

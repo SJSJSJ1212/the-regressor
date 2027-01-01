@@ -2,8 +2,8 @@
 // 경험 = 그 공격을 몸으로 겪은 횟수 (맞기, 막기, 패링, 위빙, 밟기). 그 공격에 쓰러지면 LEARNING.death번 겪은 것으로 센다
 const LEARNING_STAGES = [
   { at: 1, id: 'omen', name: '희미한 예감', text: '의 기척이 희미하게 느껴진다' },
-  { at: 3, id: 'range', name: '강한 공격의 범위', text: '이 덮칠 자리가 어렴풋이 보인다' },
-  { at: 5, id: 'timing', name: '타이밍', text: '이 닿는 순간을 알 것 같다' },
+  { at: 3, id: 'range', name: '강한 공격의 범위', text: '$이 덮칠 자리가 어렴풋이 보인다' },
+  { at: 5, id: 'timing', name: '타이밍', text: '$이 닿는 순간을 알 것 같다' },
   { at: 10, id: 'path', name: '미래의 궤적', text: '의 미래가 보인다' }
 ];
 const LEARNING = {
@@ -14,12 +14,16 @@ const LEARNING = {
   // 미래 예측: 공격이 닿기 before초(게임 시간) 전마다 시간이 짧게 느려지고 미래가 푸른 잔상으로 스친다.
   // at번 겪어야 그 순간이 열린다. 많이 겪을수록 더 일찍, 더 여러 번 본다
   visions: [{ before: 0.5, at: 10 }, { before: 0.3, at: 5 }, { before: 0.1, at: 3 }],
+  linked: 0.1,     // 연속 공격의 둘째 타부터는 닿기 이만큼 전의 순간만 느려진다. 미래는 똑같이 보인다. 타마다 세 번씩 느려지면 박자가 무너진다
   slow: { weak: 0.6, strong: 0.3, seconds: 0.12 }, // 처음 볼 때와 완전히 외웠을 때의 시간 배율, 느려지는 실제 시간(초)
   fade: 0.17,      // 잔상이 사라지는 데 걸리는 게임 시간(초)
   master: 10,      // 이만큼 겪으면 완전히 외운 것이다
   // 겪은 횟수에 따라 넓어지는 패링과 위빙 판정의 배율. 몸이 강해진 것이 아니라 언제 올지 아는 것이다
   ease: [{ at: 10, scale: 1.4 }, { at: 5, scale: 1.25 }, { at: 3, scale: 1.1 }]
 };
+
+// 받침이 있으면 '이', 없으면 '가'
+const subjectOf = word => (word.charCodeAt(word.length - 1) - 0xAC00) % 28 ? '이' : '가';
 
 class LearningSystem {
   // enabled: 지금 캐릭터에게 이 능력이 있는지 알려주는 함수
@@ -37,7 +41,7 @@ class LearningSystem {
     if (!this.enabled()) return '';
     let stage = null;
     for (let i = 0; i < times; i++) stage = this.learning.learn(AttackLearning.keyOf(enemyType, attack)) ?? stage;
-    return stage ? `'${attack.name}'${stage.text}` : '';
+    return stage ? `'${attack.name}'${stage.text.replace('$이', subjectOf(attack.name))}` : '';
   }
 
   // 얼마나 또렷하게 기억하는지 0~1
@@ -60,6 +64,7 @@ class LearningSystem {
       if (!now) continue;
       a.seen = now.before; a.seenAt = a.time; // 스냅샷과 함께 저장되고 되돌아간다
       const { weak, strong, seconds } = LEARNING.slow, scale = lerp(weak, strong, this.clarity(e));
+      if (a.linked && now.before > LEARNING.linked) continue; // 연속 공격의 박자를 지킨다
       this.slow.start({ scale, seconds });
       Events.emit('focus', { x: player.origin.x, y: player.origin.y, clarity: this.clarity(e) });
     }
