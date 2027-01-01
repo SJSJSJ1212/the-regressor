@@ -1378,7 +1378,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     assert.equal(m.level, MAIN_THEME.volume);
     m.rewind();
     const first = m.source;
-    assert(first.loop && first.loopEnd - first.loopStart === MAIN_THEME.length && first.at === first.loopStart);
+    assert(first.loop && first.loopEnd - first.loopStart === MAIN_THEME.length && first.at === first.loopStart + MAIN_THEME.enter && MAIN_THEME.enter < 6, '첫 음(6초) 앞에서 시작한다');
     m.rewind(); assert(first.stopped && m.source !== first, '다시 시작해도 두 번 겹치지 않는다');
     m.dim(true); assert(m.level > 0 && m.level < MAIN_THEME.volume);
     m.toggleMute(); assert.equal(m.level, 0); assert.equal(saved['regressor.music-muted'], '1');
