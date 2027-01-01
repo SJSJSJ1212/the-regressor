@@ -7,6 +7,7 @@
 //   relentless 연속 공격이 패링 한 번에 멈추지 않는다, boss 큰 생명 표시와 이름
 //   style 싸우는 방식. 화면에는 나오지 않는다. 실루엣과 자세만 보고 알 수 있어야 한다
 //   phases 보스의 페이즈 [{ below 생명이 이 비율 이하가 되면 시작, attacks 쓰는 공격, main 그중 자주 쓰는 공격, cooldown, closeRange, keepAway, patience 자주 쓰는 공격의 기회를 이만큼(초) 더 기다린다, say 바뀔 때 나오는 말 }]. 적지 않은 값은 적의 값을 쓴다. attacks에 같은 공격을 여러 번 적으면 그만큼 자주 나온다
+//   music 이 보스와 싸우는 동안 흐르는 곡 (game/music.js의 이름). 없으면 스테이지의 곡이 이어진다
 //   trail 무기가 지나간 자리의 색, glow 페이즈마다 몸에서 나는 빛의 색
 //   entrance 보스전이 시작될 때 나타나는 장면 { seconds 처음 볼 때, again 다시 도전할 때, beats [{ at 0~1, emit 알릴 일 }] }. dying 쓰러져 사라지는 장면 { seconds, beats }
 // 이동 속도, 선딜, 휘두르는 시간, 후딜, 거리, 쉬는 시간은 적마다 모두 다르다 (tests/run.js가 확인한다)
