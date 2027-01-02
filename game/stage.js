@@ -3,8 +3,7 @@ const SPAWNS = { s: 'swordsman', l: 'spearman', g: 'guardsman', n: 'assassin', a
 
 // 지나갈 때 화면 아래에 나오는 말. 글자가 짧을수록 좋다. key: 조작 안내
 const STORY = {
-  m: { text: '마왕은 무너진 성벽 앞에서 기다린다.', key: '← → 이동   Space 점프' },
-  n: { text: '꺼진 집들마다 다시 등불이 켜졌다. 이 세계에서 할 일은, 이제 끝났다.', key: '→ 난간 쪽으로' },
+  r: { text: '꺼진 집들마다 다시 등불이 켜졌다. 이 세계에서 할 일은, 이제 끝났다.', key: '→ 난간 쪽으로' },
   1: { text: '시계가 자정에 멈춘 그날 밤, 부산도 멈췄다.' },
   2: { text: '집은 이 길 끝에 있다. 몇 번을 죽더라도, 걸어서 간다.', key: '← → 이동   Space 점프' },
   3: { key: '벽을 향해 뛰면 저절로 잡고 올라간다' },
@@ -35,6 +34,7 @@ class Stage {
     this.fights = at('G').map((gate, i) => ({ gate, boss: bosses[i], door: doors[i] ?? null })); // 왼쪽부터 차례로 싸운다
     this.lifts = new Elevators(Elevator.of(level));
     this.told = [];  // 회귀해도 같은 말을 되풀이하지 않는다
+    this.awake = false; // 보스가 처음부터 서 있는지 (rouse)
     this.met = new Set(); // 등장 장면을 본 보스. 다시 도전할 때는 짧게 나타난다. 스냅샷과 같은 Set을 함께 쓰므로 회귀해도 남는다
     this.reset();
   }
@@ -50,8 +50,9 @@ class Stage {
     this.fight = -1;       // 시작한 보스전 (fights의 몇 번째인지)
     this.endTime = 0;      // 마지막 보스가 쓰러진 뒤 지난 시간
     this.lifts.reset();
-    for (const { boss } of this.fights) boss.sleep();
+    for (const { boss } of this.fights) { boss.sleep(); if (this.awake) boss.dormant = false; }
   }
+  rouse() { this.awake = true; for (const { boss } of this.fights) boss.dormant = false; } // 보스가 처음부터 서 있는 장 (chapters.js의 awake)
   get now() { return this.fights[Math.max(0, this.fight)]; } // 지금의(아직 시작하지 않았으면 첫) 보스전
   get boss() { return this.now.boss; }
   get gate() { return this.now.gate; }

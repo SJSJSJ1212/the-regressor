@@ -67,6 +67,12 @@ const Feedback = {
       for (const [x, y] of [[1, 0], [0, 1]]) { Brush.blade(ctx, [p.x - x * long, p.y - y * long], [p.x + x * long, p.y + y * long], 8 * size, color, 0.9); Brush.blade(ctx, [p.x - x * long * 0.6, p.y - y * long * 0.6], [p.x + x * long * 0.6, p.y + y * long * 0.6], 4 * size, '#ffffff'); }
     });
   },
+  doomHit(p) { // 피할 수 없는 첫 일격. 핏자국은 남기지 않고 붉은 점만 조금 튄다
+    this.hitStop.start(0.12, p.target);
+    this.shake.add(27, p.dir * 0.8, 0.3);
+    Effects.spray(p.x, p.y, p.dir > 0 ? 0 : Math.PI, 1.4, 14, 360, HERO_BLOOD, 0.5);
+    Effects.impact({ x: p.x, y: p.y, way: { x: p.dir, y: 0 } }, { edge: 'pierce', weight: 1 }, WOUND, 1.2);
+  },
   demonRise(p) { Effects.ground(p.x, p.y, 1.1); this.shake.add(6, 0, 0.5); }, // 무릎 꿇고 있던 마왕이 일어선다
   demonFall(p) { Effects.ground(p.x, p.y, 1.2); this.shake.add(8, 0, 0.8); },
   demonFade(p) { Effects.ring(p.x, p.y - p.height * 0.4, 190, '#a3283a'); },

@@ -216,7 +216,7 @@ class Enemy {
   }
 
   get enraged() { return this.phase > 1; } // 마지막 페이즈의 보스는 얼굴까지 붉게 달아오른다
-  get speed() { return this.type.speed * this.type.physique.agility * this.anatomy.scale('move'); }
+  get speed() { return (this.lesson?.speed ?? this.type.speed) * this.type.physique.agility * this.anatomy.scale('move'); }
   get grip() { return this.type.grip * this.anatomy.scale('grip'); }
   get armored() { return !!this.action?.armored; }
   // 빈틈이 없는 동안(다가오거나 공격하는 중)에는 무기로 흘려 받는다. 내 공격이 플레이어에게 그대로 맞았다면(scored) 끝난 뒤에도 빈틈이 없다.

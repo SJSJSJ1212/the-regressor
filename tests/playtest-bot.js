@@ -5,7 +5,7 @@ const root = path.join(__dirname, '..'), html = fs.readFileSync(path.join(root, 
 const files = [...html.matchAll(/src="([^"]+)"/g)].map(m => m[1]).filter(f => !/main|title|hud|inventory|feedback|scenery|sound|pixel\/ui|prologue\/(kingdom|gates|screen)/.test(f));
 const box = vm.createContext({ console });
 for (const f of files) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), box, { filename: f });
-const G = vm.runInContext('({ CHAPTERS, SCENES, Tutorial, rememberDemon, Input, PlayerEngine, Characters, KEYS, Stage, buildLevel, TILE, CollisionWorld, Regression, AttackLearning, LearningSystem, LEARNING_STAGES, LEARNING, SlowMotion, ENEMY_TYPES, Events, Projectile, PlayRecord, updateEnemies, resolveBattle, Combat, Enemy, TileMap, MOVESETS, ATTACKS, Damage, WeaponPhysics, Anatomy })', box);
+const G = vm.runInContext('({ CHAPTERS, SCENES, calmPlace, Tutorial, rememberDemon, Input, PlayerEngine, Characters, KEYS, Stage, buildLevel, TILE, CollisionWorld, Regression, AttackLearning, LearningSystem, LEARNING_STAGES, LEARNING, SlowMotion, ENEMY_TYPES, Events, Projectile, PlayRecord, updateEnemies, resolveBattle, Combat, Enemy, TileMap, MOVESETS, ATTACKS, Damage, WeaponPhysics, Anatomy })', box);
 const DT = 1 / 120;
 
 // skill: miss 박자를 놓칠 확률, 모르는 공격일수록 자주 놓친다. style: parry, weave, mix, guard, mash
@@ -17,7 +17,7 @@ function play({ seed = 1, miss = 0.35, style = 'mix', limit = 1800, character = 
   const level = place.build(), world = new G.CollisionWorld([level], level.height + 120), start = level.find('P');
   const c = G.Characters.get(character), p = new G.PlayerEngine({ x: (start.col + 0.5) * G.TILE, y: (start.row + 1) * G.TILE }, c, G.KEYS);
   let enemies = G.Stage.spawn(level); if (only) enemies = enemies.filter(e => e.type.id === only || e.type.boss);
-  const stage = new G.Stage(level, enemies); world.add(stage);
+  const stage = new G.Stage(level, enemies); world.add(stage); if (place.awake) stage.rouse();
   const learning = new G.AttackLearning(null, 'x', G.LEARNING_STAGES), slow = new G.SlowMotion(), sys = new G.LearningSystem(learning, slow, G.ENEMY_TYPES, () => p.has('learning'));
   if (place.hero) G.rememberDemon(learning); const coach = level.find('M') ? new G.Tutorial(stage, p, () => G.rememberDemon(learning, 10)) : null, lessons = {};
   const exit = level.find('O'), reg = new G.Regression(p, enemies, [stage]), rec = new G.PlayRecord(), deaths = {}, places = {}; let shots = [], real = 0, wait = 0;
@@ -62,6 +62,7 @@ function play({ seed = 1, miss = 0.35, style = 'mix', limit = 1800, character = 
     }
     if (p.grounded && p.contacts.wall && p.inputDir === p.contacts.wall.side) down.Space = Input.pressed.Space = true; // 벽에 막히면 뛴다
     if (p.x > best + 200) { best = p.x; stall = 0; } else if ((stall += DT) > 900) break; // 15분 동안 나아가지 못하면 그만둔다
+    p.calm = G.calmPlace(place, p, stage, enemies);
     if (stage.scene) Input.ignored(() => p.update(DT, world)); else p.update(DT, world); // 보스가 나타나는 동안에는 main.js처럼 조작이 듣지 않는다
     G.updateEnemies(DT, world, p, enemies); shots.forEach(s => s.update(DT, world)); shots = shots.filter(s => !s.gone);
     const was = stage.fight; rec.update(DT, stage.locked);
@@ -77,7 +78,7 @@ function play({ seed = 1, miss = 0.35, style = 'mix', limit = 1800, character = 
 // 데모 전체: 장마다 플레이한 시간과 연출의 길이를 더한다
 function demo(o) {
   const parts = {}; let time = 0, cleared = true;
-  for (const [name, c] of Object.entries(G.CHAPTERS)) { const run = play({ ...o, chapter: name }), scenes = G.SCENES[c.intro].seconds + G.SCENES[c.done].seconds; parts[name] = +(run.time / 60).toFixed(1); parts[name + ' 연출'] = +(scenes / 60).toFixed(1); time += run.time + scenes; cleared &&= run.cleared; }
+  for (const [name, c] of Object.entries(G.CHAPTERS)) { const run = play({ ...o, chapter: name }), intro = n => n ? G.SCENES[n].seconds + intro(G.SCENES[n].then ?? G.SCENES[n].reload) : 0, scenes = intro(c.intro) + G.SCENES[c.done].seconds; parts[name] = +(run.time / 60).toFixed(1); parts[name + ' 연출'] = +(scenes / 60).toFixed(1); time += run.time + scenes; cleared &&= run.cleared; }
   return { time, cleared, parts };
 }
 module.exports = { play, demo, G };
