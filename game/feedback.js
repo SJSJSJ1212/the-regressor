@@ -5,7 +5,10 @@ const BOSS_DOWN_STOP = 0.2; // 보스를 쓰러뜨린 순간 멈추는 시간(�
 // 타격 이펙트의 색 { core 심, edge 번지는 색 }. 적의 몸은 쇠와 태엽이라 금빛, 플레이어는 붉은빛
 const STEEL = { core: '#ffffff', edge: '#ffd58a' }, WOUND = { core: '#ffe9e0', edge: '#ff4d3d' };
 const TRAILS = { player: { core: '#ffffff', edge: '#a9e4f5' }, enemy: { core: '#ffe2c4', edge: '#ff7a4d' }, red: { core: '#fff0e4', edge: '#ff4636' } };
-const HERO_BLOOD = '#a3262b', EMBER = '#ffb347', COGS = '#d2a75c'; // 회귀자의 피, 쇠가 부딪친 불똥, 적의 몸에서 튀는 쇳조각
+const EMBER = '#ffb347'; // 쇠가 부딪친 불똥
+const HERO_HIT = { ...STEEL, tones: ['#ffffff', '#fff0c4', '#ffd58a', '#ffd58a', EMBER] }; // 새 자국의 색. 지금 쓰던 흰색과 금빛만 쓴다
+const PARRY_TONES = ['#ffffff', '#bff4ff', ...SLASH_TONES.slice(2)];
+const HERO_BLOOD = '#a3262b', COGS = '#d2a75c'; // 회귀자의 피, 적의 몸에서 튀는 쇳조각
 const SAP = '#b9e34f', SOIL = '#7a6250'; // 기생목의 수액과 흙
 
 const Feedback = {
@@ -34,8 +37,8 @@ const Feedback = {
     return { pitch: (1.08 - 0.22 * feel.weight) * (boss ? 0.75 : 1), gain: 0.85 + 0.35 * feel.weight, stretch: seconds ? clamp(seconds / 0.11, 0.6, 2) : boss ? 1.5 : 1 };
   },
   // 몸에 맞은 타격. 반동은 무기가 지나간 방향으로 준다
-  strike({ at, feel }, colors, strength = 1, scale = 1) {
-    Effects.impact(at, feel, colors, scale);
+  strike({ at, feel }, colors, strength = 1, scale = 1, mark) {
+    Effects.impact(at, feel, colors, scale, mark);
     this.shake.add(feel.shake * strength, at.way.x * 0.8, at.way.y * 0.5);
   },
   spark(x, y, dir, color, power) { Effects.hit(x, y, dir, color, power); this.shake.add(power * 2.4, dir * 0.4); }, // 몸에 닿지 않은 불꽃
@@ -208,7 +211,7 @@ const Feedback = {
   save(p) { Effects.ring(p.x, p.y - 45, 90, '#9fdcff'); },
   recalled() { Effects.ring(player.origin.x, player.origin.y - 45, 220, '#9fdcff'); },
   swap(p) { Hud.say(p.weapon.name); },
-  hit(h) { this.strike(h, STEEL); this.wound(h); Hud.addCombo(); this.blocked = 0; },
+  hit(h) { this.strike(h, HERO_HIT, 1, 1, h.feel.edge === 'cut' ? 'spark' : undefined); this.wound(h); Hud.addCombo(); this.blocked = 0; },
   // 베인 적의 몸에서 튀는 것: 바닥에 자국을 남기는 피(기름, 수액)와 밀려난 발의 먼지. 무거운 공격은 쇳조각도 튄다
   wound({ at, dir, feel, target }) {
     Effects.blood(at.x, at.y, dir, Math.round(4 + 8 * feel.weight), target.type.blood);
@@ -224,9 +227,9 @@ const Feedback = {
   },
   hitHeavy(h) {
     this.blocked = 0;
-    const last = h.feel.punch > 1;
-    this.strike(h, STEEL, 1, last ? 1.45 : 1); this.wound(h);
-    Effects.ring(h.at.x, h.at.y, 45 + 35 * h.feel.weight, '#ffe2a8');
+    const last = h.feel.punch > 1, crit = last && h.feel.edge === 'cut';
+    this.strike(h, HERO_HIT, 1, last ? 1.45 : 1, crit ? 'crit' : undefined); this.wound(h);
+    if (!crit) Effects.ring(h.at.x, h.at.y, 45 + 35 * h.feel.weight, '#ffe2a8');
     if (last) this.finish(h);
     Hud.addCombo();
   },
@@ -244,9 +247,10 @@ const Feedback = {
     Effects.blood(h.at.x, h.at.y, h.dir, 24, HERO_BLOOD, 380);
   },
   parry(h) {
-    this.spark(h.x, h.y, h.dir, '#bff4ff', 2.6);
-    Effects.star(h.x, h.y, 1.6, '#bff4ff'); Effects.embers(h.x, h.y, h.dir, 16, EMBER);
-    Effects.ring(h.x, h.y, 130, '#ffffff');
+    PixelFx.parry(h.x, h.y, PARRY_TONES);
+    Effects.spray(h.x, h.y, h.dir > 0 ? 0 : Math.PI, 2.2, 22, 380 * Math.sqrt(2.6), '#bff4ff'); // 튀는 불꽃
+    this.shake.add(2.6 * 2.4, h.dir * 0.4);
+    Effects.embers(h.x, h.y, h.dir, 16, EMBER);
     Effects.dust(player.origin.x, player.origin.y, -h.dir, 6); // 밀려나며 버틴 발
   },
   attackStep(p) {

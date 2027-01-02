@@ -3,20 +3,20 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const root = path.join(__dirname, '..');
 const world = vm.createContext({ console, URLSearchParams, performance });
 for (const f of ['engine/loop', 'engine/frame-stats', 'engine/events', 'engine/volume', 'engine/music', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/elevator', 'engine/physics', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/camera', 'engine/animation', 'engine/combat',
-  'engine/weapon', 'engine/attack-step', 'engine/impact', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/effects', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
+  'engine/weapon', 'engine/attack-step', 'engine/impact', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/effects', 'engine/pixelfx', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
   'engine/screen-mode', 'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/attacks-parasite', 'game/attacks-demon', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/pixel/style', 'game/pixel/sprite', 'game/pixel/foe-motion', 'game/pixel/people',
   'game/pixel/knight', 'game/pixel/hero-art', 'game/pixel/hero-motions', 'game/pixel/hero-slash', 'game/pixel/hero-smear', 'game/pixel/hero', 'game/pixel/hero-armor', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/skills/time-slip', 'game/models/chaerin', 'game/characters/regressor', 'game/characters/juggernaut', 'game/characters/chaerin',
   'game/characters/hero', 'game/secret-codes', 'game/enemy-art', 'game/pixel/demon-king', 'game/enemy-ai', 'game/models/foes', 'game/models/parasite', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/battle', 'game/regression', 'game/learning', 'game/stage',
   'game/prologue/chapters', 'game/prologue/tutorial', 'game/prologue/scenes', 'game/playtest', 'game/hud', 'game/pixel/ui', 'game/sounds', 'game/music', 'game/rain/props', 'game/rain/buildings', 'game/rain/street', 'game/rain/light', 'game/rain/weather', 'game/scenery', 'game/prologue/kingdom',
-  'game/prologue/gates', 'game/prologue/screen', 'game/settings', 'game/title'])
+  'game/prologue/gates', 'game/prologue/screen', 'game/settings', 'game/title', 'game/feedback'])
   vm.runInContext(fs.readFileSync(path.join(root, f + '.js'), 'utf8'), world, { filename: f });
 const { calmPlace, CHAPTERS, PROLOGUE, rememberDemon, LESSONS, LESSON_FLOOR, PATIENCE, Tutorial, SCENES, Cinema, Kingdom, KINGDOM, Gates, SceneView, HERO_ARMOR, GameLoop, FrameStats, Snapshot, SecretCodes, TIME_SLIP, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, Elevator, LIFT, Buildings, BUILDINGS, HUNG, buildLevel, TILE, HUMANOID_CLIPS,
   ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS,
   LEARNING, Prediction, Regression, SOUNDS, Events,
   AttackLearning, SlowMotion, ScreenMode, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
-  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, stunTime, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Volume, TitleView, SETTINGS_SCREEN, Stage, BEAT_GAP, ArtStyle, pixelSheet, FoeMotion, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO, heroPictures, HERO_PICTURES, drawPixelHero } =
-  vm.runInContext('({ calmPlace, CHAPTERS, PROLOGUE, rememberDemon, LESSONS, LESSON_FLOOR, PATIENCE, Tutorial, SCENES, Cinema, Kingdom, KINGDOM, Gates, SceneView, HERO_ARMOR, Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, Elevator, LIFT, Buildings, BUILDINGS, HUNG, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, ScreenMode, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, stunTime, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Volume, TitleView, SETTINGS_SCREEN, Stage, BEAT_GAP, ArtStyle, pixelSheet, FoeMotion, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO, heroPictures, HERO_PICTURES, drawPixelHero })', world);
+  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, stunTime, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Volume, TitleView, SETTINGS_SCREEN, Stage, BEAT_GAP, ArtStyle, pixelSheet, FoeMotion, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, PixelFx, Feedback, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO, heroPictures, HERO_PICTURES, drawPixelHero } =
+  vm.runInContext('({ calmPlace, CHAPTERS, PROLOGUE, rememberDemon, LESSONS, LESSON_FLOOR, PATIENCE, Tutorial, SCENES, Cinema, Kingdom, KINGDOM, Gates, SceneView, HERO_ARMOR, Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, Elevator, LIFT, Buildings, BUILDINGS, HUNG, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, ScreenMode, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, stunTime, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Volume, TitleView, SETTINGS_SCREEN, Stage, BEAT_GAP, ArtStyle, pixelSheet, FoeMotion, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, PixelFx, Feedback, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO, heroPictures, HERO_PICTURES, drawPixelHero })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -204,6 +204,41 @@ const tests = {
       for (let i = 0; i < 80; i++) { Effects.draw(ctx); Effects.update(DT); } assert.equal(Effects.items.length + Effects.sparks.length, 0); assert.equal(rects > 0, blocky);
     }
     Brush.blocky = false;
+  },
+  'pixelfx 타격과 패링은 점의 칸에 맞고, 정한 색만 쓰고, 0.35초 안에 사라진다'() {
+    const grid = (...v) => v.forEach(n => assert(Number.isFinite(n) && Math.abs(n / 2 - Math.round(n / 2)) < 1e-9, `${v}`));
+    const tones = vm.runInContext('HERO_HIT.tones', world), parry = vm.runInContext('PARRY_TONES', world), used = new Set();
+    let rects = 0;
+    const ctx = { save() {}, restore() {}, beginPath() {}, fill() { used.add(this.fillStyle); }, rect: (...v) => { grid(...v); rects++; }, fillRect: grid };
+    const at = way => ({ x: 51.3, y: 47.7, way });
+    Brush.blocky = true;
+    try {
+      for (const [draw, colors] of [[() => Effects.marks.spark(Effects, at({ x: 1, y: 0 }), 1.2, { tones }), tones], [() => Effects.marks.crit(Effects, at({ x: -0.6, y: 0.8 }), 2, { tones }), tones], [() => PixelFx.parry(33.3, 71.9, parry), parry]]) {
+        Effects.clear(); used.clear(); rects = 0; draw(); let time = 0;
+        while (Effects.items.length) { Effects.draw(ctx); Effects.update(DT); time += DT; }
+        assert(rects > 0 && time <= 0.35 + DT, `${time}`);
+        for (const c of used) assert(colors.includes(c) && c !== '#ffe9b0' && c !== '#ff5a46', c);
+      }
+    } finally { Brush.blocky = false; Effects.clear(); }
+  },
+  '회귀자의 1~3타는 spark, 4타는 crit이고, 맞을 때는 cut 그대로다'() {
+    const marks = { ...Effects.marks }, log = [], shakes = [], stops = [], was = [Feedback.shake, Feedback.sound, Hud.addCombo, Hud.hurt];
+    for (const k of Object.keys(marks)) Effects.marks[k] = () => log.push(k);
+    Feedback.shake = { add: v => shakes.push(v) }; Feedback.sound = { play() {} }; Hud.addCombo = Hud.hurt = () => {};
+    try {
+      const target = { type: { blood: '#000' }, origin: { x: 0, y: 0 } };
+      for (const a of PLAYER_COMBO) {
+        const feel = HitFeel.of(a), h = { at: { x: 0, y: 0, way: { x: 1, y: 0 } }, dir: 1, feel, target };
+        log.length = shakes.length = 0; Feedback[a.heavy ? 'hitHeavy' : 'hit'](h);
+        assert.deepEqual(log, [feel.punch > 1 ? 'crit' : 'spark'], a.id); assert.equal(shakes[0], feel.shake, a.id); stops.push([feel.hitStop, feel.shake.toFixed(2)]);
+        log.length = 0; Feedback.hurt({ ...h, target: null }); assert.deepEqual(log, ['cut'], a.id);
+      }
+      assert.equal(stops.join(), '0.04,3.44,0.04,3.44,0.05,4.38,0.11,14.00', '히트스톱과 흔들림은 그대로');
+    } finally { Object.assign(Effects.marks, marks); [Feedback.shake, Feedback.sound, Hud.addCombo, Hud.hurt] = was; Effects.clear(); }
+  },
+  'pixelfx의 출처와 라이선스를 적어 둔다'() {
+    const text = fs.readFileSync(path.join(root, 'docs/third-party.md'), 'utf8');
+    for (const part of ['5294518ce7c72e48b6100a744596e0acf57f2826', 'Copyright (c) 2026 Patch', 'Copyright (c) 2026 Hugo Duprez', 'THE SOFTWARE IS PROVIDED "AS IS"']) assert(text.includes(part), part);
   },
   '공격하는 동안 손은 판정이 있는 자리를 쥔다'() {
     for (const c of Characters.list()) for (const a of c.weapons[0].moveset.combo) {

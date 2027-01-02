@@ -216,9 +216,9 @@ const Effects = {
     }
   },
   // 타격 하나: 자국 + 무기가 지나간 쪽으로 튀는 파편. feel: HitFeel.of(attack)
-  impact(at, feel, colors, scale = 1) {
+  impact(at, feel, colors, scale = 1, mark = feel.edge) { // mark: 자국의 이름
     const size = (0.75 + 0.65 * feel.weight) * scale, { way } = at;
-    this.marks[feel.edge](this, at, size, colors);
+    this.marks[mark](this, at, size, colors);
     const spread = { cut: 0.7, pierce: 0.35, blunt: 2.6 }[feel.edge], count = Math.round((9 + 13 * feel.weight) * scale);
     this.spray(at.x, at.y, Math.atan2(way.y, way.x), spread, count, 300 + 260 * feel.weight, colors.edge);
     this.spray(at.x, at.y, Math.atan2(-way.y, -way.x), 1.2, Math.round(count / 3), 200, colors.core);

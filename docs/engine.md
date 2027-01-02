@@ -66,6 +66,7 @@
 |---|---|
 | 일어난 일마다 나오는 이펙트, 색 | `game/feedback.js` |
 | 타격 자국의 모양 (스프라이트로 바꿀 때도) | `engine/effects.js`의 `Effects.marks.cut`, `pierce`, `blunt` |
+| 1~3타, 4타, 패링의 자국 | `engine/pixelfx.js` (`Effects.marks.spark`, `crit`, `PixelFx.parry`). 출처는 `docs/third-party.md` |
 | 검 궤적의 모양 | `Effects.drawTrail`. 위치는 `Trail`이 공격의 `path`에서 계산합니다 |
 | 소리 | `game/sounds.js`. `cut`, `pierce`, `blunt`는 타격음에 겹칩니다 |
 
