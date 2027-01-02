@@ -6,6 +6,7 @@ const ATTACK_DEFAULTS = {
   stun: 'light',      // 경직 강도 (HIT_STUN)
   posture: 10,        // 자세 피해량
   hitStop: 0.03,      // 맞은 순간 멈추는 시간(초)
+  punch: 1,           // 타격감 배율. 화면 흔들림, 히트스톱, 밀려나는 몸에 곱한다. 1보다 크면 마무리 일격이다
   bleed: 1,           // 출혈 배율. 같은 상처라도 이만큼 피가 더 흐른다
   superArmor: false,  // true면 준비와 휘두르기 중에 맞아도 끊기지 않는다. 피해는 그대로 받는다
   hardness: 1,        // 무기 강도 배율. 무기끼리 부딪칠 때 무기의 hardness에 곱한다
@@ -15,8 +16,8 @@ const ATTACK_DEFAULTS = {
 const attackValue = (attack, key) => attack[key] ?? ATTACK_DEFAULTS[key];
 
 // 경직 강도마다 휘청이는 시간(초). 맞는 쪽의 회복 속도(recoverySpeed)로 나눈다. 뼈가 부러지면 heavy가 된다
-const HIT_STUN = { light: 0.4, medium: 0.55, heavy: 0.8 };
-const stunTime = (blow, wound, physique) => HIT_STUN[wound.fractured ? 'heavy' : attackValue(blow.attack, 'stun')] / physique.recoverySpeed;
+const HIT_STUN = { light: 0.4, medium: 0.55, heavy: 0.8, crush: 0.95 }; // crush: 연타의 끝을 내는 한 방
+const stunTime = (blow, wound, physique) => Math.max(HIT_STUN[attackValue(blow.attack, 'stun')], wound.fractured ? HIT_STUN.heavy : 0) / physique.recoverySpeed;
 
 // 연속 공격의 한 대를 맞았을 때의 경직. 다음 타가 휘둘러지기 CHAIN_GRACE초 전에는 풀려서, 한 번의 실수가 피할 수 없는 연타가 되지 않는다
 const CHAIN_GRACE = 0.16;
@@ -53,10 +54,10 @@ class Posture {
 const HitFeel = {
   light: 0.03, heavy: 0.11, // 무게 0과 1이 되는 hitStop(초)
   of(attack) {
-    const hitStop = attackValue(attack, 'hitStop'), force = attackValue(attack, 'force');
+    const hitStop = attackValue(attack, 'hitStop'), punch = attackValue(attack, 'punch'), force = attackValue(attack, 'force');
     const weight = clamp((hitStop - this.light) / (this.heavy - this.light), 0, 1);
     const part = k => (force[k] ?? 0) * (k === 'blunt' ? 0.7 : 1), edge = ['cut', 'pierce', 'blunt'].reduce((best, k) => part(k) > part(best) ? k : best);
-    return { edge, weight, hitStop, shake: attack.shake ?? 2.5 + 7.5 * weight };
+    return { edge, weight, hitStop, punch, shake: (attack.shake ?? 2.5 + 7.5 * weight) * punch };
   }
 };
 
@@ -69,6 +70,7 @@ class HitStop {
     if (seconds > this.left) this.left = this.length = seconds;
   }
   tick(real) { this.left -= real; }
+  release(left = 0.02) { this.left = Math.min(this.left, left); } // 남은 멈춤을 이 시간까지 줄인다 (회피와 막기가 바로 나가게)
   clear() { this.left = this.length = 0; this.target = null; }
   // 그림을 옆으로 미는 거리(px). 오래 멈추는 강한 타격일수록 크게 떨고 점점 잦아든다
   jolt(who) {

@@ -16,12 +16,17 @@ class Regression {
     this.save();
   }
   take(shots = []) {
-    return { saved: Snapshot.take(this.objects), shots: shots.map(s => s.clone()), point: this.player.origin, hits: this.player.anatomy.hits };
+    const owners = shots.map(s => this.objects.findIndex(o => o.anatomy === s.anatomy)); // 화살은 쏜 적의 몸 상태를 함께 본다
+    return { saved: Snapshot.take(this.objects), shots: shots.map(s => s.clone()), owners, point: this.player.origin, hits: this.player.anatomy.hits };
   }
   // 되돌리고, 그때 날아가던 화살을 돌려준다. 같은 스냅샷으로 몇 번이든 되돌릴 수 있다
   put(snapshot) {
     Snapshot.restore(this.objects, snapshot.saved);
-    return snapshot.shots.map(s => s.clone());
+    return snapshot.shots.map((s, i) => { // 되돌린 적의 몸에 다시 잇는다
+      const shot = s.clone(), owner = this.objects[snapshot.owners[i]];
+      if (owner) shot.anatomy = owner.anatomy;
+      return shot;
+    });
   }
 
   // ── 전투 스냅샷 ──

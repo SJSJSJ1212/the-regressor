@@ -240,15 +240,35 @@ function heroFrame(act) {
   const i = motion.gait ? Math.floor(((time / duration) % 1 + 1) % 1 * n) : Math.min(n - 1, Math.floor(time * motion.fps));
   return { frame: name === 'guard' || name === 'guardWalk' || name === 'parry' ? heroStance(name, motion.frames[i], i, act) : motion.frames[i], air: !!motion.air };
 }
+// 완성한 주인공 그림(달빛을 입히기 전)을 기억해 두었다가 다시 쓴다. 같은 자세를 매 장 부위부터 다시 만들지 않는다
+const heroPictures = new Map(), HERO_PICTURES = 400; // 넘치면 먼저 넣은 것부터 버린다
+const heroMarks = new WeakMap(); // 자세 그림과 무기 객체마다 붙이는 번호
+let heroMarkCount = 0;
+const heroMark = v => { if (!v) return 0; let n = heroMarks.get(v); if (!n) heroMarks.set(v, n = ++heroMarkCount); return n; };
+// key가 같으면 같은 그림이다. key가 false면 기억하지 않는다 (물결치는 망토처럼 매번 달라지는 그림)
+function heroPicture(key, draw) {
+  const kept = key && heroPictures.get(key);
+  if (kept) { heroSheet.show(kept); return; }
+  draw(heroSheet);
+  if (!key) return;
+  heroPictures.set(key, heroSheet.keep());
+  if (heroPictures.size > HERO_PICTURES) heroPictures.delete(heroPictures.keys().next().value);
+}
 function drawPixelHero(ctx, x, y, facing, pose, { weapon = null, spin = 0, tint = null, missing = {}, act = {} } = {}) {
   let slash = null;
   if (HERO_MOTIONS[act.name]?.trail && !act.attack && !tint && typeof document !== 'undefined') HeroTrail.draw(ctx, x, y, facing, act.name, act.time, missing);
   const S = heroSheet.begin(), whole = !Object.values(missing).some(Boolean), options = { weapon, missing, sway: Math.round((act.sway ?? 0) * 18) };
-  if (spin || act.name === 'vault') HeroRig.ball(S, Math.round(spin / (Math.PI / 2)), options, false);
-  else if ((act.name ?? 'idle') === 'idle' && !HERO_COMBO[act.attack] && whole && (!weapon || weapon === WEAPONS.longsword)) HeroRig.idle(S, Math.floor((act.time ?? 0) * 8) % 8, !!weapon);
-  else {
+  const keeps = !HeroArt.skin && !HeroArt.smiling; // 갈아입은 옷(망토)과 웃는 얼굴은 기억하지 않는다
+  if (spin || act.name === 'vault') HeroRig.ball(S, Math.round(spin / (Math.PI / 2)), options, false); // 몸을 말고 도는 그림도 그때그때 만든다
+  else if ((act.name ?? 'idle') === 'idle' && !HERO_COMBO[act.attack] && whole && (!weapon || weapon === WEAPONS.longsword)) {
+    const i = Math.floor((act.time ?? 0) * 8) % 8;
+    heroPicture(keeps && `idle|${i}|${heroMark(weapon)}`, () => HeroRig.idle(S, i, !!weapon));
+  } else {
     const { frame, combo, air } = heroFrame(HERO_MOTIONS[act.name] || HERO_COMBO[act.attack] ? act : { ...act, name: 'stand' });
-    HeroRig.draw(S, air && combo ? { ...frame, nf: HERO_MOTIONS.fall.frames[0].nf, ff: HERO_MOTIONS.fall.frames[0].ff } : frame, { ...options, air });
+    const drawn = air && combo ? { ...frame, nf: HERO_MOTIONS.fall.frames[0].nf, ff: HERO_MOTIONS.fall.frames[0].ff } : frame;
+    const making = drawn.smear && HeroSmear.from.has(drawn) && !HeroSmear.dots(drawn, missing).length; // 스미어가 아직 만들어지는 중인 장
+    const lost = whole ? '' : Object.keys(missing).filter(k => missing[k]).join();
+    heroPicture(keeps && !making && `${heroMark(frame)}|${air ? combo ? 2 : 1 : 0}|${heroMark(weapon)}|${lost}|${options.sway}`, () => HeroRig.draw(S, drawn, { ...options, air }));
     if (frame.fx && !tint && weapon) slash = frame.fx;
   }
   if (tint) S.paint(tint);

@@ -12,14 +12,21 @@ const Brush = {
   },
   // 다각형이 덮는 칸을 지금 경로에 더한다
   cells(ctx, points) {
-    const c = this.cell, ys = points.map(p => p[1]), end = Math.max(...ys);
-    for (let y = Math.floor(Math.min(...ys) / c) * c; y < end; y += c) { // 한 줄씩 칸을 채운다
-      const cuts = [], mid = y + c / 2;
-      points.forEach(([ax, ay], i) => { const [bx, by] = points[(i + 1) % points.length]; if ((ay <= mid) !== (by <= mid)) cuts.push(ax + (mid - ay) / (by - ay) * (bx - ax)); });
-      cuts.sort((a, b) => a - b);
-      for (let i = 0; i + 1 < cuts.length; i += 2) { const from = this.snap(cuts[i]); ctx.rect(from, y, Math.max(c, this.snap(cuts[i + 1]) - from), c); }
+    const c = this.cell, cuts = this.cuts; let top = Infinity, end = -Infinity;
+    for (let i = 0; i < points.length; i++) { top = Math.min(top, points[i][1]); end = Math.max(end, points[i][1]); }
+    for (let y = Math.floor(top / c) * c; y < end; y += c) { // 한 줄씩 칸을 채운다
+      const mid = y + c / 2; let n = 0;
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i], b = points[(i + 1) % points.length];
+        if ((a[1] <= mid) === (b[1] <= mid)) continue;
+        const x = a[0] + (mid - a[1]) / (b[1] - a[1]) * (b[0] - a[0]);
+        let k = n++; for (; k && cuts[k - 1] > x; k--) cuts[k] = cuts[k - 1]; // 넣으면서 순서를 맞춘다
+        cuts[k] = x;
+      }
+      for (let i = 0; i + 1 < n; i += 2) { const from = this.snap(cuts[i]); ctx.rect(from, y, Math.max(c, this.snap(cuts[i + 1]) - from), c); }
     }
   },
+  cuts: [], // 칸을 채울 때 돌려 쓰는 자리
   // 굵기가 고른 선들 [[x1, y1, x2, y2], ...]. 한꺼번에 칠하므로 서로 겹친 곳이 진해지지 않는다
   lines(ctx, list, width, color, alpha = 1) {
     if (alpha <= 0 || !list.length) return;
@@ -60,11 +67,11 @@ const Brush = {
     if (!this.blocky) { ctx.strokeStyle = color; ctx.lineWidth = width; if (dash) { const p = radius * Math.PI * 2 / dash.count; ctx.setLineDash([p * 0.65, p * 0.35]); } ctx.ellipse(x, y, radius, radius * flat, dash?.turn ?? 0, 0, Math.PI * 2); ctx.stroke(); if (dash) ctx.setLineDash([]); return; }
     const s = Math.max(this.cell, this.snap(width)), n = Math.ceil(radius * 6.3 / s);
     ctx.fillStyle = color;
-    for (let i = 0, last = ''; i < n; i++) {
+    for (let i = 0, lastX = NaN, lastY = NaN; i < n; i++) {
       if (dash && i / n * dash.count % 1 > 0.65) continue;
-      const a = i / n * Math.PI * 2 + (dash?.turn ?? 0), px = this.snap(x + Math.cos(a) * radius - s / 2), py = this.snap(y + Math.sin(a) * radius * flat - s / 2), key = `${px},${py}`;
-      if (key !== last) ctx.rect(px, py, s, s);
-      last = key;
+      const a = i / n * Math.PI * 2 + (dash?.turn ?? 0), px = this.snap(x + Math.cos(a) * radius - s / 2), py = this.snap(y + Math.sin(a) * radius * flat - s / 2);
+      if (px !== lastX || py !== lastY) ctx.rect(px, py, s, s);
+      lastX = px; lastY = py;
     }
     ctx.fill('nonzero');
   },

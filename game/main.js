@@ -1,9 +1,11 @@
 // 게임 조립: 엔진 부품과 회귀자 콘텐츠를 연결한다
 const VIEW_W = 1280, VIEW_H = 720; // 게임 안의 화면 크기. 실제 창 크기에 맞춰 확대/축소된다
 const $ = id => document.getElementById(id);
-const screen2d = $('screen').getContext('2d');
+const screen2d = $('screen').getContext('2d', { alpha: false });
 // 픽셀 스타일은 1280x720 도화지에 그린 뒤 화면 크기에 맞춰 붙인다. 기존 그림은 화면에 바로 그린다
-const pixelScreen = Object.assign(document.createElement('canvas'), { width: VIEW_W, height: VIEW_H }), pixel2d = pixelScreen.getContext('2d');
+const pixelScreen = Object.assign(document.createElement('canvas'), { width: VIEW_W, height: VIEW_H }), pixel2d = pixelScreen.getContext('2d', { alpha: false });
+// 배경과 땅의 점 하나는 2칸이다. 절반 크기 도화지에 한 번 그려 2배로 붙이면 같은 그림이 훨씬 빨리 나온다
+const backScreen = Object.assign(document.createElement('canvas'), { width: VIEW_W / 2, height: VIEW_H / 2 }), back2d = backScreen.getContext('2d', { alpha: false });
 let canvas = $('screen'), ctx = screen2d; // 지금 그리는 도화지. applyStyle이 정한다
 
 // 지금 있는 장(prologue/chapters.js)의 맵, 땅, 적, 진행, 배경. enterChapter가 통째로 갈아 끼우므로 다른 곳에 붙잡아 두지 말 것
@@ -229,7 +231,7 @@ function update(dt) {
   const paused = isPaused(), stopped = hitStop.active && !paused;
   const realTime = paused ? 0 : stopped ? dt / slow.scale : slow.tick(dt); // 히트스톱 동안에는 슬로우모션의 시간이 줄지 않는다
   camera.shake.update(realTime);
-  if (stopped) { hitStop.tick(realTime); Effects.update(realTime * Effects.frozen); view.update(realTime * Effects.frozen, camera); return; } // 히트스톱 (누른 키는 지우지 않고 보관)
+  if (stopped) { if (Input.wasPressed(...KEYS.dodge, ...KEYS.guard)) hitStop.release(); hitStop.tick(realTime); Effects.update(realTime * Effects.frozen); view.update(realTime * Effects.frozen, camera); return; } // 히트스톱 (누른 키는 지우지 않고 보관)
   if (Input.wasPressed('Escape') && $('result').hidden) openPanel(!$('settings').hidden ? 'menu' : isPaused() ? null : 'menu');
   else if (!isPaused() && cinema.active) playScene(dt);
   else if (!isPaused()) {
@@ -300,13 +302,23 @@ function finish() {
 }
 
 // 타이틀 뒤의 배경: 비 오는 첫 거리를 천천히 훑는다
+// 배경과 땅을 그린다. 끝나면 ctx는 카메라만큼 옮겨진 상태다
+function drawBackdrop(x, y) {
+  const to = ArtStyle.pixel ? back2d : ctx;
+  if (ArtStyle.pixel) back2d.setTransform(0.5, 0, 0, 0.5, 0, 0);
+  view.drawBackground(to, x, y, level);
+  to.translate(-x, -y);
+  view.drawTiles(to, level, x, y);
+  if (!ArtStyle.pixel) return;
+  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(backScreen, 0, 0, VIEW_W, VIEW_H); ctx.restore();
+  ctx.translate(-x, -y);
+}
+
 const titleCamera = () => ({ x: pixelSnap((calmMotion.matches ? 0 : performance.now() / 60) % (level.width - VIEW_W)), y: level.height - VIEW_H });
 function renderTitle() {
   const { x, y } = titleCamera();
   ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
-  Scenery.drawBackground(ctx, x, y, level);
-  ctx.translate(-x, -y);
-  Scenery.drawTiles(ctx, level, x, y); Scenery.drawWet(ctx, canvas, x, y);
+  drawBackdrop(x, y); Scenery.drawWet(ctx, canvas, x, y);
   ctx.translate(x, y);
   Scenery.drawForeground(ctx, x, y, level); Scenery.drawVignette(ctx);
   if (ArtStyle.pixel) Brush.band(ctx, 0, 0, VIEW_W, VIEW_H, '20,18,30', [[0.15, 1], [0.7, 0]], 0.94); // 메뉴 글 뒤의 그늘
@@ -322,9 +334,7 @@ function render(alpha) {
   let camY = CameraShake.within(lerp(camera.prevY, camera.y, alpha), camera.shake.y * shaking, level.height - VIEW_H);
   if (ArtStyle.pixel) { camX = pixelSnap(camX); camY = pixelSnap(camY); } // 점의 칸에 맞춰 움직여 번지지 않게
   ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
-  view.drawBackground(ctx, camX, camY, level);
-  ctx.translate(-camX, -camY);
-  view.drawTiles(ctx, level, camX, camY);
+  drawBackdrop(camX, camY);
   stage.draw(ctx, performance.now() / 1000);
   Effects.drawStains(ctx);
   view.drawShadows(ctx, [player, ...enemies.filter(e => e.state !== 'dead' && !e.absent && Math.abs(e.x - camX - VIEW_W / 2) < VIEW_W)], level);

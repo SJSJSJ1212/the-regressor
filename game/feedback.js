@@ -1,6 +1,6 @@
 // 게임에서 일어난 일 → 소리와 이펙트. 느낌을 바꾸고 싶으면 이 파일을 수정한다.
 const WOUND_SOUNDS = ['hit', 'hitHeavy', 'hurt', 'death']; // 상처의 종류(베기, 찌르기, 때리기) 소리를 겹치는 일
-const HIT_STOP = 0.85; // 모든 히트스톱에 곱하는 배율. 작을수록 빠르고 날카롭다
+const HIT_STOP = 0.95; // 모든 히트스톱에 곱하는 배율. 작을수록 빠르고 날카롭다
 const BOSS_DOWN_STOP = 0.2; // 보스를 쓰러뜨린 순간 멈추는 시간(초)
 // 타격 이펙트의 색 { core 심, edge 번지는 색 }. 적의 몸은 쇠와 태엽이라 금빛, 플레이어는 붉은빛
 const STEEL = { core: '#ffffff', edge: '#ffd58a' }, WOUND = { core: '#ffe9e0', edge: '#ff4d3d' };
@@ -11,13 +11,13 @@ const SAP = '#b9e34f', SOIL = '#7a6250'; // 기생목의 수액과 흙
 const Feedback = {
   ghostWait: 0,
   init(sound, hitStop, shake) {
-    this.shake = shake; this.hitStop = hitStop;
+    this.sound = sound; this.shake = shake; this.hitStop = hitStop;
     Events.on((name, data) => {
       const voice = this.placed(data, this.voice(data));
       if (name === 'parry') { this.streak = this.streakTime > 0 ? Math.min(this.streak + 1, 6) : 0; this.streakTime = 1.6; voice.pitch = (voice.pitch ?? 1) * (1 + 0.055 * this.streak); } // 이어서 튕겨 낼수록 맑게 올라간다
       sound.play(name === 'enemyTell' && data.red ? 'enemyTellRed' : name, voice);
       if (WOUND_SOUNDS.includes(name) && data.feel) sound.play(data.feel.edge, voice); // 베는 소리, 꿰뚫는 소리, 둔탁한 소리를 겹친다
-      hitStop.start((data?.hitStop ?? 0) * HIT_STOP, data?.target); // 히트스톱은 공격 데이터가 정한다
+      hitStop.start((data?.hitStop ?? 0) * HIT_STOP * (data?.feel?.punch ?? 1), data?.target); // 히트스톱은 공격 데이터가 정한다
       if (this[name]) this[name](data);
     });
   },
@@ -81,7 +81,12 @@ const Feedback = {
     Hud.tell(p.say);
   },
   swing(p) { if (p.grounded) Effects.dust(p.x - p.facing * 12, p.y, -p.facing, 3); }, // 내딛는 발의 먼지
-  swingHeavy(p) { if (p.grounded) Effects.dust(p.x - p.facing * 12, p.y, -p.facing, 8); },
+  swingHeavy(p) {
+    if (p.grounded) Effects.dust(p.x - p.facing * 12, p.y, -p.facing, 8);
+    if (!(p.feel.punch > 1)) return;
+    this.sound.play('swingFinish', this.placed(p, { stretch: this.voice(p).stretch })); // 마무리: 더 낮고 큰 바람
+    if (p.grounded) { Effects.dust(p.x + p.facing * 26, p.y, p.facing, 6); this.shake.add(2.5, 0, 1); } // 내리찍는 앞발
+  },
   groundHit(p) { Effects.ground(p.x, p.y, 0.6 + 0.8 * p.feel.weight); this.shake.add(p.feel.shake * 0.6, 0, 0.9); }, // 헛쳐도 땅이 울린다
   clash(h) { this.spark(h.x, h.y, h.dir, '#ffd27a', 1.8); Effects.star(h.x, h.y, 1.1, '#ffd27a'); Effects.embers(h.x, h.y, 0, 12, EMBER); }, // 쇠와 쇠가 부딪쳤다
   disarm() { Hud.say('검을 놓쳤습니다! 다가가면 줍습니다'); },
@@ -213,9 +218,19 @@ const Feedback = {
   },
   hitHeavy(h) {
     this.blocked = 0;
-    this.strike(h, STEEL); this.wound(h);
+    const last = h.feel.punch > 1;
+    this.strike(h, STEEL, 1, last ? 1.45 : 1); this.wound(h);
     Effects.ring(h.at.x, h.at.y, 45 + 35 * h.feel.weight, '#ffe2a8');
+    if (last) this.finish(h);
     Hud.addCombo();
+  },
+  // 연타의 마지막 한 방: 맞은 자리를 가로지르는 흰 베기 선, 크게 튀는 불똥과 쇳조각과 피, 발밑이 울린다
+  finish(h) {
+    const { at, dir, target } = h, { x, y, way } = at, feet = target.origin, from = [x - way.x * 160, y - way.y * 160], to = [x + way.x * 160, y + way.y * 160];
+    Effects.add(0.16, (ctx, t) => { Brush.blade(ctx, from, to, 26 * t, STEEL.edge, 0.4); Brush.blade(ctx, from, to, 14 * t, STEEL.core); });
+    Effects.embers(x, y, dir, 14, EMBER); Effects.shards(x, y, dir, 6, COGS); Effects.blood(x, y, dir, 10, target.type.blood);
+    Effects.dust(feet.x, feet.y, 0, 10); Effects.ground(feet.x, feet.y, 0.9);
+    this.sound.play('hitFinish', this.placed(h, {}));
   },
   death(h) {
     if (h.bled) { Effects.dust(h.x, h.y, 0, 6); return; } // 힘없이 쓰러진다
