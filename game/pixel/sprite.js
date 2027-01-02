@@ -16,7 +16,6 @@ class PixelSprite {
   // 새 그림을 시작한다. 지난번에 그린 자리만 지운다
   begin({ scale = 1, spin = 0 } = {}) {
     this.lit = false;
-    this.turn = 1; // 몸을 돌린 정도. 1보다 작으면 옆으로 좁아진다. 무기를 그리기 전에 1로 되돌린다
     if (this.x1 >= this.x0) for (let y = this.y0; y <= this.y1; y++) this.data.fill(0, y * this.w + this.x0, y * this.w + this.x1 + 1);
     this.x0 = this.w; this.y0 = this.h; this.x1 = this.y1 = -1;
     this.scale = scale; this.spin = spin; this.sin = Math.sin(spin); this.cos = Math.cos(spin);
@@ -28,7 +27,7 @@ class PixelSprite {
     return c;
   }
   at({ x, y }) { // 게임 좌표 → 점 좌표
-    const up = y + 48, k = this.scale / this.dot; x *= this.turn;
+    const up = y + 48, k = this.scale / this.dot;
     return { x: this.ox + (x * this.cos - up * this.sin) * k, y: this.oy + (x * this.sin + up * this.cos - 48) * k };
   }
   put(x, y, c) {
@@ -84,6 +83,30 @@ class PixelSprite {
     for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
       const ch = rows[Math.round(-x * s + y * k) + pivot[1]]?.[Math.round(x * k + y * s) + pivot[0]];
       if (ch && palette[ch]) this.put(cx + x, cy + y, this.color(palette[ch]));
+    }
+  }
+  // 스미어: 선분이 지나간 자리를 굵은 붓처럼 칠한다. segmentAt(ago) → ago초 전의 { a 안쪽, b 바깥쪽 }.
+  // 선분을 줄로 나누고 줄마다 길이를 달리해 꼬리가 갈라진다. 이미 그린 점은 덮지 않으므로 몸과 얼굴을 가리지 않는다
+  sweep(segmentAt, lag, tones, { seed = 1, gap = 0.6, over = false } = {}) { // over: 이미 그린 잎과 가지 위에도 칠한다
+    if (!(lag > 0)) return;
+    const steps = 6, shots = [];
+    for (let j = 0; j <= steps; j++) { const { a, b } = segmentAt(lag * j / steps); shots.push([this.at(a), this.at(b)]); }
+    const [light, base, dark] = tones.map(c => this.color(c)), n = Math.max(1, Math.ceil(Math.max(...shots.map(([a, b]) => Math.hypot(b.x - a.x, b.y - a.y))) / gap));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, bundle = Math.floor(i * gap / 3), noise = Math.sin((seed * 31 + bundle) * 12.9898) * 43758.5453, long = 0.35 + 0.65 * (noise - Math.floor(noise));
+      const at = u => { const k = Math.min(steps - 1, Math.floor(u * steps)), f = u * steps - k, [a, b] = shots[k], [c, d] = shots[k + 1]; return { x: lerp(lerp(a.x, b.x, t), lerp(c.x, d.x, t), f), y: lerp(lerp(a.y, b.y, t), lerp(c.y, d.y, t), f) }; };
+      let from = at(0);
+      for (let k = 1; k <= steps; k++) {
+        const to = at(long * k / steps), c = (n - i) * gap < 1.2 && n * gap > 4 ? light : (k - 0.5) / steps < 0.4 ? base : dark;
+        this.under(from.x, from.y, to.x, to.y, c, over); from = to;
+      }
+    }
+  }
+  under(x1, y1, x2, y2, c, over = false) { // 빈 자리에만 긋는 선
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1))));
+    for (let i = 0; i <= n; i++) {
+      const x = Math.floor(x1 + (x2 - x1) * i / n), y = Math.floor(y1 + (y2 - y1) * i / n);
+      for (const at of [x, x + 1]) if (at > 0 && y > 0 && at < this.w - 1 && y < this.h - 1 && (over || !this.has(at, y))) this.put(at, y, c); // 두 점 너비: 비스듬한 줄 사이에 구멍이 없게
     }
   }
   // 바깥을 한 점 두께로 두른다

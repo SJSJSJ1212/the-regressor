@@ -159,49 +159,91 @@ function pixelClock(S, center, r, { cream = '#f3e8cc', hands = '#3a2022', ticks 
   return c;
 }
 // 두 마디 팔: 손이 무기를 잡도록 팔꿈치를 정한다
-function reachArm(S, shoulder, hand, bone, w, cloth, glove) {
-  const dx = hand.x - shoulder.x, dy = hand.y - shoulder.y, d = Math.max(1, Math.hypot(dx, dy)), b = Math.max(bone, d / 2 + 0.1), h = Math.sqrt(b * b - d * d / 4);
-  const elbow = { x: shoulder.x + dx / 2 - dy / d * h, y: shoulder.y + dy / 2 + dx / d * h };
-  S.limb(shoulder, elbow, w + 1, w, cloth); S.limb(elbow, hand, w, w - 1, cloth); S.limb(between(elbow, hand, 0.7), hand, w, w, glove, null);
+function drawArm(S, a, w, cloth, glove) {
+  S.limb(a.shoulder, a.elbow, w + 1, w, cloth); S.limb(a.elbow, a.hand, w, w - 1, cloth); S.limb(between(a.elbow, a.hand, 0.7), a.hand, w, w, glove, null);
 }
-function drawPixelFoe(ctx, x, y, e) {
-  const L = FOE_TONES[e.type.id] ?? FOE_TONES.swordsman, p = pixelPose(Body.leaned(e.anim.pose, e)), j = humanoidJoints(p), { hip, neck, shoulder } = j;
-  const armed = !!e.arms.held, w = e.weapon, dir = { x: Math.sin(w.angle), y: Math.cos(w.angle) }, along = d => ({ x: w.x + dir.x * d, y: w.y + dir.y * d });
+// 밑단, 망토, 목도리는 몸보다 늦게 따라온다. 몸이 방금 돈 만큼 반대로 민다
+function foeDrag(e, p) {
+  const was = FoeMotion.pose(e, 0.06);
+  return clamp(-((p.twist ?? 0) - (was.twist ?? 0)) * 8 - (p.lean - was.lean) * 16, -10, 10);
+}
+// 공격의 스미어. rig(ago)는 ago초 전의 관절, parts는 [{ tones 색, seg: r → [안쪽 점, 바깥쪽 점], blade 무기인지, wide 날의 굵기 }]
+function foeSmear(S, e, rig, parts, scale = 1) {
+  const m = FoeMotion.smear(e);
+  if (!m) return;
+  const { path } = e.action.attack, round = path[0].length * path[path.length - 1].length < 0; // 돌려베기
+  const seen = new Map(), at = ago => { if (!seen.has(ago)) seen.set(ago, rig(ago)); return seen.get(ago); };
+  parts.forEach(({ tones, seg, blade, wide = 8, over }, i) => {
+    let lag = m.lag * (blade ? 1 : m.body), lines = [seg];
+    if (blade && round) lines = [r => { const [, end] = seg(r); return [{ x: end.x, y: end.y + wide * 0.5 }, { x: end.x, y: end.y - wide }]; }]; // 돌려베기는 날 끝이 지나간 자리를 넓게 칠한다
+    else if (blade) { // 찌르기처럼 날이 제 방향으로 움직이면 줄이 겹치므로, 끝과 손을 가로지르는 짧은 선분을 끌고 간다
+      const [from, to] = seg(at(0)), [, was] = seg(at(lag)), move = { x: to.x - was.x - FoeMotion.drift(e, lag).x / scale, y: to.y - was.y }, dx = to.x - from.x, dy = to.y - from.y, long = Math.hypot(dx, dy) || 1;
+      if (Math.abs(move.x * dx + move.y * dy) > 0.85 * long * Math.hypot(move.x, move.y)) { // 날 양옆으로 뒤로 뻗는 바늘 같은 선
+        const beside = (from, to, back) => r => { const [hand, end] = seg(r), q = between(end, hand, back); return [from, to].map(side => ({ x: q.x + dy / long * wide * side, y: q.y - dx / long * wide * side })); };
+        lines = [beside(0.55, 0.85, 0.15), beside(-0.8, -0.55, 0.35)];
+        lag *= 2.4;
+      }
+    }
+    if (blade && round) lag *= 1.5;
+    lines.forEach((line, k) => S.sweep(ago => {
+      const drift = FoeMotion.drift(e, ago), [a, b] = line(at(ago)).map(q => ({ x: q.x + drift.x / scale, y: q.y + drift.y / scale }));
+      const thin = blade && (round || lines.length > 1) ? 0.35 * ago / lag : 0; // 돌려베기와 바늘의 꼬리는 좁아진다
+      return { a: between(a, b, thin), b: between(b, a, thin) };
+    }, lag, tones, { seed: i * 3 + k + 1, over }));
+  });
+}
+// 일반 적의 관절과 무기. ago초 전의 것도 구한다 (스미어)
+function foeRig(e, ago = 0) {
+  const L = FOE_TONES[e.type.id] ?? FOE_TONES.swordsman, p = pixelPose(FoeMotion.pose(e, ago)), j = humanoidJoints(p), { hip, shoulder } = j, tw = p.twist ?? 0;
+  const across = (q, side) => ({ x: q.x + Math.cos(p.lean) * side, y: q.y + Math.sin(p.lean) * side });
+  const torso = (x, y) => ({ x: hip.x + x * Math.cos(p.lean) - y * Math.sin(p.lean), y: hip.y + x * Math.sin(p.lean) + y * Math.cos(p.lean) });
+  const armed = !!e.arms.held, w = FoeMotion.weapon(e, ago), dir = { x: Math.sin(w.angle), y: Math.cos(w.angle) }, along = d => ({ x: w.x + dir.x * d, y: w.y + dir.y * d });
   const isBow = e.type.weapon === WEAPONS.bow, aiming = isBow && !!e.action?.attack.shot && e.action.phase === 'windup', draw = aiming ? Math.min(1, e.action.progress * 1.6) : 0;
   const string = { x: w.x - dir.x * (4 + draw * 22), y: w.y - dir.y * (4 + draw * 22) };
-  const boot = ['#4b3a3c', '#2c2124', '#191315'], bulk = L.bulk ?? 1, turn = p.turn ?? 1, t = p.lean * 0.4 + p.head;
+  const slide = (from, to) => e.type.weapon === WEAPONS.spear ? { weapon: w, from, to } : null; // 긴 자루만 손이 미끄러진다
+  const back = across(shoulder, -tw * 7), front = across(shoulder, tw * 7), bone = 17;
+  const armB = FoeMotion.arm(back, !armed ? { x: -8, y: hip.y + 4 } : aiming ? string : isBow ? { x: -6, y: hip.y + 2 } : along(-w.length * 0.12), bone, armed && !isBow ? slide(-0.12, 0.4) : null);
+  const armF = FoeMotion.arm(front, armed ? { x: w.x, y: w.y } : { x: 10, y: hip.y + 2 }, bone, armed ? slide(0, -0.32) : null);
+  return { L, p, j, tw, torso, w, dir, along, armed, isBow, aiming, draw, string, armB, armF, neck: across(j.neck, tw * 1.5), bulk: L.bulk ?? 1 };
+}
+function drawPixelFoe(ctx, x, y, e) {
+  const r = foeRig(e), { L, p, j, tw, torso, w, dir, along, armed, isBow, aiming, draw, string, armB, armF, neck, bulk } = r, { hip } = j;
+  const boot = ['#4b3a3c', '#2c2124', '#191315'], scarf = ['#ff7a6a', '#c93f49', '#7f2430'], t = p.lean * 0.4 + p.head, drag = foeDrag(e, p);
   const onHead = (hx, hy) => ({ x: neck.x + hx * Math.cos(t) - hy * Math.sin(t), y: neck.y + hx * Math.sin(t) + hy * Math.cos(t) });
+  const scarfOf = (r, drag = 0) => { // 뒤로 길게 날리는 붉은 목도리
+    const wave = Math.sin(Math.floor((e.anim.time ?? 0) * 8) / 8 * 5) * 4, tail = clamp((e.vx ?? 0) * e.facing * 0.06, -8, 20), a = { x: r.neck.x - 4, y: r.neck.y - 3 }, b = { x: a.x - 20 + drag, y: a.y - 4 - tail * 0.3 + wave * 0.5 };
+    return [a, b, { x: b.x - 18 - tail + drag, y: b.y + 6 - tail * 0.6 + wave }];
+  };
+  const metal = ['#fff2cc', e.type.weapon.look?.blade ?? '#e9dcb8', e.type.weapon.look?.edge ?? '#a08f68'];
   pixelFigure(ctx, x, y, e.facing, { flash: e.flash > 0, left: e.state === 'dead' ? clamp((1.4 - e.timer) * 1.4, 0, 1) : 1 }, S => {
-    const K = pixelKit(S, j, p);
-    reachArm(S, shoulder, !armed ? { x: -8, y: hip.y + 4 } : aiming ? string : isBow ? { x: -6, y: hip.y + 2 } : along(-w.length * 0.12), 17, 8, L.dark, BRASS.slice());
-    S.turn = turn;
-    if (L.hat === 'mask') { // 뒤로 길게 날리는 붉은 목도리
-      const wave = Math.sin(Math.floor((e.anim.time ?? 0) * 8) / 8 * 5) * 4, tail = clamp((e.vx ?? 0) * e.facing * 0.06, -8, 20), a = onHead(-4, -3), b = { x: a.x - 20, y: a.y - 4 - tail * 0.3 + wave * 0.5 };
-      S.limb(a, b, 6, 5, ['#ff7a6a', '#c93f49', '#7f2430'], null); S.limb(b, { x: b.x - 18 - tail, y: b.y + 6 - tail * 0.6 + wave }, 5, 2, ['#ff7a6a', '#c93f49', '#7f2430'], null);
-    }
+    const K = pixelKit(S, j, p), head = () => {
+      if (L.hat === 'hood') S.poly([[-13, 4], [-16, -10], [-10, -25], [1, -31], [12, -25], [13, -6], [8, 4]].map(q => onHead(...q)), L.dark);
+      pixelClock(S, onHead(3, -13), 5.6, { ticks: false });
+      if (L.hat === 'helm') {
+        S.poly([[-11, -2], [-12, -15], [-8, -25], [2, -29], [12, -25], [15, -17], [-3, -17], [-5, -2]].map(q => onHead(...q)), L.dark);
+        S.limb(onHead(1, -29), onHead(-6, -35), 5, 6, scarf); S.limb(onHead(-6, -35), onHead(-16, -30), 6, 2, scarf, null); // 깃털 장식
+      }
+      if (L.hat === 'wide') { S.poly([[-22, -15], [-8, -24], [1, -34], [10, -24], [25, -14], [12, -18], [-8, -18]].map(q => onHead(...q)), ['#d8bd7c', '#a08350', '#6b5433']); S.line(onHead(-8, -22), onHead(10, -22), '#c93f49'); }
+      if (L.hat === 'bucket') { // 눈구멍만 남은 통짜 투구
+        S.poly([[-13, 0], [-14, -24], [-8, -31], [8, -31], [15, -24], [15, -18], [-2, -18], [-2, 0]].map(q => onHead(...q)), ['#dbe3ec', '#93a1b5', '#566378']);
+        S.poly([[-2, -9], [15, -9], [14, 0], [-2, 1]].map(q => onHead(...q)), ['#dbe3ec', '#93a1b5', '#566378']);
+      }
+      if (L.hat === 'mask') { // 뾰족한 두건과 입가리개
+        S.poly([[-12, 2], [-14, -14], [-22, -27], [-4, -28], [9, -24], [13, -17], [-1, -18], [-3, 2]].map(q => onHead(...q)), L.dark);
+        S.poly([[-3, -10], [12, -9], [9, 0], [-3, 2]].map(q => onHead(...q)), L.dark);
+      }
+    };
+    const raised = armed && !isBow && armF.hand.y < neck.y + 6; // 머리 위로 든 무기: 머리를 마지막에 그려 얼굴이 늘 보이게
+    drawArm(S, armB, 8, L.dark, BRASS);
+    if (L.hat === 'mask') { const [a, b, c] = scarfOf(r, drag); S.limb(a, b, 6, 5, scarf, null); S.limb(b, c, 5, 2, scarf, null); }
     K.leg(j.legB, 10, L.dark, boot); K.leg(j.legF, 10, L.cloth, boot);
-    if (isBow) { S.limb(K.torso(-10, -34), K.torso(-17, -6), 8, 7, L.dark); S.line(K.torso(-9, -36), K.torso(-7, -42), '#e0483f'); S.line(K.torso(-12, -36), K.torso(-12, -42), '#e9dcb8'); } // 화살통
-    const hem = [[13, 15], [6, 10], [1, 18], [-5, 11], [-13, 18]].map(([hx, hy]) => { const q = K.torso(hx * bulk, hy); return { x: q.x, y: Math.min(-3, q.y) }; });
-    S.poly([...[[-12, -2], [-12, -26], [-8, -34], [8, -34], [12, -26], [11, -2]].map(([a, b]) => K.torso(a * bulk, b)), ...hem], L.cloth); // 낡은 겉옷
-    S.limb(K.torso(-11, -4), K.torso(11, -4), 3.5, 3.5, BRASS, null);
-    S.line(K.torso(-8, -31), K.torso(8, -8), L.dark[1]);
-    if (L.hat !== 'hood' && L.hat !== 'mask') S.limb(K.torso(-9, -29), K.torso(-4, -31), 9, 9, L.dark); // 어깨 갑옷
-    if (L.hat === 'hood') S.poly([[-13, 4], [-16, -10], [-10, -25], [1, -31], [12, -25], [13, -6], [8, 4]].map(q => onHead(...q)), L.dark);
-    pixelClock(S, onHead(3, -13), 5.6, { ticks: false });
-    if (L.hat === 'helm') {
-      S.poly([[-11, -2], [-12, -15], [-8, -25], [2, -29], [12, -25], [15, -17], [-3, -17], [-5, -2]].map(q => onHead(...q)), L.dark);
-      S.limb(onHead(1, -29), onHead(-6, -35), 5, 6, ['#ff7a6a', '#c93f49', '#7f2430']); S.limb(onHead(-6, -35), onHead(-16, -30), 6, 2, ['#ff7a6a', '#c93f49', '#7f2430'], null); // 깃털 장식
-    }
-    if (L.hat === 'wide') { S.poly([[-22, -15], [-8, -24], [1, -34], [10, -24], [25, -14], [12, -18], [-8, -18]].map(q => onHead(...q)), ['#d8bd7c', '#a08350', '#6b5433']); S.line(onHead(-8, -22), onHead(10, -22), '#c93f49'); }
-    if (L.hat === 'bucket') { // 눈구멍만 남은 통짜 투구
-      S.poly([[-13, 0], [-14, -24], [-8, -31], [8, -31], [15, -24], [15, -18], [-2, -18], [-2, 0]].map(q => onHead(...q)), ['#dbe3ec', '#93a1b5', '#566378']);
-      S.poly([[-2, -9], [15, -9], [14, 0], [-2, 1]].map(q => onHead(...q)), ['#dbe3ec', '#93a1b5', '#566378']);
-    }
-    if (L.hat === 'mask') { // 뾰족한 두건과 입가리개
-      S.poly([[-12, 2], [-14, -14], [-22, -27], [-4, -28], [9, -24], [13, -17], [-1, -18], [-3, 2]].map(q => onHead(...q)), L.dark);
-      S.poly([[-3, -10], [12, -9], [9, 0], [-3, 2]].map(q => onHead(...q)), L.dark);
-    }
-    S.turn = 1;
+    if (isBow) { S.limb(torso(-10, -34), torso(-17, -6), 8, 7, L.dark); S.line(torso(-9, -36), torso(-7, -42), '#e0483f'); S.line(torso(-12, -36), torso(-12, -42), '#e9dcb8'); } // 화살통
+    const hem = [[13, 15], [6, 10], [1, 18], [-5, 11], [-13, 18]].map(([hx, hy]) => { const q = torso(hx * bulk - tw * 4 + drag, hy); return { x: q.x, y: Math.min(-3, q.y) }; });
+    S.poly([...[[-12, -2], [-12, -26], [-8, -34], [8, -34], [12, -26], [11, -2]].map(([a, b]) => torso(a * bulk + (b < -2 ? tw * 3 : 0), b)), ...hem], L.cloth); // 낡은 겉옷
+    S.limb(torso(-11, -4), torso(11, -4), 3.5, 3.5, BRASS, null);
+    S.line(torso(-8 + tw * 4, -31), torso(8 + tw * 4, -8), L.dark[1]);
+    if (L.hat !== 'hood' && L.hat !== 'mask') S.limb(torso(-9 + tw * 4, -29), torso(-4 + tw * 4, -31), 9, 9, L.dark); // 어깨 갑옷
+    if (!raised) head();
     if (armed && isBow) {
       const { look, length } = WEAPONS.bow, side = { x: dir.y, y: -dir.x }, end = s => ({ x: w.x + side.x * s * length / 2 - dir.x * (8 + draw * 5), y: w.y + side.y * s * length / 2 - dir.y * (8 + draw * 5) });
       const a = end(1), b = end(-1), wood = ['#c79a68', look.blade, look.edge], q = [a, between(a, along(6), 0.5), along(4), between(b, along(6), 0.5), b];
@@ -209,29 +251,43 @@ function drawPixelFoe(ctx, x, y, e) {
       S.line(a, string, '#efe4c8'); S.line(string, b, '#efe4c8');
       q.slice(1).forEach((v, i) => S.limb(q[i], v, i === 0 ? 2.5 : 4.5, i === 3 ? 2.5 : 4.5, wood));
       if (aiming) { const at = d => ({ x: string.x + dir.x * d, y: string.y + dir.y * d }); S.limb(at(0), at(38), 2.2, 2.2, ['#c9ad74', '#c9ad74', '#7d6a45']); S.limb(at(37), at(43), 5, 2, ['#fff4d6', '#e9dcb8', '#a08f68'], null); }
-    } else if (armed) { // 날 끝은 실제 판정의 끝과 같다
-      const { look } = e.type.weapon, s = Math.sign(w.length) || 1, metal = ['#fff2cc', look.blade, look.edge];
+    }
+    const blade = () => { // 날 끝은 실제 판정의 끝과 같다
+      const { look } = e.type.weapon, s = Math.sign(w.length) || 1, long = s * Math.max(Math.abs(w.length), e.type.rest.length * 0.6), root = w.length - long; // 날이 짧아 보이는 순간에도 날머리는 그대로
       if (e.type.weapon === WEAPONS.spear) {
-        S.limb(along(-w.length * 0.35), along(w.length - 20 * s), 4, 4, ['#7a5d4c', '#54413a', '#33272a']);
+        S.limb(along(-long * 0.35), along(w.length - 20 * s), 4, 4, ['#7a5d4c', '#54413a', '#33272a']);
         S.limb(along(w.length - 24 * s), along(w.length - 16 * s), 4, 11, metal); S.limb(along(w.length - 16 * s), along(w.length), 11, 1.5, metal, null);
-        S.limb(along(w.length - 27 * s), along(w.length - 25 * s), 7, 7, ['#ff7a6a', '#c93f49', '#7f2430']);
+        S.limb(along(w.length - 27 * s), along(w.length - 25 * s), 7, 7, scarf);
       } else if (e.type.weapon === WEAPONS.mace) { // 태엽 톱니가 달린 철퇴
-        S.limb(along(-w.length * 0.2), along(w.length - 8 * s), 4.5, 4.5, ['#6b4a3c', look.grip, '#241916']);
+        S.limb(along(-long * 0.2), along(w.length - 8 * s), 4.5, 4.5, ['#6b4a3c', look.grip, '#241916']);
         S.limb(along(w.length - 13 * s), along(w.length - 6 * s), 15, 15, ['#e6ecf2', look.blade, look.edge]);
         for (const off of [-9, 9]) { const q = along(w.length - 9 * s); S.limb({ x: q.x + dir.y * off, y: q.y - dir.x * off }, { x: q.x + dir.y * off * 1.3, y: q.y - dir.x * off * 1.3 }, 5, 3, BRASS, null); }
         S.limb(along(w.length - 5 * s), along(w.length), 5, 3, BRASS, null);
       } else {
-        S.limb(along(4 * s), along(w.length - 8 * s), look.wide + 1, look.wide + 2, metal); S.limb(along(w.length - 8 * s), along(w.length), look.wide + 2, 1.5, metal, null);
+        S.limb(along(root + 4 * s), along(w.length - 8 * s), look.wide + 1, look.wide + 2, metal); S.limb(along(w.length - 8 * s), along(w.length), look.wide + 2, 1.5, metal, null);
         S.limb(along(-9 * s), along(3 * s), 4.5, 4.5, ['#6b4a3c', look.grip, '#241916']);
         S.limb({ x: along(4 * s).x + dir.y * 7, y: along(4 * s).y - dir.x * 7 }, { x: along(4 * s).x - dir.y * 7, y: along(4 * s).y + dir.x * 7 }, 3.5, 3.5, BRASS);
       }
-    }
-    reachArm(S, shoulder, armed ? { x: w.x, y: w.y } : { x: 10, y: hip.y + 2 }, 17, 9, L.cloth, BRASS);
+    };
+    const near = !!e.action && Math.abs(w.length) < e.type.rest.length * 0.6; // 돌려베는 날이 보는 사람 쪽을 지나는 순간에는 팔 앞에 그린다
+    if (armed && !isBow && !near) blade();
+    drawArm(S, armF, 9, L.cloth, BRASS);
+    if (armed && !isBow && near) blade();
+    if (raised) head();
     if (L.shield && armed) { // 몸을 가리는 큰 방패. 내려가 있으면 빈틈이다
       const { shieldX: sx, shieldY: sy } = p, low = y => Math.min(-2, sy + y);
       S.poly([[sx - 7, sy - 32], [sx + 2, sy - 37], [sx + 9, sy - 30], [sx + 12, sy], [sx + 9, low(28)], [sx + 1, low(36)], [sx - 7, low(30)]].map(([x, y]) => ({ x, y })), ['#dbe3ec', '#7f8fa8', '#465268']);
       S.line({ x: sx + 2, y: sy - 32 }, { x: sx + 2, y: low(32) }, '#465268');
       S.limb({ x: sx + 4, y: sy - 1 }, { x: sx + 4, y: sy + 1 }, 13, 13, BRASS); S.limb({ x: sx + 5, y: sy }, { x: sx + 5, y: sy }, 6, 6, ['#fff2cc', '#f3e8cc', '#cdb894'], null);
     }
+    const head0 = e.type.weapon === WEAPONS.spear ? 30 : e.type.weapon === WEAPONS.mace ? 18 : 0; // 스미어가 끌리는 날의 길이
+    foeSmear(S, e, ago => foeRig(e, ago), [
+      ...(armed ? [{ blade: true, wide: e.type.weapon === WEAPONS.mace ? 18 : 10, tones: isBow ? ['#c79a68', e.type.weapon.look.blade, e.type.weapon.look.edge] : metal,
+        seg: r => [r.along(head0 ? Math.max(0, r.w.length - head0) : r.w.length * 0.35), r.along(r.w.length)] }] : []),
+      { tones: L.cloth, seg: r => [r.armF.elbow, r.armF.hand] },
+      { tones: L.cloth, seg: r => [r.torso(-11 * r.bulk, -4), r.torso(-11 * r.bulk, -28)] },
+      { tones: L.cloth, seg: r => [r.j.legF.knee, r.j.legF.ankle] },
+      ...(L.hat === 'mask' ? [{ tones: scarf, seg: r => { const [, b, c] = scarfOf(r); return [b, c]; } }] : [])
+    ]);
   });
 }

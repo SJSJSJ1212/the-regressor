@@ -11,7 +11,7 @@ const PARASITE_CLIPS = {
   grabReady: { duration: 1, loop: false, keys: [tree({ lean: -0.1, open: 0.6, crown: -8, raise: -1 }), tree({ lean: -0.24, crouch: 10, open: 1, crown: -12, raise: -1 })] }, // 다른 촉수는 모두 늘어뜨리고 입을 벌린다
   grabStrike: treePose({ lean: 0.24, crouch: 10, open: 1, crown: 4, raise: -1 }),
   chargeReady: { duration: 0.8, loop: false, keys: [tree({ lean: -0.1, crouch: 8, crown: 6 }), tree({ lean: -0.26, crouch: 24, open: 0.5, crown: -6 })] },
-  chargeStrike: treePose({ lean: 0.5, crouch: 14, open: 1, crown: -14 }),
+  chargeStrike: treePose({ lean: 0.52, crouch: 14, open: 1, crown: -14 }),
   slamReady: treePose({ lean: -0.26, crouch: -8, open: 0.5, crown: 16 }), slamStrike: treePose({ lean: 0.42, crouch: 20, open: 0.8, crown: -10 }),
   fieldReady: { duration: 0.9, loop: false, keys: [tree({ crouch: 10, open: 0.3 }), tree({ crouch: 34, open: 0, crown: -16, raise: -1 })] }, // 온몸을 땅에 누른다
   fieldStrike: treePose({ crouch: -10, open: 1, crown: 20, raise: 1 }),
@@ -29,7 +29,7 @@ const TREE_GLOW = ['#c9f26b', '#ffc247', '#ff5138'];  // 페이즈마다 심장�
 const mixHex = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(lerp(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), t)).toString(16).padStart(2, '0')).join('');
 
 // 두 그림 스타일의 붓. limb 둥근 막대, poly 다각형, dot 점
-const treePixelPen = S => ({ limb: (a, b, wa, wb, tones, sep) => S.limb(a, b, wa, wb, tones, sep), poly: (q, tones) => S.poly(q, tones), dot: (at, r, color) => S.disc(at, r / PIXEL, color) });
+const treePixelPen = S => ({ limb: (a, b, wa, wb, tones, sep) => S.limb(a, b, wa, wb, tones, sep), poly: (q, tones) => S.poly(q, tones), dot: (at, r, color) => S.disc(at, r / PIXEL, color), sheet: S }); // sheet: 스미어는 픽셀 붓에서만 그린다
 function treeInkPen(ctx, flash) {
   const fill = (color, draw) => { ctx.fillStyle = flash ? '#fff6e0' : color; ctx.beginPath(); draw(); ctx.fill(); };
   return {
@@ -63,9 +63,11 @@ const ParasiteArt = {
     const tones = Object.fromEntries(Object.entries(TREE_TONES).map(([k, c]) => [k, dry ? c.map((x, i) => mixHex(x, TREE_DRY[i], dry)) : c]));
     const place = q => ({ x: q.x * (0.45 + 0.55 * grow), y: q.y * grow });
     const draw = { limb: (a, b, wa, wb, t, sep) => pen.limb(place(a), place(b), wa * (0.5 + 0.5 * grow), wb * (0.5 + 0.5 * grow), t, sep), poly: (q, t) => pen.poly(q.map(place), t), dot: (at, r, c) => pen.dot(place(at), r * (0.4 + 0.6 * grow), c) };
-    const up = (d, side = 0) => { const h = d * TREE_SIZE, w = side * TREE_SIZE; return { x: Math.sin(p.lean) * h + w * Math.cos(p.lean), y: -(h - p.crouch * Math.min(1, d / 90)) * Math.cos(p.lean) + w * Math.sin(p.lean) }; };
+    // 몸통은 뿌리가 박힌 채 활처럼 휜다: 높이 올라갈수록 많이 기운다 (아래 0.4배, 꼭대기 1.15배)
+    const up = (d, side = 0) => { const h = d * TREE_SIZE, w = side * TREE_SIZE, a = p.lean * (0.4 + 0.75 * clamp(d / 184, 0, 1)); return { x: Math.sin(a) * h + w * Math.cos(a), y: -(h - p.crouch * Math.min(1, d / 90)) * Math.cos(a) + w * Math.sin(a) }; };
     const time = Math.floor(s.time * 10) / 10, glow = dry ? mixHex(TREE_GLOW[Math.min(2, phase)], '#4a4040', dry) : TREE_GLOW[Math.min(2, phase)];
-    const scene = { draw, tones, up, p, time, glow, dry, s };
+    const rush = attack?.id !== 'treeCharge' || action.phase === 'windup' ? 0 : action.phase === 'active' ? clamp(action.progress * 4, 0, 1) : 1 - action.progress; // 돌진하는 정도
+    const scene = { draw, tones, up, p, time, glow, dry, s, rush };
     const waiting = action && action.phase !== 'recovery' ? attack.beat?.next ?? [] : []; // 아직 찌르지 않은 촉수들
     const used = TREE_VINES.map((_, i) => attack?.beat && action.phase !== 'recovery' && attack.sprout === 'body' && i === this.vineOf(attack.beat.at));
 
@@ -74,7 +76,23 @@ const ParasiteArt = {
     this.trunk(scene);
     this.canopy(scene, 1);
     TREE_VINES.forEach((v, i) => { if (v.side > 0 && !used[i]) this.idleVine(scene, v, i, this.poised(attack, waiting, i)); });
-    if (e.state === 'attack' && !(action && action.phase === 'recovery' && action.progress > 0.25)) this.weapon(scene, e, attack, action);
+    const striking = e.state === 'attack' && !(action && action.phase === 'recovery' && action.progress > 0.25), slam = attack?.id === 'treeSlam';
+    const smear = () => { if (pen.sheet && attack && !attack.field) this.smear(pen.sheet, scene, e, attack); };
+    if (slam) smear(); // 내려찍는 가지의 궤적은 앞쪽 잎 위를 지나간다
+    if (striking) this.weapon(scene, e, attack, action);
+    if (!slam) smear();
+  },
+  // 덩굴, 붙잡는 손, 내려찍는 가지, 발밑 촉수의 스미어. 돌진할 때는 몸통의 뒤쪽 선도 끌린다
+  smear(S, { tones, up }, e, attack) {
+    const rig = ago => {
+      const w = attack.sprout ? Combat.pathAt(attack, clamp(e.action.progress - ago / attack.active, 0, 1)) : FoeMotion.weapon(e, ago);
+      return { w, along: k => ({ x: w.x + Math.sin(w.angle) * w.length * k, y: w.y + Math.cos(w.angle) * w.length * k }) };
+    };
+    const slam = attack.id === 'treeSlam';
+    foeSmear(S, e, rig, [
+      { blade: true, wide: attack.severs ? 40 : slam || attack.sprout === 'ground' ? 30 : 18, over: slam, tones: slam ? tones.tip : attack.severs || attack.sprout === 'ground' ? tones.thorn : attack.lunge ? tones.tip : tones.vine, seg: r => [r.along(slam ? 0.5 : 0.75), r.along(1)] },
+      ...(attack.lunge ? [{ tones: tones.bark, seg: () => [up(40, -30), up(170, -30)] }] : [])
+    ]);
   },
   vineOf(beat) { return [0, 1, 2, 3, 4, 5][beat % 6]; }, // 몇 번째 박자에 어느 가닥이 찌르는지
   // 차례를 기다리는 촉수는 고개를 든다. 1은 바로 다음, 그 뒤로 갈수록 낮다. 기다리지 않으면 0
@@ -99,10 +117,11 @@ const ParasiteArt = {
     const mid = poised ? { x: root.x + out * 66, y: root.y - 72 * poised } : { x: root.x + out * v.long * 0.7, y: root.y - 26 - 30 * lift + 30 * hang };
     this.curve(scene, root, mid, to, 11, 5, tones.vine, tones.tip);
   },
-  trunk({ draw, tones, up, p, time, glow, dry }) {
+  trunk({ draw, tones, up, p, time, glow, dry, rush }) {
     for (const [x, w, dx] of [[-112, 10, -24], [-74, 14, -16], [-36, 17, -8], [114, 10, 24], [76, 14, 17], [38, 17, 9]]) { // 땅을 움켜쥔 뿌리. 걸을 때 꿈틀거린다
-      const knee = { x: x * 0.62, y: -27 - 6 * Math.sin(time * 3 + x) * (1 - dry) };
-      draw.limb(up(30, dx), knee, w + 7, w, tones.bark); draw.limb(knee, { x, y: -3 }, w, 4, tones.bark);
+      const out = x * (1 + rush * (x > 0 ? 0.18 : 0.32)), low = x < 0 ? 15 * rush : 0; // 돌진할 때 앞 뿌리는 뻗고 뒤 뿌리는 끌린다
+      const knee = { x: out * 0.62, y: -27 + low - 6 * Math.sin(time * 3 + x) * (1 - dry) };
+      draw.limb(up(30, dx), knee, w + 7, w, tones.bark); draw.limb(knee, { x: out, y: -3 }, w, 4, tones.bark);
     }
     draw.poly([{ x: -50, y: -2 }, up(40, -30), up(92, -35), up(136, -26), up(176, -32), up(184, -6), up(178, 28), up(134, 27), up(94, 36), up(40, 31), { x: 52, y: -2 }], tones.bark);
     for (const [a, b, c, d] of [[20, -22, 84, -27], [96, -26, 160, -22], [18, 17, 60, 23], [118, 21, 168, 20]]) draw.limb(up(a, b), up(c, d), 3, 3, tones.deep, null); // 나무껍질의 결
@@ -143,7 +162,10 @@ const ParasiteArt = {
       return;
     }
     if (attack?.severs) return this.claw(scene, w, tip, windup ? clamp(t * 1.6, 0, 1) : 1 - 0.8 * t, shake);
-    if (attack?.id === 'treeCharge') { for (const [dy, a] of [[-16, 30], [0, 44], [16, 28]]) draw.limb(up(104 + dy, a), { x: tip.x - Math.abs(dy), y: tip.y + dy }, 13, 3, tones.tip); return; }
+    if (attack?.id === 'treeCharge') { for (const [dy, a] of [[-14, 20], [14, 14], [0, 24]]) { // 몸통 앞으로 크게 내민 이빨 가지. 낮은 곳에서 뻗어야 휜 몸통에 묻히지 않는다
+      const root = up(58 - dy, a), end = { x: tip.x - Math.abs(dy), y: tip.y + dy }, bend = { x: lerp(root.x, end.x, 0.6), y: lerp(root.y, end.y, 0.6) - 5 };
+      draw.limb(root, bend, 22, 13, tones.bark); draw.limb(bend, end, 13, 3, tones.tip);
+    } return; }
     if (attack?.id === 'treeSlam' || (!action && e.weapon.angle > 2)) { // 굵은 가지
       this.curve(scene, up(140, 22), { x: w.x + 12, y: w.y - 18 }, { x: lerp(w.x, tip.x, 0.75), y: lerp(w.y, tip.y, 0.75) }, 20, 24, tones.bark);
       draw.limb({ x: lerp(w.x, tip.x, 0.68), y: lerp(w.y, tip.y, 0.68) }, tip, 34, 20, tones.bark);

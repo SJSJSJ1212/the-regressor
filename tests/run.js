@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 const world = vm.createContext({ console, URLSearchParams, performance });
 for (const f of ['engine/loop', 'engine/frame-stats', 'engine/events', 'engine/music', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/elevator', 'engine/physics', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/camera', 'engine/animation', 'engine/combat',
   'engine/weapon', 'engine/attack-step', 'engine/impact', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/effects', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
-  'engine/screen-mode', 'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/attacks-parasite', 'game/attacks-demon', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/pixel/style', 'game/pixel/sprite', 'game/pixel/people',
+  'engine/screen-mode', 'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/attacks-parasite', 'game/attacks-demon', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/pixel/style', 'game/pixel/sprite', 'game/pixel/foe-motion', 'game/pixel/people',
   'game/pixel/knight', 'game/pixel/hero-art', 'game/pixel/hero-motions', 'game/pixel/hero-slash', 'game/pixel/hero-smear', 'game/pixel/hero', 'game/pixel/hero-armor', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/skills/time-slip', 'game/models/chaerin', 'game/characters/regressor', 'game/characters/juggernaut', 'game/characters/chaerin',
   'game/characters/hero', 'game/secret-codes', 'game/enemy-art', 'game/pixel/demon-king', 'game/enemy-ai', 'game/models/foes', 'game/models/parasite', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/battle', 'game/regression', 'game/learning', 'game/stage',
   'game/prologue/chapters', 'game/prologue/tutorial', 'game/prologue/scenes', 'game/playtest', 'game/hud', 'game/pixel/ui', 'game/sounds', 'game/music', 'game/rain/props', 'game/rain/buildings', 'game/rain/street', 'game/rain/light', 'game/rain/weather', 'game/scenery', 'game/prologue/kingdom',
@@ -15,8 +15,8 @@ const { CHAPTERS, PROLOGUE, rememberDemon, LESSONS, LESSON_FLOOR, PATIENCE, Tuto
   LEARNING, Prediction, Regression, SOUNDS, Events,
   AttackLearning, SlowMotion, ScreenMode, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
-  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO } =
-  vm.runInContext('({ CHAPTERS, PROLOGUE, rememberDemon, LESSONS, LESSON_FLOOR, PATIENCE, Tutorial, SCENES, Cinema, Kingdom, KINGDOM, Gates, SceneView, HERO_ARMOR, Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, Elevator, LIFT, Buildings, BUILDINGS, HUNG, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, ScreenMode, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO })', world);
+  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, FoeMotion, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO } =
+  vm.runInContext('({ CHAPTERS, PROLOGUE, rememberDemon, LESSONS, LESSON_FLOOR, PATIENCE, Tutorial, SCENES, Cinema, Kingdom, KINGDOM, Gates, SceneView, HERO_ARMOR, Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, Elevator, LIFT, Buildings, BUILDINGS, HUNG, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, ScreenMode, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, FoeMotion, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -1502,6 +1502,65 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
       if (type.weapon === WEAPONS.bow) continue;
       const g = Combat.segment(e.weapon, { x: 0, y: 0 }, 1); S.spin = 0; assert(near(g.x2 / S.scale, g.y2 / S.scale), `${type.id} ${attack.name}의 무기 끝`);
     }
+  },
+  '적의 공격: 몸은 좁아지지 않고, 돌려베는 날은 사라지지 않고, 팔은 정한 만큼만 늘어난다'() {
+    for (const type of Object.values(ENEMY_TYPES)) for (const [name, clip] of Object.entries(type.clips)) for (const key of clip.keys) assert(key.turn === undefined, `${type.id} ${name}의 turn`);
+    const S = pixelSheet, seen = [], original = FoeMotion.arm;
+    FoeMotion.arm = function (shoulder, target, bone, slide) { const a = original.call(this, shoulder, target, bone, slide); seen.push(a.bone / bone); return a; };
+    const blit = S.blit;
+    try {
+      // 몸통의 폭: twist를 바꿔도 옷(cloth)의 가장 넓은 줄은 좁아지지 않는다
+      const color = hex => S.color(hex), widest = hex => { const c = color(hex), rows = new Map(); S.each(v => v); for (let y = S.y0; y <= S.y1; y++) for (let x = S.x0; x <= S.x1; x++) if (S.data[y * S.w + x] === c) { const r = rows.get(y) ?? [x, x]; r[1] = x; rows.set(y, r); } return Math.max(0, ...[...rows.values()].map(([a, b]) => b - a + 1)); };
+      for (const [id, cloth] of [['swordsman', '#7d3f38'], ['gatekeeper', '#432a55'], ['demonKing', '#37334a']]) {
+        const type = ENEMY_TYPES[id], e = new Enemy(type, { x: 0, y: 432 }), width = twist => { e.anim = { pose: { ...type.clips.idle.keys[0], twist }, time: 0 }; type.draw({}, 0, 0, e); return widest(cloth); };
+        const stand = width(0);
+        for (const twist of [-1, 1]) assert(width(twist) >= stand * 0.8, `${id} twist ${twist}`);
+      }
+      // 모든 공격을 처음부터 끝까지 그린다
+      for (const type of Object.values(ENEMY_TYPES)) {
+        if (type.id === 'parasiteTree') continue;
+        for (const first of type.attacks) {
+          const e = new Enemy(type, { x: 1400, y: 432 }), p = make(1400 - Math.max(90, first.range.min + 30), 432);
+          e.facing = -1; e.update(DT, arena, p); e.startAttack(first, p);
+          for (let i = 0; i < 900 && e.action; i++) {
+            e.update(DT, arena, p);
+            const a = e.action; if (!a || i % 3) continue;
+            type.draw({}, 0, 0, e);
+            const w = FoeMotion.weapon(e), { path } = a.attack;
+            if (a.phase === 'active' && path[0].length * path[path.length - 1].length < 0) {
+              const real = Combat.pathAt(a.attack, a.progress);
+              assert(w.length >= 20, `${type.id} ${a.attack.name} 날이 짧다 ${w.length}`);
+              assert(Math.abs(w.x + Math.sin(w.angle) * w.length - real.x - Math.sin(real.angle) * real.length) < 1e-6 && w.x === real.x, '가로 위치는 판정과 같다');
+              for (const t of [0, 1]) { const q = FoeMotion.round(Combat.pathAt(a.attack, t), t, 200), r = Combat.pathAt(a.attack, t); assert(Math.abs(q.y + Math.cos(q.angle) * q.length - r.y - Math.cos(r.angle) * r.length) < 1e-6, '시작과 끝은 판정과 같다'); }
+            }
+          }
+        }
+      }
+      assert(seen.length > 1000 && Math.max(...seen) <= FoeMotion.MOST + 0.01, `뼈 ${Math.max(...seen)}`);
+    } finally { FoeMotion.arm = original; S.blit = blit; }
+  },
+  '적의 스미어: 휘두를 때만, 빠를수록 길게, 새 색 없이, 그린 것을 덮지 않는다'() {
+    const S = pixelSheet, sweep = PixelSprite.prototype.sweep;
+    const at = (type, attack, p) => { const e = new Enemy(type, { x: 0, y: 432 }); e.facing = 1; e.startAttack(attack); e.action.time = attack.windup + attack.active * p; e.weapon = e.action.weapon(type.rest); e.anim.play(attack.clips.strike, 0.001); e.anim.update(0.05); return e; };
+    const gate = ENEMY_TYPES.gatekeeper, cleave = gate.attacks.find(a => a.id === 'bossCleave');
+    for (const p of [0.05, 0.96]) assert(!FoeMotion.smear(at(gate, cleave, p)), '세 장면 밖');
+    const e = at(gate, cleave, 0.5), m = FoeMotion.smear(e), slow = at(gate, { ...cleave, active: cleave.active * 3 }, 0.5);
+    assert(m.lag > (FoeMotion.smear(slow)?.lag ?? 0), '빠를수록 길다');
+    e.action.time = cleave.windup * 0.5; assert(!FoeMotion.smear(e), '준비 중에는 없다');
+    try {
+      for (const type of Object.values(ENEMY_TYPES)) for (const attack of type.attacks) {
+        if (attack.shot) continue;
+        const foe = at(type, attack, 0.5), shot = () => { type.draw({}, 0, 0, foe); return S.data.slice(); };
+        PixelSprite.prototype.sweep = () => {}; const bare = shot(), allowed = new Set(bare);
+        PixelSprite.prototype.sweep = sweep; const full = shot(), again = shot(), ink = S.color('#0b0a12');
+        assert.deepEqual([...full], [...again], '같은 상태는 같은 그림');
+        for (const other of [0.2, 0.8]) { const o = at(type, attack, other); PixelSprite.prototype.sweep = () => {}; type.draw({}, 0, 0, o); S.data.forEach(c => allowed.add(c)); PixelSprite.prototype.sweep = sweep; }
+        full.forEach((c, i) => {
+          assert(!c || c === ink || allowed.has(c) || Object.values(type.weapon.look ?? {}).includes(c), `${type.id} ${attack.name} 새 색 ${c.toString(16)}`);
+          if (bare[i] && bare[i] !== ink && attack.id !== 'treeSlam') assert.equal(c, bare[i], `${type.id} ${attack.name}: 그린 것을 덮었다`);
+        });
+      }
+    } finally { PixelSprite.prototype.sweep = sweep; }
   },
   '음악은 정확히 되풀이되고, 스테이지와 보스에 따라 바뀌고, 보스가 절반 약해지면 편곡이 넘어간다'() {
     const [MusicPlayer, SOUNDTRACK, Soundtrack, Tape] = vm.runInContext('[MusicPlayer, SOUNDTRACK, Soundtrack, Tape]', world), saved = {};

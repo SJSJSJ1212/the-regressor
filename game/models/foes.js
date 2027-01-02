@@ -1,7 +1,7 @@
 // 일반 적(검병, 창병, 궁수)의 임시 모델. 다리와 몸은 사람 뼈대(humanoidJoints)를 쓰고, 팔은 실제 무기 위치를 잡도록 계산한다.
 // 정식 모델로 바꾸려면 enemy-types.js의 draw를 바꾼다. draw(ctx, x, y, enemy)
-// 적의 자세에는 사람 뼈대에 세 값을 더한다. turn 몸을 돌려 좁아 보이는 정도(1 옆모습), shieldX, shieldY 방패의 가운데
-const FOE_STAND = { ...STAND, turn: 1, shieldX: 21, shieldY: -40 };
+// 적의 자세에는 사람 뼈대에 세 값을 더한다. twist 무기를 든 어깨(-1 뒤로 감음, 1 앞으로 밀어 넣음), shieldX, shieldY 방패의 가운데
+const FOE_STAND = { ...STAND, twist: 0, shieldX: 21, shieldY: -40 };
 const foeKey = (changes, base = {}) => ({ ...FOE_STAND, ...base, ...changes });
 const foe = (...keys) => ({ duration: keys.length > 1 ? 0.6 : 1, loop: false, keys: keys.map(k => foeKey(k)) });
 // 서 있는 자세(stance)만으로 어떤 적인지 알 수 있게 한다. gait: 걸음걸이의 자세들
@@ -13,17 +13,17 @@ const SHIELD_DOWN = { shieldX: 2, shieldY: -24 }; // 방패를 내리면 몸이 
 const FOE_CLIPS = {
   ...foeStance({}, { lean: 0.06, head: 0.05 }, 0.9, WALK_KEYS),
   // 예고 자세(Ready)는 서로 한눈에 달라야 한다: 머리 위, 몸 돌리기, 낮게 웅크리기, 창 당기기
-  highReady: foe({ lean: -0.3, head: 0.15, hipF: -0.4, kneeF: 0.15, hipB: 0.6, kneeB: 0.9 }),
-  highStrike: foe({ lean: 0.42, head: -0.15, hipF: -0.65, kneeF: 0.1, hipB: 0.85, kneeB: 0.8 }),
-  overreach: foe({ lean: 0.5, head: -0.15, hipF: -0.75, kneeF: 0.1, hipB: 0.95, kneeB: 0.8 }, { lean: 0.95, head: 0.3, hipF: 0.5, kneeF: 1.1, hipB: 0.9, kneeB: 1.4 }), // 휘두른 힘에 끌려가 고꾸라진다
-  sideReady: foe({ lean: 0.12, head: 0.2, hipF: 0.2, kneeF: 0.6, hipB: 0.55, kneeB: 0.95, turn: 0.5 }),
-  sideStrike: foe({ lean: 0.3, head: -0.1, hipF: -0.6, kneeF: 0.1, hipB: 0.75, kneeB: 0.7 }),
-  lowReady: foe({ lean: 0.5, head: -0.2, hipF: 0.7, kneeF: 1.4, hipB: 0.9, kneeB: 1.7, turn: 0.6 }),
-  lowStrike: foe({ lean: 0.55, head: -0.25, hipF: 0.4, kneeF: 1.0, hipB: 0.95, kneeB: 1.5 }),
-  lineReady: foe({ lean: -0.22, head: 0.2, hipF: -0.5, kneeF: 0.15, hipB: 0.5, kneeB: 1.1, turn: 0.8 }),
-  lineStrike: foe({ lean: 0.45, head: -0.3, hipF: -0.85, kneeF: 0.05, hipB: 1.0, kneeB: 0.9 }),
-  chargeReady: foe({ lean: 0.5, head: -0.3, hipF: 0.5, kneeF: 1.1, hipB: -0.4, kneeB: 0.7 }, { lean: 0.85, head: -0.55, hipF: 0.95, kneeF: 1.5, hipB: -0.75, kneeB: 0.5 }), // 달리기 직전처럼 몸을 낮춘다
-  chargeStrike: foe({ lean: 0.75, head: -0.5, hipF: -0.9, kneeF: 0.1, hipB: 1.05, kneeB: 0.8 }),
+  highReady: foe({ lean: -0.35, head: 0.15, hipF: -0.2, kneeF: 0.2, hipB: 0.5, kneeB: 1.0, twist: -0.8 }),
+  highStrike: foe({ lean: 0.45, head: -0.15, hipF: -0.75, kneeF: 0.2, hipB: 0.9, kneeB: 0.6, twist: 0.9 }),
+  overreach: foe({ lean: 0.52, head: -0.15, hipF: -0.85, kneeF: 0.2, hipB: 1.0, kneeB: 0.6, twist: 0.9 }, { lean: 0.95, head: 0.3, hipF: 0.5, kneeF: 1.1, hipB: 0.9, kneeB: 1.4, twist: 1 }), // 휘두른 힘에 끌려가 고꾸라진다
+  sideReady: foe({ lean: -0.05, head: 0.2, hipF: 0.1, kneeF: 0.7, hipB: 0.5, kneeB: 1.0, twist: -1 }),
+  sideStrike: { duration: 0.3, loop: false, keys: [foeKey({ lean: 0.28, head: -0.1, hipF: -0.75, kneeF: 0.15, hipB: 0.8, kneeB: 0.6, twist: 0.7 }), foeKey({ lean: 0.36, head: -0.05, hipF: -0.75, kneeF: 0.15, hipB: 0.8, kneeB: 0.6, twist: 1 })] },
+  lowReady: foe({ lean: 0.3, head: -0.1, hipF: 0.7, kneeF: 1.5, hipB: 0.8, kneeB: 1.8, twist: -1 }),
+  lowStrike: { duration: 0.35, loop: false, keys: [foeKey({ lean: 0.55, head: -0.25, hipF: -0.5, kneeF: 0.6, hipB: 0.95, kneeB: 1.1, twist: 0.7 }), foeKey({ lean: 0.62, head: -0.25, hipF: -0.5, kneeF: 0.6, hipB: 0.95, kneeB: 1.1, twist: 1 })] },
+  lineReady: foe({ lean: -0.25, head: 0.2, hipF: -0.3, kneeF: 0.4, hipB: 0.5, kneeB: 1.3, twist: -0.9 }),
+  lineStrike: foe({ lean: 0.5, head: -0.3, hipF: -0.95, kneeF: 0.1, hipB: 1.05, kneeB: 0.6, twist: 1 }),
+  chargeReady: foe({ lean: 0.5, head: -0.3, hipF: 0.5, kneeF: 1.1, hipB: -0.4, kneeB: 0.7, twist: -0.5 }, { lean: 0.85, head: -0.55, hipF: 0.95, kneeF: 1.5, hipB: -0.75, kneeB: 0.5, twist: -0.8 }), // 달리기 직전처럼 몸을 낮춘다
+  chargeStrike: foe({ lean: 0.85, head: -0.6, hipF: -1.0, kneeF: 0.15, hipB: 1.1, kneeB: 0.4, twist: 0.8 }),
   aim: foe({ lean: -0.06, head: 0.05, hipF: -0.4, kneeF: 0.1, hipB: 0.42, kneeB: 0.3 }),
   loose: foe({ lean: 0.04, head: 0, hipF: -0.4, kneeF: 0.1, hipB: 0.42, kneeB: 0.3 }),
   stagger: foe({ lean: -0.45, head: -0.25, hipF: 0.45, kneeF: 0.3, hipB: 0.05, kneeB: 0.8, ...SHIELD_DOWN }),
@@ -36,19 +36,19 @@ const SPEARMAN_CLIPS = { ...FOE_CLIPS, ...foeStance({ lean: 0.34, head: -0.15, h
 // 방패병: 방패 뒤에 웅크린다. 칠 때만 방패가 내려간다
 const SHIELD_UP = { lean: 0.2, head: 0.1, hipF: 0.35, kneeF: 0.6, hipB: -0.2, kneeB: 0.35 };
 const GUARDSMAN_CLIPS = { ...FOE_CLIPS, ...foeStance(SHIELD_UP, { ...SHIELD_UP, lean: 0.24, shieldY: -38 }, 1.1, WALK_KEYS, k => ({ ...k, lean: 0.2, head: 0.1, kneeF: k.kneeF * 0.6 + 0.35, kneeB: k.kneeB * 0.6 + 0.35 })),
-  bashReady: foe({ lean: -0.5, head: 0.4, hipF: -0.75, kneeF: 0.55, hipB: 0.5, kneeB: 1.35, shieldX: -12, shieldY: -56, turn: 0.75 }),
-  bashStrike: foe({ lean: 0.5, head: -0.2, hipF: -0.8, kneeF: 0.1, hipB: 0.95, kneeB: 0.8, shieldX: 44, shieldY: -46 }, { lean: 0.5, head: 0.1, hipF: -0.6, kneeF: 0.1, hipB: 0.8, kneeB: 0.7, ...SHIELD_DOWN }),
-  maceReady: foe({ lean: -0.32, head: 0.15, hipF: -0.35, kneeF: 0.2, hipB: 0.55, kneeB: 0.9, ...SHIELD_DOWN }),
-  maceStrike: foe({ lean: 0.6, head: -0.1, hipF: -0.7, kneeF: 0.1, hipB: 0.9, kneeB: 0.8, ...SHIELD_DOWN }, { lean: 0.75, head: 0.2, hipF: -0.5, kneeF: 0.3, hipB: 0.9, kneeB: 1.0, ...SHIELD_DOWN })
+  bashReady: foe({ lean: -0.5, head: 0.4, hipF: -0.75, kneeF: 0.55, hipB: 0.5, kneeB: 1.35, shieldX: -12, shieldY: -56, twist: -0.8 }),
+  bashStrike: foe({ lean: 0.55, head: -0.2, hipF: -0.9, kneeF: 0.15, hipB: 0.95, kneeB: 0.6, shieldX: 44, shieldY: -46, twist: 0.9 }, { lean: 0.5, head: 0.1, hipF: -0.6, kneeF: 0.1, hipB: 0.8, kneeB: 0.7, twist: 0.5, ...SHIELD_DOWN }),
+  maceReady: foe({ lean: -0.4, head: 0.15, hipF: -0.25, kneeF: 0.2, hipB: 0.5, kneeB: 1.0, twist: -0.8, ...SHIELD_DOWN }),
+  maceStrike: foe({ lean: 0.6, head: -0.1, hipF: -0.85, kneeF: 0.2, hipB: 0.95, kneeB: 0.7, twist: 0.9, ...SHIELD_DOWN }, { lean: 0.75, head: 0.2, hipF: -0.6, kneeF: 0.4, hipB: 0.9, kneeB: 1.0, twist: 1, ...SHIELD_DOWN })
 };
 // 자객: 땅에 붙을 듯 낮추고 쉬지 않고 흔들린다
 const PROWL = { lean: 0.7, head: -0.45, hipF: 0.75, kneeF: 1.35, hipB: -0.25, kneeB: 0.95 };
 const ASSASSIN_CLIPS = { ...FOE_CLIPS, ...foeStance(PROWL, { ...PROWL, lean: 0.62, hipF: 0.6, kneeF: 1.15, hipB: -0.2, kneeB: 0.8 }, 0.42, RUN_KEYS, k => ({ ...k, lean: 0.75, head: -0.45, kneeF: k.kneeF + 0.3, kneeB: k.kneeB + 0.3 })),
-  fangReady: foe({ ...PROWL, lean: 0.35, head: 0, turn: 0.5 }),
-  fangHigh: foe({ lean: -0.15, head: 0.1, hipF: -0.3, kneeF: 0.3, hipB: 0.5, kneeB: 0.9 }),
-  fangStrike: foe({ lean: 0.55, head: -0.3, hipF: -0.85, kneeF: 0.1, hipB: 0.95, kneeB: 0.7 }),
-  dartReady: foe({ ...PROWL, lean: 0.6 }, { lean: 1.05, head: -0.7, hipF: 1.0, kneeF: 1.9, hipB: -0.3, kneeB: 1.5 }),
-  dartStrike: foe({ lean: 0.85, head: -0.55, hipF: -1.0, kneeF: 0.05, hipB: 1.1, kneeB: 0.6 }, { lean: 0.6, head: 0.1, hipF: -0.5, kneeF: 0.4, hipB: 0.8, kneeB: 1.0 })
+  fangReady: foe({ ...PROWL, lean: 0.35, head: 0, twist: -1 }),
+  fangHigh: foe({ lean: -0.18, head: 0.1, hipF: -0.2, kneeF: 0.4, hipB: 0.5, kneeB: 1.1, twist: -0.8 }),
+  fangStrike: foe({ lean: 0.55, head: -0.3, hipF: -0.9, kneeF: 0.15, hipB: 0.95, kneeB: 0.6, twist: 1 }),
+  dartReady: foe({ ...PROWL, lean: 0.6, twist: -0.5 }, { lean: 1.05, head: -0.7, hipF: 1.0, kneeF: 1.9, hipB: -0.3, kneeB: 1.5, twist: -0.9 }),
+  dartStrike: foe({ lean: 0.9, head: -0.6, hipF: -1.05, kneeF: 0.15, hipB: 1.15, kneeB: 0.4, twist: 1 }, { lean: 0.6, head: 0.1, hipF: -0.5, kneeF: 0.4, hipB: 0.8, kneeB: 1.0, twist: 0.5 })
 };
 // hat: 멀리서도 구분되는 머리 모양
 const FOE_LOOKS = {

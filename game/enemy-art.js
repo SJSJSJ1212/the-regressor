@@ -1,6 +1,6 @@
 // 시침의 기사: 시계 얼굴에 찢어진 외투, 거대한 시곗바늘을 든 적의 그림과 몸동작
-// lean 몸 기울기, crouch 몸 낮춤, foot 앞뒤 발 벌림, step 걸음 높이, tilt 머리 기울기, turn 몸을 돌려 좁아 보이는 정도(1 옆모습)
-const KNIGHT_STAND = { lean: 0.14, crouch: 4, foot: 15, step: 0, tilt: 0.08, turn: 1 };
+// lean 몸 기울기, crouch 몸 낮춤, foot 앞뒤 발 벌림, step 걸음 높이, tilt 머리 기울기, twist 무기를 든 어깨(-1 뒤로 감음, 1 앞으로 밀어 넣음)
+const KNIGHT_STAND = { lean: 0.14, crouch: 4, foot: 15, step: 0, tilt: 0.08, twist: 0 };
 const knight = changes => ({ ...KNIGHT_STAND, ...changes });
 
 const CLOCK_KNIGHT_CLIPS = {
@@ -8,16 +8,17 @@ const CLOCK_KNIGHT_CLIPS = {
   walk: { duration: 1.3, loop: true, keys: [
     knight({ lean: 0.2, foot: 22, crouch: 6 }), knight({ lean: 0.16, foot: 0, step: 9, crouch: -2 }),
     knight({ lean: 0.2, foot: -22, crouch: 6 }), knight({ lean: 0.16, foot: 0, step: -9, crouch: -2 })] },
-  thrustReady: { duration: 1, loop: false, keys: [knight({ lean: -0.3, crouch: 14, foot: 26, tilt: 0.15, turn: 0.8 })] },
-  thrustStrike: { duration: 1, loop: false, keys: [knight({ lean: 0.42, crouch: 14, foot: 32, tilt: -0.2 })] },
-  slamReady: { duration: 1, loop: false, keys: [knight({ lean: -0.34, crouch: -6, foot: 18, tilt: -0.2 })] },
-  slamStrike: { duration: 1, loop: false, keys: [knight({ lean: 0.5, crouch: 18, foot: 28, tilt: -0.1 })] },
-  sweepReady: { duration: 1, loop: false, keys: [knight({ lean: 0.34, crouch: 28, foot: 28, tilt: -0.25, turn: 0.45 })] }, // 몸을 돌려 감는다
-  chargeReady: { duration: 0.8, loop: false, keys: [knight({ lean: 0.3, crouch: 20, foot: 26, tilt: -0.2 }), knight({ lean: 0.48, crouch: 32, foot: 38, tilt: -0.35 })] }, // 몸을 낮추며 땅을 민다
-  chargeStrike: { duration: 1, loop: false, keys: [knight({ lean: 0.62, crouch: 20, foot: 40, tilt: -0.4 })] },
+  // 준비와 휘두른 자세는 반대다: 기울기, 비틀기, 발 벌림이 모두 바뀐다
+  thrustReady: { duration: 1, loop: false, keys: [knight({ lean: -0.3, crouch: 18, foot: 22, tilt: 0.15, twist: -0.9 })] },
+  thrustStrike: { duration: 1, loop: false, keys: [knight({ lean: 0.5, crouch: 16, foot: 40, tilt: -0.2, twist: 1 })] },
+  slamReady: { duration: 1, loop: false, keys: [knight({ lean: -0.36, crouch: -4, foot: 16, tilt: -0.2, twist: -0.8 })] },
+  slamStrike: { duration: 1, loop: false, keys: [knight({ lean: 0.52, crouch: 20, foot: 36, tilt: -0.1, twist: 0.9 })] },
+  sweepReady: { duration: 1, loop: false, keys: [knight({ lean: 0.2, crouch: 30, foot: 24, tilt: -0.2, twist: -1 })] }, // 몸을 감는다
+  chargeReady: { duration: 0.8, loop: false, keys: [knight({ lean: 0.3, crouch: 20, foot: 26, tilt: -0.2 }), knight({ lean: 0.48, crouch: 32, foot: 30, tilt: -0.35, twist: -0.8 })] }, // 몸을 낮추며 땅을 민다
+  chargeStrike: { duration: 1, loop: false, keys: [knight({ lean: 0.62, crouch: 22, foot: 42, tilt: -0.4, twist: 0.8 })] },
   leapReady: { duration: 0.6, loop: false, keys: [knight({ lean: 0.2, crouch: 24, foot: 18, tilt: -0.3 }), knight({ lean: 0.34, crouch: 42, foot: 20, tilt: -0.45 })] }, // 뛰어오르기 전에 깊이 웅크린다
   rouse: { duration: 0.9, loop: false, keys: [knight({ lean: 0.4, crouch: 26, foot: 20, tilt: 0.5 }), knight({ lean: -0.3, crouch: -8, foot: 24, tilt: -0.4 }), knight({ lean: -0.34, crouch: -8, foot: 24, tilt: -0.45 })] }, // 몸을 폈다가 하늘을 본다
-  sweepStrike: { duration: 1, loop: false, keys: [knight({ lean: 0.2, crouch: 24, foot: 32, tilt: -0.1 })] },
+  sweepStrike: { duration: 0.35, loop: false, keys: [knight({ lean: 0.28, crouch: 24, foot: 40, tilt: -0.1, twist: 0.7 }), knight({ lean: 0.36, crouch: 24, foot: 40, tilt: -0.05, twist: 1 })] }, // 휘두른 힘에 상체가 더 돌아간다
   stagger: { duration: 1, loop: false, keys: [knight({ lean: -0.38, crouch: 12, foot: 20, tilt: -0.35 })] },
   dead: { duration: 0.5, loop: false, keys: [knight({ lean: -0.2, crouch: 20 }), knight({ lean: 0.9, crouch: 50, foot: 24, tilt: 0.5 })] }
 };

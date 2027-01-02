@@ -112,6 +112,9 @@
 ## 공격 밟기 (`engine/attack-step.js`)
 공격 데이터에 `canStep: true`를 적습니다. 밟는 부분을 따로 정하려면 `stepCollider: { from, to, lift, depth, grace }`를 추가합니다.
 
+## 적의 공격 그림 (`game/pixel/foe-motion.js`)
+- 적의 공격 그림: 몸을 좁히지 않고 `twist`(무기를 든 어깨의 앞뒤)로 몸을 돌립니다. 스미어는 `PixelSprite.sweep`이 이미 그린 점을 피해 칠하고, 계산은 `game/pixel/foe-motion.js`에 있습니다(판정은 바꾸지 않습니다). 모든 공격을 한 장씩 보려면 `node tools/enemies/attack_sheet.js gatekeeper out.png`
+
 ## 비 오는 밤 (`game/rain/`)
 보이기만 하고 판정에는 닿지 않습니다. `game/scenery.js`가 순서대로 부릅니다.
 - `street.js`: 구역마다 둘 소품의 표 `STREET`. `['lamp', 8, { side: -1 }]`처럼 종류, 가로 칸, 옵션을 적습니다. 새 구역은 표에 번호만 더하면 되고, 땅이 없는 자리의 소품은 저절로 빠집니다. 위층에 둘 때는 `up` 옵션으로 높이를 정합니다
