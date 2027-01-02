@@ -106,8 +106,9 @@ function buildStage() {
   enemies = Stage.spawn(level);
   stage = new Stage(level, enemies, (text, key) => Hud.tell(text, key));
   world.add(stage); // 보스전의 문
+  if (chapter.awake) stage.rouse(); // 회귀가 기억하기 전에 세운다
 }
-// 장을 바꾼다. intro: 들어서며 나오는 장면을 볼지
+// 장을 바꾼다. intro: 들어서며 나오는 장면을 볼지. 장면의 이름을 주면 그 장면을 본다
 function enterChapter(name, intro = true) {
   chapter = CHAPTERS[name]; level = maps[name] ??= chapter.build(); buildStage();
   view = chapter.view ? Kingdom : Scenery; if (chapter.view) Kingdom.enter(chapter.view);
@@ -123,7 +124,14 @@ function enterChapter(name, intro = true) {
   slow.clear(); hitStop.clear(); Hud.reset(); Effects.clear(); view.clear(); camera.shake.clear(); camera.snap(player, level);
   $('to-busan').hidden = !chapter.next;
   cinema.stop(); stage.music = chapter.view || intro && story ? null : undefined; // 왕성과 연출 동안에는 조용하다. 부산에서는 비로소 메인 테마가 흐른다
-  if (intro && story) cinema.play(chapter.intro, () => { if (!chapter.view) stage.music = undefined; });
+  if (intro && story) playIntro(name, intro === true ? chapter.intro : intro);
+}
+// 들어서며 나오는 장면. 이어지는 장면(then)을 차례로 보이고, reload면 맵을 새로 만든다
+function playIntro(name, scene) {
+  cinema.play(scene, () => {
+    const { then, reload } = SCENES[scene];
+    if (then) playIntro(name, then); else if (reload) enterChapter(name, reload); else if (!chapter.view) stage.music = undefined;
+  }, stage.fights[0]?.boss);
 }
 // 이 장을 마쳤다: 마무리 장면 → 다음 장. 마지막 장이면 "계속..."과 기록
 function leaveChapter() {
@@ -236,6 +244,8 @@ function update(dt) {
     const worldDt = dt * player.worldScale; // 시간 감속 중에는 세상만 느리고 플레이어는 그대로다
     const { scene } = stage; // 보스가 나타나는 동안에는 조작을 멈추고 보스를 비춘다
     if (scene && Input.wasPressed(...KEYS.jump, ...KEYS.attack)) stage.skipScene();
+    player.calm = calmPlace(chapter, player, stage, enemies);
+    HERO_ARMOR.wind = (HERO_ARMOR.wind ?? 0) + dt; // 망토를 흔드는 바람
     if (scene) Input.ignored(() => player.update(dt, world)); else player.update(dt, world);
     updateEnemies(worldDt, world, player, enemies);
     shots.forEach(s => s.update(worldDt, world));
@@ -270,11 +280,14 @@ function update(dt) {
 function playScene(dt) {
   if (Input.wasPressed(...KEYS.jump, ...KEYS.attack)) { Input.clear(); cinema.skip(); return; }
   record.update(dt, false);
+  player.calm = true; // 장면에서는 뛰지 않는다
+  HERO_ARMOR.wind = (HERO_ARMOR.wind ?? 0) + dt * cinema.value('pace', 1);
   updateEnemies(dt, world, player, enemies.filter(e => e.dormant || e.state === 'dead'));
   cinema.update(dt, player, world);
-  Effects.update(dt); view.update(dt, camera, [player]); Hud.update(dt, null); ambience(dt);
-  if (!cinema.active) { camera.update(player, level, dt); return; }
-  camera.update(player, level, dt);
+  Effects.update(dt); view.update(dt, camera, [player]); Hud.update(dt, null); if (!cinema.scene?.quiet && !cinema.hushed) ambience(dt);
+  const gap = cinema.foe ? cinema.foe.origin.x - player.origin.x : null; // 마주 선 장면이 끝나면 카메라가 그대로 이어진다
+  camera.update(player, level, dt, gap);
+  if (!cinema.active) return;
   const at = cinema.focus(player); if (at !== null) { camera.x = clamp(at - VIEW_W / 2, 0, Math.max(0, level.width - VIEW_W)); if (cinema.time <= dt * 1.5) camera.prevX = camera.x; }
   const up = cinema.value('tilt'); if (up > 0) camera.y = clamp(level.height - VIEW_H - up, 0, level.height - VIEW_H);
 }
@@ -334,13 +347,13 @@ function render(alpha) {
   }
   if (cinema.active) { SceneView.veil(ctx, cinema, player.origin, camX, camY, VIEW_W, VIEW_H); Gates.draw(ctx, cinema); }
   const near = enemies.filter(e => Math.abs(e.x - camX - VIEW_W / 2) < VIEW_W); // 화면 근처의 적만 그린다
-  near.forEach(e => learningSystem.draw(ctx, e, world)); // 회귀자의 눈에 보이는 미래
+  if (!cinema.active) near.forEach(e => learningSystem.draw(ctx, e, world)); // 회귀자의 눈에 보이는 미래
   learningSystem.drawFlights(ctx, [...near.map(e => e.arms.loose), ...shots], world);
   const drawBody = b => { // 히트스톱 동안 맞은 쪽은 제자리에서 떤다
     ctx.save(); ctx.translate(Brush.snap(hitStop.jolt(b) * shaking), 0); view.dress(b, () => b.draw(ctx, alpha)); ctx.restore();
   };
   near.forEach(drawBody);
-  near.forEach(e => Hud.drawDanger(ctx, e));
+  if (!cinema.active) near.forEach(e => Hud.drawDanger(ctx, e));
   shots.forEach(s => s.draw(ctx));
   learningSystem.drawAwakening(ctx, enemies, player);
   HeroArt.smiling = cinema.smiling; drawBody(player); HeroArt.smiling = false;
@@ -366,7 +379,7 @@ function render(alpha) {
   view.drawForeground(ctx, camX, camY, level);
   view.drawVignette(ctx);
   if (cinema.active || !$('result').hidden) { // 연출 장면에는 싸움의 표시가 없다
-    if (cinema.active) { SceneView.zoom(ctx, canvas, cinema, player.origin.x - camX, player.origin.y - camY, VIEW_W, VIEW_H); SceneView.draw(ctx, cinema, VIEW_W, VIEW_H); }
+    if (cinema.active) { SceneView.zoom(ctx, canvas, cinema, (cinema.focus(player) ?? player.origin.x) - camX, player.origin.y - camY, VIEW_W, VIEW_H); SceneView.draw(ctx, cinema, VIEW_W, VIEW_H); }
     else { ctx.fillStyle = '#05040a'; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
     if (showStats) Hud.drawStats(ctx, frameStats, drawStats);
     present(); drawStats.push(performance.now() - started); return;

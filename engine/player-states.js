@@ -18,7 +18,7 @@ const PLAYER_STATES = {
   idle: { allow: FREE, next: locomotion, clip: () => ['idle', 0.24] },
   run: { allow: FREE, next: locomotion,
     clip: p => {
-      if (Math.abs(p.vx) > 60 && (!p.inputDir || p.inputDir * p.vx < 0)) return ['skid', 0.07]; // 미끄러지며 멈춘다
+      if (Math.abs(p.vx) > (p.calm ? p.walkSpeed + 20 : 60) && (!p.inputDir || p.inputDir * p.vx < 0)) return ['skid', 0.07]; // 미끄러지며 멈춘다
       return ['run', 0.14]; // 느리면 걷는 동작이 된다 (player-engine.js의 animate)
     } },
   jump: { allow: AIR, next: airborne, clip: () => ['jump', 0.08] },

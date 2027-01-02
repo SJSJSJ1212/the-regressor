@@ -66,6 +66,7 @@ class PlayerEngine {
     this.comboLeft = 0;     // 연타가 이어지는 남은 시간
     this.held = null;       // 공격하는 동안 무기 위치에 손을 맞춘 자세
     this.stride = 0;        // 발소리를 내기 위한 이동 거리
+    this.calm = false;      // 싸우지 않는 곳이라 걷는다. 게임이 매 순간 정한다
     this.anim = new Animator(this.character.look.clips, 'idle');
   }
   get origin() { return { x: this.x + this.w / 2, y: this.y + this.h }; } // 두 발 사이
@@ -343,10 +344,11 @@ class PlayerEngine {
     this.vx = dir * momentum / Body.mass(this); this.vy = -260;
     this.jumping = false;
   }
+  get walkSpeed() { const { walk, speed } = this.character.move; return walk ?? Math.min(150, speed * 0.45); }
   move(dt) {
     const dir = this.inputDir, a = this.action, m = this.character.move;
     if (dir && !a && !this.state.current.lockFacing) this.facing = dir; // 베는 동안에는 방향 고정
-    const speed = a && this.grounded ? m.speed * m.attack : this.guarding ? m.speed * this.character.guard.moveScale : m.speed;
+    const speed = a && this.grounded ? m.speed * m.attack : this.guarding ? m.speed * this.character.guard.moveScale : this.calm ? this.walkSpeed : m.speed; // 걷는 곳에서는 뛰어올라도 빨라지지 않는다
     Body.drive(this, dir * speed * (this.state.current.moveScale ?? 1) * this.anatomy.scale('move'), m.force, dt);
   }
   countSteps(dt) {
@@ -370,7 +372,7 @@ class PlayerEngine {
     this.playPaced(name, dt);
   }
   playPaced(name, dt) {
-    const pace = { run: this.character.move.speed, walk: 150, guardWalk: 130 }[name];
+    const pace = { run: this.character.move.speed, walk: this.walkSpeed, guardWalk: 130 }[name];
     this.anim.update(dt, pace ? Math.max(0.4, Math.abs(this.vx) / pace) : 1);
   }
   animateAttack(dt) {

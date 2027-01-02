@@ -124,8 +124,9 @@
 - 가로등과 간판의 빛은 시작할 때 `Lights.bake`가 땅과 벽과 소품의 점에 스며들게 합니다. 매 프레임에는 비에 번진 옅은 빛만 얹습니다
 
 ## 장과 연출 (`game/prologue/`)
-- 장은 `chapters.js`의 `CHAPTERS`에 적는다. `build` 맵, `hero` 조종할 캐릭터, `view` 배경(없으면 비 오는 부산), `intro`와 `done` 장면, `next` 다음 장. `main.js`의 `enterChapter`가 맵, 적, 진행을 새로 만든다.
-- 장면은 `scenes.js`의 `SCENES`에 시간표로 적는다. 암전, 카메라, 확대, 글, 걸음, 소리를 [때, 값]으로 쓰면 사이는 저절로 이어진다.
+- 장은 `chapters.js`의 `CHAPTERS`에 적는다. `build` 맵, `hero` 조종할 캐릭터, `view` 배경(없으면 비 오는 부산), `intro`와 `done` 장면, `next` 다음 장, `calm` 저절로 걷는 곳, `awake` 보스가 처음부터 서 있기. `main.js`의 `enterChapter`가 맵, 적, 진행을 새로 만든다.
+- 걷기: `player.calm`이 참이면 땅에서 `move.walk`(없으면 150 이하)로 걷는다. `main.js`가 매 순간 정한다. 장면은 언제나, 그 밖에는 `calmPlace`(보스전이나 덤비는 적이 있으면 거짓).
+- 장면은 `scenes.js`의 `SCENES`에 시간표로 적는다. 암전, 카메라, 확대, 글, 걸음, 소리를 [때, 값]으로 쓰면 사이는 저절로 이어진다. `then`은 이어지는 장면, `reload`는 맵을 새로 만들고 나오는 장면이다. `duel` 장면에는 보스가 마주 서고, `strike`의 때에 실제 공격으로 주인공을 쓰러뜨린다(전투 규칙을 거치지 않아 기록에 남지 않는다). `pace`는 세상의 빠르기.
 - 마왕전의 순서는 `tutorial.js`의 `LESSONS`. 어떤 일(Events의 이름)이 몇 번 일어나면 다음으로 넘어가는지와, 그동안 마왕이 쓸 공격을 적는다. 배우는 동안 마왕의 생명은 `LESSON_FLOOR` 아래로 내려가지 않는다.
 - 배경 그림은 `tools/backgrounds/make_castle.py`가 만든다. 땅 그림(ground.png)은 `chapters.js`의 맵과 모양이 같아야 한다.
 - 갑옷은 회귀자의 그림 위에 `hero-armor.js`가 입힌다. 얼굴, 머리, 비율, 검은 회귀자와 같은 그림이다.

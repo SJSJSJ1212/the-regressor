@@ -74,6 +74,8 @@ const SOUNDS = {
   wither: [layer('noise', 2400, 600, 0.45, 0.35), layer('triangle', 190, 80, 0.5, 0.25)], // 마른 가지가 갈라진다
   treeCollapse: [crack('noise', 900, 70, 1, 1), crack('sine', 72, 24, 1.1, 1), layer('noise', 3200, 500, 0.9, 0.3, 0.15)],
   // 왕성과 연출 장면
+  doomHit: [crack('noise', 1500, 130, 0.34, 0.95), crack('sine', 130, 30, 0.6, 1), crack('noise', 5200, 700, 0.045, 0.8), layer('sawtooth', 220, 45, 0.55, 0.22)],
+  heartbeat: [layer('sine', 62, 40, 0.14, 0.9), layer('sine', 54, 34, 0.18, 0.7, 0.24)],
   lesson: [layer('triangle', 784, 784, 0.16, 0.2), layer('triangle', 1175, 1175, 0.34, 0.2, 0.1)], // 하나를 떠올렸다
   blaze: [layer('noise', 260, 150, 1.9, 0.16, 0, 0.5), layer('noise', 2600, 1500, 0.05, 0.1, 0.4), layer('noise', 3200, 1700, 0.04, 0.08, 1.05)], // 먼 불길과 튀는 나무
   nightWind: [layer('noise', 420, 300, 3.4, 0.07, 0, 0.5)],
