@@ -48,11 +48,22 @@ const FoeMotion = {
     const p = a.progress, q = Math.max(0, p - ago / a.attack.active), high = t => lunge.jump ? -Physics.gravity * a.attack.active ** 2 / 2 * t * (1 - t) : 0;
     return { x: -lunge.x * (p - q), y: high(q) - high(p) };
   },
+  // 세 장면을 잡을 구간의 진행도. 몸을 던지는 찌르기는 튀어 나가는 앞 절반이고, 나머지 여러 토막의 경로에서는 날 끝이 가장 빨리 움직이는 토막 안의 진행도 (그 토막 밖이면 0~1을 벗어난다)
+  fastest(attack, p) {
+    const { path } = attack;
+    if (path.length < 3) return p;
+    if (attack.lunge && !attack.lunge.jump) return p / 0.5;
+    const tip = w => ({ x: w.x + Math.sin(w.angle) * w.length, y: w.y + Math.cos(w.angle) * w.length });
+    const speed = i => { const a = tip(path[i]), b = tip(path[i + 1]); return Math.hypot(b.x - a.x, b.y - a.y) / (path[i + 1].at - path[i].at); };
+    let best = 0;
+    for (let i = 1; i < path.length - 1; i++) if (speed(i) > speed(best)) best = i;
+    return (p - path[best].at) / (path[best + 1].at - path[best].at);
+  },
   // 지금 그릴 스미어 { lag 몇 초 전까지, body 몸 0~1, blade 무기 0~1 } 또는 null. 속도가 빠를수록 길다
   smear(e) {
     const a = e.action;
     if (!a || a.phase !== 'active' || a.attack.shot || e.pressed) return null;
-    const { attack, progress: p } = a, strength = p < 0.12 ? 0 : p < 0.36 ? 0.6 : p < 0.7 ? 1 : p < 0.92 ? 0.5 : 0; // 세 장면: 짧게, 길게, 흩어짐
+    const { attack, progress: p } = a, q = this.fastest(attack, p), strength = q < 0.12 ? 0 : q < 0.36 ? 0.6 : q < 0.7 ? 1 : q < 0.92 ? 0.5 : 0; // 세 장면: 짧게, 길게, 흩어짐
     if (!strength) return null;
     const tip = ago => {
       const w = attack.sprout ? Combat.pathAt(attack, clamp(p - ago / attack.active, 0, 1)) : this.weapon(e, ago);
@@ -60,7 +71,7 @@ const FoeMotion = {
     };
     const now = tip(0), was = tip(1 / 60), thrown = (attack.lunge?.x ?? 0) / attack.active;
     const speed = Math.hypot(now.x - was.x + thrown / 60, now.y - was.y) * 60, power = clamp((speed - 500) / 1900, 0, 1);
-    return power < 0.08 ? null : { lag: lerp(0.016, 0.05, power) * strength, body: strength * (0.5 + 0.5 * power), blade: strength };
+    return power < 0.08 ? null : { lag: lerp(0.016, 0.05, power) * strength, body: strength * (0.5 + 0.5 * power), blade: strength, power };
   },
   // 손잡이의 from~to(무기 길이에 대한 비율) 가운데 어깨에서 reach 안에 들고 from에 가장 가까운 자리. 없으면 어깨에서 가장 가까운 자리
   reachGrip(shoulder, weapon, from, to, reach) {

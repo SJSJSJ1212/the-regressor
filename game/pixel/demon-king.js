@@ -41,14 +41,15 @@ function drawPixelDemon(ctx, x, y, e) {
       const glow = up01 < 0.28 ? '#3a1018' : fury ? '#ffb0a0' : '#ff4a42'; S.limb(head(6, -12), head(16, -10), 3.4, 2.2, [glow, glow, '#a3202c'], '#08060d'); // 눈구멍의 붉은빛
       horn([[3, -24], [15, -33], [20, -44], [15, -56]], [10, 8, 5.5, 1.5], C.horn);
     };
-    const raised = armF.hand.y < neck.y + 12;
-    if (!raised) head();
     const near = !!e.action && Math.abs(w.length) < e.type.rest.length / scale * 0.6; // 돌려베는 날이 보는 사람 쪽을 지나는 순간에는 팔 앞에 그린다
+    const short = e.action ? clamp(Math.abs(w.length) * scale / e.type.rest.length, 0.25, 1) : 1; // 그때는 손잡이 뒤쪽과 날밑도 줄어 보인다
+    const raised = near || armF.hand.y < neck.y + 12;
+    if (!raised) head();
     const weapon = () => {
-    const s = Math.sign(w.length) || 1, tip = w.length, long = s * Math.max(Math.abs(tip), e.type.rest.length / scale * 0.6), from = tip - long * 0.86; // 날이 짧아 보이는 순간에도 날머리는 그대로 // 대검: 날 끝은 실제 판정의 끝과 같다
-    S.limb(along(from - long * 0.34), along(from), 5.5, 5.5, ['#8a3a48', '#5a2430', '#2e121b']); S.limb(along(from - long * 0.34), along(from - long * 0.34), 9, 9, C.trim);
+    const s = Math.sign(w.length) || 1, tip = w.length, long = s * Math.max(Math.abs(tip), e.type.rest.length / scale * 0.4), from = tip - long * 0.86; // 날이 짧아 보이는 순간에도 날머리는 그대로 // 대검: 날 끝은 실제 판정의 끝과 같다
+    const butt = along(from - long * 0.34 * short); S.limb(butt, along(from), 5.5, 5.5, ['#8a3a48', '#5a2430', '#2e121b']); S.limb(butt, butt, 9 * short, 9 * short, C.trim);
     S.limb(along(from), along(tip - long * 0.14), 15, 17, C.steel); S.limb(along(tip - long * 0.14), along(tip), 17, 1.5, C.steel, null);
-    S.line(along(from + 8 * s), along(tip - 16 * s), fury ? '#ff5a50' : '#a3283a'); S.limb(along(from, 17), along(from, -17), 6, 6, C.trim);
+    S.line(along(from + 8 * s), along(tip - 16 * s), fury ? '#ff5a50' : '#a3283a'); S.limb(along(from, 17 * short), along(from, -17 * short), 6, 6, C.trim);
     for (const k of [0.36, 0.54, 0.72].map(k => tip - long * (1 - k))) S.limb(along(k, -7), along(k + 5 * s, -12), 5, 1.5, C.steel, null); // 톱니처럼 깨진 날
     };
     if (!near) weapon();

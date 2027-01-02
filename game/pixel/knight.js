@@ -53,14 +53,15 @@ function drawPixelKnight(ctx, x, y, e) {
       const c = pixelClock(S, face, n, { cream: angry ? '#ffd9b0' : '#f3e8cc', hands: angry ? '#c22a1e' : '#4a2338' });
       for (const [x1, y1, x2, y2] of [[-0.75, -0.5, -0.4, -0.3], [-0.4, -0.3, -0.45, 0.1], [-0.45, 0.1, -0.25, 0.3]]) S.stroke(c.x + x1 * n, c.y + y1 * n, c.x + x2 * n, c.y + y2 * n, '#8d7a63'); // 금
     };
-    const raised = armed && armF.hand.y < neck.y + 12;
-    if (!raised) head();
     const near = !!e.action && Math.abs(w.length) < e.type.rest.length / scale * 0.6; // 돌려베는 날이 보는 사람 쪽을 지나는 순간에는 팔 앞에 그린다
+    const short = e.action ? clamp(Math.abs(w.length) * scale / e.type.rest.length, 0.25, 1) : 1; // 그때는 손잡이 뒤쪽과 날밑도 줄어 보인다
+    const raised = armed && (near || armF.hand.y < neck.y + 12);
+    if (!raised) head();
     const weapon = () => { // 시곗바늘 무기: 날 끝은 실제 판정의 끝과 같다
-      const s = Math.sign(w.length) || 1, long = Math.max(Math.abs(w.length), e.type.rest.length / scale * 0.8), blade = Math.min(70, long * 0.45) * s, from = w.length - blade, belly = from + blade * 0.28;
-      S.limb(along(-long * s * 0.35), along(from), 6, 6, iron); S.limb(along(-long * s * 0.35), along(-long * s * 0.35), 10, 10, BRASS);
+      const s = Math.sign(w.length) || 1, long = Math.max(Math.abs(w.length), e.type.rest.length / scale * 0.6), blade = Math.min(70, long * 0.45) * s, from = w.length - blade, belly = from + blade * 0.28;
+      const butt = along(-w.length * 0.35 * short); S.limb(butt, along(from), 6, 6, iron); S.limb(butt, butt, 10 * short, 10 * short, BRASS);
       S.limb(along(from), along(belly), 3, 21, metal); S.limb(along(belly), along(w.length), 21, 1.5, metal, null);
-      S.line(along(from + 6 * s), along(w.length - 8 * s), '#8a6a34'); S.limb(along(from - 2 * s), along(from + 2 * s), 9, 9, BRASS);
+      S.line(along(from + 6 * s), along(w.length - 8 * s), '#8a6a34'); S.limb(along(from - 2 * s), along(from + 2 * s), 9 * short, 9 * short, BRASS);
     };
     if (armed && !near) weapon();
     drawArm(S, armF, 12, C.sleeve, BRASS);

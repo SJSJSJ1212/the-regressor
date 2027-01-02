@@ -90,7 +90,7 @@ const ParasiteArt = {
     };
     const slam = attack.id === 'treeSlam';
     foeSmear(S, e, rig, [
-      { blade: true, wide: attack.severs ? 40 : slam || attack.sprout === 'ground' ? 30 : 18, over: slam, tones: slam ? tones.tip : attack.severs || attack.sprout === 'ground' ? tones.thorn : attack.lunge ? tones.tip : tones.vine, seg: r => [r.along(slam ? 0.5 : 0.75), r.along(1)] },
+      { blade: true, wide: attack.severs ? 40 : slam ? 30 : attack.sprout === 'ground' ? 20 : 18, over: slam, tones: slam ? tones.tip : attack.severs || attack.sprout === 'ground' ? tones.thorn : attack.lunge ? tones.tip : tones.vine, seg: r => [r.along(slam ? 0.5 : 0.75), r.along(1)] },
       ...(attack.lunge ? [{ tones: tones.bark, seg: () => [up(40, -30), up(170, -30)] }] : [])
     ]);
   },

@@ -87,17 +87,20 @@ class PixelSprite {
   }
   // 스미어: 선분이 지나간 자리를 굵은 붓처럼 칠한다. segmentAt(ago) → ago초 전의 { a 안쪽, b 바깥쪽 }.
   // 선분을 줄로 나누고 줄마다 길이를 달리해 꼬리가 갈라진다. 이미 그린 점은 덮지 않으므로 몸과 얼굴을 가리지 않는다
-  sweep(segmentAt, lag, tones, { seed = 1, gap = 0.6, over = false } = {}) { // over: 이미 그린 잎과 가지 위에도 칠한다
+  //   shape: 'brush' 붓 / 'crescent' 초승달 (안쪽 줄은 거의 안 끌고 바깥 줄일수록 길게) / 'needle' 줄 길이가 같은 뾰족한 선
+  //   over: 이미 그린 잎과 가지 위에도 칠한다
+  sweep(segmentAt, lag, tones, { seed = 1, gap = 0.6, over = false, shape = 'brush' } = {}) {
     if (!(lag > 0)) return;
-    const steps = 6, shots = [];
+    const steps = 8, shots = [];
     for (let j = 0; j <= steps; j++) { const { a, b } = segmentAt(lag * j / steps); shots.push([this.at(a), this.at(b)]); }
     const [light, base, dark] = tones.map(c => this.color(c)), n = Math.max(1, Math.ceil(Math.max(...shots.map(([a, b]) => Math.hypot(b.x - a.x, b.y - a.y))) / gap));
     for (let i = 0; i <= n; i++) {
-      const t = i / n, bundle = Math.floor(i * gap / 3), noise = Math.sin((seed * 31 + bundle) * 12.9898) * 43758.5453, long = 0.35 + 0.65 * (noise - Math.floor(noise));
+      const t = i / n, bundle = Math.floor(i * gap / 3), noise = Math.sin((seed * 31 + bundle) * 12.9898) * 43758.5453, frayed = noise - Math.floor(noise), edge = (n - i) * gap < 1.2 && n * gap > 4;
+      const long = shape === 'needle' ? 1 : shape === 'crescent' ? t ** 1.6 * (edge ? 1 : 0.6 + 0.4 * frayed) : 0.35 + 0.65 * frayed;
       const at = u => { const k = Math.min(steps - 1, Math.floor(u * steps)), f = u * steps - k, [a, b] = shots[k], [c, d] = shots[k + 1]; return { x: lerp(lerp(a.x, b.x, t), lerp(c.x, d.x, t), f), y: lerp(lerp(a.y, b.y, t), lerp(c.y, d.y, t), f) }; };
       let from = at(0);
       for (let k = 1; k <= steps; k++) {
-        const to = at(long * k / steps), c = (n - i) * gap < 1.2 && n * gap > 4 ? light : (k - 0.5) / steps < 0.4 ? base : dark;
+        const to = at(long * k / steps), c = edge ? light : (k - 0.5) / steps < 0.4 ? base : dark;
         this.under(from.x, from.y, to.x, to.y, c, over); from = to;
       }
     }

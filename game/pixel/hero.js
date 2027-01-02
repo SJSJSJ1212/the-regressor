@@ -185,7 +185,7 @@ const HeroRig = {
     if (f.back) this.torso(S, hip, lean, f.flap, f.flapR, 'torsoBack'); else if (side && f.trot !== undefined) this.put(M, this.turned(`torso ${f.flapR ?? 0},${f.flap ?? 0}`, { x: 27, y: 71 }, over(hip), -f.trot)); else if (side) this.torso(M, over(hip), -lean, f.flapR, f.flap); else if (f.trot === undefined) this.torso(S, hip, lean, f.flap, f.flapR); else this.put(S, this.turned(f.flap || f.flapR ? `torso ${f.flap ?? 0},${f.flapR ?? 0}` : 'torso', { x: 27, y: 71 }, hip, f.trot));
     if (f.back) HeroArt.skin?.cape(S, f, sway);
     if (behind) nearArm();
-    const top = { x: neck.x + hx, y: neck.y + hy }; if (!headless) this.put(f.turn ? M : S, this.turned(f.back ? 'headBack' : 'head', { x: 27, y: 35 }, f.turn ? over(top) : top, 90 * (f.hq ?? 0)));
+    const top = { x: neck.x + hx, y: neck.y + hy }; if (!headless) { const skull = this.turned(f.back ? 'headBack' : 'head', { x: 27, y: 35 }, f.turn ? over(top) : top, 90 * (f.hq ?? 0)); this.put(f.turn ? M : S, skull); HeroArt.skin?.visage(S, skull, !!f.turn); }
     if (!back) drawSword();
     if (behind === false) nearArm();
     if (f.settle) this.shift(S, S.oy - 1 - S.y1);
@@ -210,6 +210,7 @@ const HeroRig = {
     layer('idleLegs', 0); layer('idleFar', arms); layer('idleTorso', body, i >= 4 && [61, 71, 20]); layer('idleHead', head, i >= 3 && i <= 6 && [18, 28, 12]);
     if (armed) this.put(S, this.turned('sword', HERO_GRIP, { x: -16.5, y: -50.5 + arms }, HERO_HELD));
     layer('idleArm', arms);
+    HeroArt.skin?.idleOver(S, arms, head);
   },
   // 몸을 말고 도는 그림. quarter: 90도씩 돌린 횟수. foot: 바닥에 붙일지, 공중에서 몸 가운데를 축으로 돌릴지
   ball(S, quarter, options, foot) {

@@ -173,23 +173,29 @@ function foeSmear(S, e, rig, parts, scale = 1) {
   if (!m) return;
   const { path } = e.action.attack, round = path[0].length * path[path.length - 1].length < 0; // 돌려베기
   const seen = new Map(), at = ago => { if (!seen.has(ago)) seen.set(ago, rig(ago)); return seen.get(ago); };
-  parts.forEach(({ tones, seg, blade, wide = 8, over }, i) => {
-    let lag = m.lag * (blade ? 1 : m.body), lines = [seg];
-    if (blade && round) lines = [r => { const [, end] = seg(r); return [{ x: end.x, y: end.y + wide * 0.5 }, { x: end.x, y: end.y - wide }]; }]; // 돌려베기는 날 끝이 지나간 자리를 넓게 칠한다
-    else if (blade) { // 찌르기처럼 날이 제 방향으로 움직이면 줄이 겹치므로, 끝과 손을 가로지르는 짧은 선분을 끌고 간다
-      const [from, to] = seg(at(0)), [, was] = seg(at(lag)), move = { x: to.x - was.x - FoeMotion.drift(e, lag).x / scale, y: to.y - was.y }, dx = to.x - from.x, dy = to.y - from.y, long = Math.hypot(dx, dy) || 1;
-      if (Math.abs(move.x * dx + move.y * dy) > 0.85 * long * Math.hypot(move.x, move.y)) { // 날 양옆으로 뒤로 뻗는 바늘 같은 선
-        const beside = (from, to, back) => r => { const [hand, end] = seg(r), q = between(end, hand, back); return [from, to].map(side => ({ x: q.x + dy / long * wide * side, y: q.y - dx / long * wide * side })); };
-        lines = [beside(0.55, 0.85, 0.15), beside(-0.8, -0.55, 0.35)];
-        lag *= 2.4;
+  parts.forEach(({ tones, seg: part, blade, wide = 8, over }, i) => {
+    const seg = blade && round ? r => { const [, end] = part(r); return [{ x: end.x, y: end.y + wide * 0.65 }, { x: end.x, y: end.y - wide * 0.65 }]; } : part;
+    let lag = m.lag * (blade ? 1 : m.body), shape = 'brush', width = () => 1;
+    if (blade && round) { // 돌려베기: 날 끝에서 뾰족하게 시작해 지나온 호를 따라 가늘어지는 띠
+      lag *= 1.8;
+      width = f => Math.min(1, 0.08 + 3.6 * f) * (1 - 0.85 * f);
+    } else if (blade) {
+      const [from, to] = seg(at(0)), [, was] = seg(at(lag)), drift = FoeMotion.drift(e, lag), move = { x: to.x - was.x - drift.x / scale, y: to.y - was.y - drift.y / scale };
+      const dx = to.x - from.x, dy = to.y - from.y, long = Math.hypot(dx, dy) || 1, along = move.x * dx + move.y * dy;
+      if (Math.abs(along) > 0.85 * long * Math.hypot(move.x, move.y)) { // 찌르기: 날 끝보다 뒤에서 시작해 뒤로 뻗는, 위아래가 다른 뾰족한 선
+        const ux = dx / long, uy = dy / long, length = (24 + 100 * m.power) * m.blade;
+        [[0.4, 10, 1], [-0.36, 16, 0.6]].forEach(([side, back, part], k) => S.sweep(ago => {
+          const f = ago / lag, d = back + length * part * f, x = to.x - ux * d + uy * wide * side, y = to.y - uy * d - ux * wide * side, half = 3.2 * (1 - f);
+          return { a: { x: x + uy * half, y: y - ux * half }, b: { x: x - uy * half, y: y + ux * half } };
+        }, lag, tones, { seed: i * 3 + k + 1, over, shape: 'needle' }));
+        return;
       }
+      lag *= 1.6; shape = 'crescent'; // 내려베기: 날 모양은 머리에 남고 바깥 끝이 긴 초승달
     }
-    if (blade && round) lag *= 1.5;
-    lines.forEach((line, k) => S.sweep(ago => {
-      const drift = FoeMotion.drift(e, ago), [a, b] = line(at(ago)).map(q => ({ x: q.x + drift.x / scale, y: q.y + drift.y / scale }));
-      const thin = blade && (round || lines.length > 1) ? 0.35 * ago / lag : 0; // 돌려베기와 바늘의 꼬리는 좁아진다
+    S.sweep(ago => {
+      const drift = FoeMotion.drift(e, ago), [a, b] = seg(at(ago)).map(q => ({ x: q.x + drift.x / scale, y: q.y + drift.y / scale })), thin = (1 - width(ago / lag)) / 2;
       return { a: between(a, b, thin), b: between(b, a, thin) };
-    }, lag, tones, { seed: i * 3 + k + 1, over }));
+    }, lag, tones, { seed: i * 3 + 1, over, shape });
   });
 }
 // 일반 적의 관절과 무기. ago초 전의 것도 구한다 (스미어)
@@ -233,7 +239,9 @@ function drawPixelFoe(ctx, x, y, e) {
         S.poly([[-3, -10], [12, -9], [9, 0], [-3, 2]].map(q => onHead(...q)), L.dark);
       }
     };
-    const raised = armed && !isBow && armF.hand.y < neck.y + 6; // 머리 위로 든 무기: 머리를 마지막에 그려 얼굴이 늘 보이게
+    const near = !!e.action && Math.abs(w.length) < e.type.rest.length * 0.6; // 돌려베는 날이 보는 사람 쪽을 지나는 순간에는 팔 앞에 그린다
+    const short = e.action ? clamp(Math.abs(w.length) / e.type.rest.length, 0.25, 1) : 1; // 그때는 손잡이 뒤쪽과 날밑도 줄어 보인다
+    const raised = armed && !isBow && (near || armF.hand.y < neck.y + 6); // 머리 위로 든 무기나 앞을 지나는 날: 머리를 마지막에 그려 얼굴이 늘 보이게
     drawArm(S, armB, 8, L.dark, BRASS);
     if (L.hat === 'mask') { const [a, b, c] = scarfOf(r, drag); S.limb(a, b, 6, 5, scarf, null); S.limb(b, c, 5, 2, scarf, null); }
     K.leg(j.legB, 10, L.dark, boot); K.leg(j.legF, 10, L.cloth, boot);
@@ -253,23 +261,22 @@ function drawPixelFoe(ctx, x, y, e) {
       if (aiming) { const at = d => ({ x: string.x + dir.x * d, y: string.y + dir.y * d }); S.limb(at(0), at(38), 2.2, 2.2, ['#c9ad74', '#c9ad74', '#7d6a45']); S.limb(at(37), at(43), 5, 2, ['#fff4d6', '#e9dcb8', '#a08f68'], null); }
     }
     const blade = () => { // 날 끝은 실제 판정의 끝과 같다
-      const { look } = e.type.weapon, s = Math.sign(w.length) || 1, long = s * Math.max(Math.abs(w.length), e.type.rest.length * 0.6), root = w.length - long; // 날이 짧아 보이는 순간에도 날머리는 그대로
+      const { look } = e.type.weapon, s = Math.sign(w.length) || 1, long = s * Math.max(Math.abs(w.length), e.type.rest.length * 0.5), root = w.length - long; // 날이 짧아 보이는 순간에도 날머리는 그대로
       if (e.type.weapon === WEAPONS.spear) {
-        S.limb(along(-long * 0.35), along(w.length - 20 * s), 4, 4, ['#7a5d4c', '#54413a', '#33272a']);
+        S.limb(along(-w.length * 0.35 * short), along(w.length - 20 * s), 4, 4, ['#7a5d4c', '#54413a', '#33272a']);
         S.limb(along(w.length - 24 * s), along(w.length - 16 * s), 4, 11, metal); S.limb(along(w.length - 16 * s), along(w.length), 11, 1.5, metal, null);
         S.limb(along(w.length - 27 * s), along(w.length - 25 * s), 7, 7, scarf);
       } else if (e.type.weapon === WEAPONS.mace) { // 태엽 톱니가 달린 철퇴
-        S.limb(along(-long * 0.2), along(w.length - 8 * s), 4.5, 4.5, ['#6b4a3c', look.grip, '#241916']);
+        S.limb(along(-w.length * 0.2 * short), along(w.length - 8 * s), 4.5, 4.5, ['#6b4a3c', look.grip, '#241916']);
         S.limb(along(w.length - 13 * s), along(w.length - 6 * s), 15, 15, ['#e6ecf2', look.blade, look.edge]);
         for (const off of [-9, 9]) { const q = along(w.length - 9 * s); S.limb({ x: q.x + dir.y * off, y: q.y - dir.x * off }, { x: q.x + dir.y * off * 1.3, y: q.y - dir.x * off * 1.3 }, 5, 3, BRASS, null); }
         S.limb(along(w.length - 5 * s), along(w.length), 5, 3, BRASS, null);
       } else {
         S.limb(along(root + 4 * s), along(w.length - 8 * s), look.wide + 1, look.wide + 2, metal); S.limb(along(w.length - 8 * s), along(w.length), look.wide + 2, 1.5, metal, null);
-        S.limb(along(-9 * s), along(3 * s), 4.5, 4.5, ['#6b4a3c', look.grip, '#241916']);
-        S.limb({ x: along(4 * s).x + dir.y * 7, y: along(4 * s).y - dir.x * 7 }, { x: along(4 * s).x - dir.y * 7, y: along(4 * s).y + dir.x * 7 }, 3.5, 3.5, BRASS);
+        S.limb(along(-9 * s * short), along(3 * s), 4.5, 4.5, ['#6b4a3c', look.grip, '#241916']);
+        const guard = along(4 * s), half = 7 * short; S.limb({ x: guard.x + dir.y * half, y: guard.y - dir.x * half }, { x: guard.x - dir.y * half, y: guard.y + dir.x * half }, 3.5, 3.5, BRASS);
       }
     };
-    const near = !!e.action && Math.abs(w.length) < e.type.rest.length * 0.6; // 돌려베는 날이 보는 사람 쪽을 지나는 순간에는 팔 앞에 그린다
     if (armed && !isBow && !near) blade();
     drawArm(S, armF, 9, L.cloth, BRASS);
     if (armed && !isBow && near) blade();
