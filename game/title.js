@@ -1,7 +1,7 @@
 // 타이틀 화면의 메뉴 데이터와 그리기 (임시 UI). 동작은 engine/menu.js가 맡는다.
 // Continue, New Game+, DLC는 title.items에 한 줄씩 추가하면 된다. 예:
 //   { id: 'continue', label: 'Continue', show: ctx => ctx.hasSave(), run: ctx => ctx.continueGame() }
-// ctx = { character 고른 캐릭터, start(캐릭터) 게임 시작, exit(), openCode() 코드창 열기, settings 설정 목록(main.js의 SETTINGS) }
+// ctx = { character 고른 캐릭터, start(캐릭터) 게임 시작, exit(), openCode() 코드창 열기, settings 설정 목록(main.js의 SETTINGS), volume }
 const TITLE_SCREENS = {
   title: {
     title: '회귀자', note: 'The Regressor',
@@ -19,10 +19,7 @@ const TITLE_SCREENS = {
       { id: 'back', label: '돌아가기', go: 'back' }
     ]
   },
-  settings: { title: 'Settings', note: '고르면 바로 바뀌고, 소리와 슬로우모션은 다음에도 기억합니다', items: ctx => [
-    ...Object.entries(ctx.settings ?? {}).map(([id, { label, text, toggle }]) => ({ id, label, hint: text, run: toggle })),
-    { id: 'code', label: '코드 입력', hint: '비밀 코드', run: ctx => ctx.openCode() },
-    { id: 'back', label: '돌아가기', go: 'back' }] },
+  settings: SETTINGS_SCREEN, // game/settings.js
   exit: { title: 'Exit', note: '이 탭을 닫으면 게임이 끝납니다', items: [{ id: 'back', label: '타이틀로 돌아가기', go: 'back' }] }
 };
 
@@ -31,12 +28,24 @@ const MENU_KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: 
 
 const TitleView = {
   // 키 입력 → 메뉴 조작
-  control(menu) {
+  held: null, // 슬라이더에서 누르고 있는 좌우 { id, side, keys, wait }
+  control(menu, dt = 0) {
     const { up, down, left, right, choose, back } = MENU_KEYS;
-    if (Input.wasPressed(...choose)) menu.choose();
-    else if (Input.wasPressed(...back)) menu.back();
-    else if (Input.wasPressed(...up, ...left)) menu.move(-1);
-    else if (Input.wasPressed(...down, ...right)) menu.move(1);
+    const side = Input.wasPressed(...left) ? -1 : Input.wasPressed(...right) ? 1 : 0;
+    if (Input.wasPressed(...choose, ...back, ...up, ...down)) {
+      this.held = null;
+      if (Input.wasPressed(...choose)) menu.choose();
+      else if (Input.wasPressed(...back)) menu.back();
+      else menu.move(Input.wasPressed(...up) ? -1 : 1);
+    } else if (side) {
+      const { id, slide } = menu.current;
+      this.held = slide ? { id, side, keys: side < 0 ? left : right, wait: 0.35 } : null;
+      if (!menu.adjust(side) && !menu.screen.settings) menu.move(side);
+    } else if (this.held) { // 누르고 있으면 0.35초 뒤부터 0.05초마다
+      const h = this.held;
+      if (menu.current.id !== h.id || !Input.isDown(...h.keys)) this.held = null;
+      else if ((h.wait -= dt) <= 1e-9) { h.wait += 0.05; menu.adjust(h.side); }
+    }
   },
   // 캐릭터 카드의 픽셀 초상: 게임 속 그림을 그대로 그린다
   portraits: {},
@@ -49,6 +58,7 @@ const TitleView = {
   render(root, menu) {
     root.hidden = !menu.isOpen;
     if (!menu.isOpen) return;
+    if (menu.screen.settings) { SettingsView.render(root, menu); return; }
     const el = (tag, name, text) => { const e = document.createElement(tag); e.className = name; e.textContent = text ?? ''; return e; };
     const { title, note, wide } = menu.screen, list = el('ul', wide ? 'menu cards' : 'menu');
     list.setAttribute('role', 'menu');

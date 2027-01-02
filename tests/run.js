@@ -2,21 +2,21 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const root = path.join(__dirname, '..');
 const world = vm.createContext({ console, URLSearchParams, performance });
-for (const f of ['engine/loop', 'engine/frame-stats', 'engine/events', 'engine/music', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/elevator', 'engine/physics', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/camera', 'engine/animation', 'engine/combat',
+for (const f of ['engine/loop', 'engine/frame-stats', 'engine/events', 'engine/volume', 'engine/music', 'engine/input', 'engine/tilemap', 'engine/collision', 'engine/elevator', 'engine/physics', 'engine/body', 'engine/state-machine', 'engine/abilities', 'engine/camera', 'engine/animation', 'engine/combat',
   'engine/weapon', 'engine/attack-step', 'engine/impact', 'engine/menu', 'engine/damage', 'engine/anatomy', 'engine/character', 'engine/player-states', 'engine/player-engine', 'engine/effects', 'engine/snapshot', 'engine/prediction', 'engine/attack-learning', 'engine/slow-motion',
   'engine/screen-mode', 'game/level', 'game/armor', 'game/weapons', 'game/attacks', 'game/attacks-parasite', 'game/attacks-demon', 'game/controls', 'game/movesets', 'game/humanoid', 'game/models/coat-swordsman', 'game/pixel/style', 'game/pixel/sprite', 'game/pixel/foe-motion', 'game/pixel/people',
   'game/pixel/knight', 'game/pixel/hero-art', 'game/pixel/hero-motions', 'game/pixel/hero-slash', 'game/pixel/hero-smear', 'game/pixel/hero', 'game/pixel/hero-armor', 'game/skills/time-anchor', 'game/skills/shoulder-charge', 'game/skills/time-slip', 'game/models/chaerin', 'game/characters/regressor', 'game/characters/juggernaut', 'game/characters/chaerin',
   'game/characters/hero', 'game/secret-codes', 'game/enemy-art', 'game/pixel/demon-king', 'game/enemy-ai', 'game/models/foes', 'game/models/parasite', 'game/enemy-types', 'game/enemy', 'game/projectile', 'game/battle', 'game/regression', 'game/learning', 'game/stage',
   'game/prologue/chapters', 'game/prologue/tutorial', 'game/prologue/scenes', 'game/playtest', 'game/hud', 'game/pixel/ui', 'game/sounds', 'game/music', 'game/rain/props', 'game/rain/buildings', 'game/rain/street', 'game/rain/light', 'game/rain/weather', 'game/scenery', 'game/prologue/kingdom',
-  'game/prologue/gates', 'game/prologue/screen', 'game/title'])
+  'game/prologue/gates', 'game/prologue/screen', 'game/settings', 'game/title'])
   vm.runInContext(fs.readFileSync(path.join(root, f + '.js'), 'utf8'), world, { filename: f });
 const { calmPlace, CHAPTERS, PROLOGUE, rememberDemon, LESSONS, LESSON_FLOOR, PATIENCE, Tutorial, SCENES, Cinema, Kingdom, KINGDOM, Gates, SceneView, HERO_ARMOR, GameLoop, FrameStats, Snapshot, SecretCodes, TIME_SLIP, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, Elevator, LIFT, Buildings, BUILDINGS, HUNG, buildLevel, TILE, HUMANOID_CLIPS,
   ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS,
   LEARNING, Prediction, Regression, SOUNDS, Events,
   AttackLearning, SlowMotion, ScreenMode, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
-  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, stunTime, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, FoeMotion, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO, heroPictures, HERO_PICTURES, drawPixelHero } =
-  vm.runInContext('({ calmPlace, CHAPTERS, PROLOGUE, rememberDemon, LESSONS, LESSON_FLOOR, PATIENCE, Tutorial, SCENES, Cinema, Kingdom, KINGDOM, Gates, SceneView, HERO_ARMOR, Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, Elevator, LIFT, Buildings, BUILDINGS, HUNG, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, ScreenMode, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, stunTime, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, FoeMotion, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO, heroPictures, HERO_PICTURES, drawPixelHero })', world);
+  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, stunTime, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Volume, TitleView, SETTINGS_SCREEN, Stage, BEAT_GAP, ArtStyle, pixelSheet, FoeMotion, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO, heroPictures, HERO_PICTURES, drawPixelHero } =
+  vm.runInContext('({ calmPlace, CHAPTERS, PROLOGUE, rememberDemon, LESSONS, LESSON_FLOOR, PATIENCE, Tutorial, SCENES, Cinema, Kingdom, KINGDOM, Gates, SceneView, HERO_ARMOR, Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, Elevator, LIFT, Buildings, BUILDINGS, HUNG, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, ScreenMode, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, stunTime, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Volume, TitleView, SETTINGS_SCREEN, Stage, BEAT_GAP, ArtStyle, pixelSheet, FoeMotion, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO, heroPictures, HERO_PICTURES, drawPixelHero })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -993,6 +993,37 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     m.move(1); m.choose(); assert.equal(m.place.name, 'b'); m.choose(); assert.equal(m.place.name, 'a'); assert.equal(m.current.id, 'b', '있던 자리로'); m.back(); assert(m.isOpen, '첫 화면에 남는다');
     m.move(1); assert.equal(m.current.id, '1', '끝에서 처음으로'); m.ctx.saved = true; assert.equal(m.items.length, 4); m.close(); assert(!m.isOpen);
   },
+  '음량은 따로 조절해 저장하고, 예전의 꺼짐 설정을 이어받는다'() {
+    const store = fakeStorage(), changed = [], v = new Volume(store, n => changed.push(n));
+    assert.equal([v.get('master'), v.get('bgm'), v.get('sfx'), v.gain('sfx')].join(), '100,100,100,1');
+    assert(v.set('bgm', 33.6)); assert.equal(v.get('bgm'), 34); assert(!v.set('bgm', 34) && !v.set('bgm', NaN)); assert(v.set('sfx', -20)); assert.equal(v.get('sfx'), 0); assert(!v.set('master', 150));
+    assert.equal(changed.join(), 'bgm,sfx'); assert.equal(v.get('master'), 100);
+    v.set('master', 50); v.set('sfx', 50); assert.equal(v.gain('sfx'), 0.0625);
+    const again = new Volume(store); assert.equal([again.get('master'), again.get('bgm'), again.get('sfx')].join(), '50,34,50');
+    again.set('master', 0); assert.equal(again.gain('bgm'), 0); assert.equal(again.gain('sfx'), 0);
+    const old = fakeStorage(); old.data['regressor.muted'] = '1'; assert.equal(new Volume(old).get('sfx'), 0); assert.equal(new Volume(old).get('bgm'), 100);
+    old.data['regressor.muted'] = '0'; old.data['regressor.music-muted'] = '1'; assert.equal(new Volume(old).get('bgm'), 0); assert.equal(new Volume(old).get('sfx'), 100);
+    for (const bad of ['{', 'null', '{"master":"큼","bgm":null}']) { const s = fakeStorage(); s.data['regressor.volume'] = bad; assert.equal(new Volume(s).gain('bgm'), 1, bad); }
+    for (const blocked of [null, { getItem() { throw Error('막힘'); }, setItem() { throw Error('막힘'); } }]) { const b = new Volume(blocked); assert(b.set('bgm', 10)); assert.equal(b.get('bgm'), 10); }
+  },
+  '설정의 슬라이더는 좌우로 5%씩, 누르고 있으면 계속 바뀌고, 바꾸는 항목은 좌우로도 바뀐다'() {
+    const log = [], volume = new Volume(fakeStorage()); let slow = 0;
+    const m = new Menu({ settings: SETTINGS_SCREEN }, { volume, settings: { slow: { label: '슬로우모션', text: () => '켜짐', toggle: () => slow++ } }, leave: () => log.push('leave') }, w => log.push(w));
+    const step = (seconds = DT) => { for (let i = 0; i < Math.round(seconds / DT); i++) { TitleView.control(m, DT); Input.endStep(); } };
+    Input.clear(); m.open('settings'); assert.equal(m.items.map(i => i.id).join(), 'master,bgm,sfx,slow,back');
+    log.length = 0; m.choose(); assert.equal(log.length, 0, '슬라이더는 고르는 것이 없다');
+    press('ArrowLeft'); step(); assert.equal(volume.get('master'), 95); step(0.3); assert.equal(volume.get('master'), 95);
+    step(0.06); assert.equal(volume.get('master'), 90); step(0.2); assert.equal(volume.get('master'), 70); assert(log.every(w => w === 'slide'));
+    Input.down.ArrowLeft = false; step(0.5); assert.equal(volume.get('master'), 70);
+    Input.down.ArrowRight = true; step(0.6); assert.equal(volume.get('master'), 70, '누른 적 없는 키로는 시작하지 않는다');
+    press('ArrowRight'); step(); press('ArrowDown'); step(0.6); assert.equal(m.current.id, 'bgm'); assert.equal(volume.get('bgm'), 100, '줄을 옮기면 멈춘다');
+    m.slideTo(41.4); assert.equal(volume.get('bgm'), 41); log.length = 0; m.slideTo(41); assert.equal(log.length, 0);
+    Input.clear(); m.focus(3); press('ArrowRight'); step(); press('ArrowLeft'); step(); assert.equal(slow, 2);
+    m.focus(4); press('ArrowLeft'); step(); assert.equal(m.current.id, 'back', '설정에서는 좌우로 줄을 옮기지 않는다');
+    press('Enter'); step(); assert.equal(log.at(-1), 'leave'); Input.clear();
+    const t = new Menu(TITLE_SCREENS, { character: HERO, volume, openCode() {} }); t.open('title'); press('ArrowRight'); TitleView.control(t, DT); assert.equal(t.place.index, 1, '다른 화면에서는 좌우로도 옮긴다');
+    Input.clear(); t.go('settings'); assert.equal(t.items.map(i => i.id).join(), 'master,bgm,sfx,code,back'); t.focus(4); t.choose(); assert.equal(t.place.name, 'title');
+  },
   '타이틀에서 캐릭터를 고르면 그 데이터로 시작하고, 새 캐릭터는 저절로 나온다'() {
     const started = [], m = new Menu(TITLE_SCREENS, { character: HERO, start: c => started.push(c), exit() {} }); m.open('title');
     assert.equal(m.items.map(i => i.label).join(), 'Game Start,Character Select,Settings,Exit'); m.choose(); assert.equal(started[0], HERO);
@@ -1572,7 +1603,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
       t.layers.forEach(src => assert(fs.existsSync(path.join(root, src)), `${id}의 음원 ${src}`));
     }
     const param = () => ({ value: 0, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} }), context = { currentTime: 0, destination: {}, createGain: () => ({ gain: param(), connect() {}, disconnect() {} }) };
-    const m = new MusicPlayer(SOUNDTRACK, { getItem: k => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } });
+    const volume = new Volume({ getItem: k => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } }), m = new MusicPlayer(SOUNDTRACK, volume);
     const opened = []; m.open = () => { if (m.context && m.track) opened.push(m.name); m.tape = m.track && { closed: 0, close() { this.closed++; }, out: { to() {} }, intensity(i, s) { this.at = [i, s]; } }; };
     const boss = { type: {}, anatomy: { vitality: 1 } }, stage = { locked: false, boss };
     m.unlock(context); assert.equal(m.level, 0, '타이틀에서는 조용하다');
@@ -1585,7 +1616,10 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     boss.anatomy.vitality = 1; go(); assert.equal(m.stage, 0, '회귀하면 처음 편곡으로'); assert.equal(opened.length, 2, '곡은 끊기지 않는다');
     stage.locked = false; stage.music = null; assert.equal(go(), null); assert.equal(m.level, 0);
     stage.music = 'street'; go(); m.dim(true); assert(m.level > 0 && m.level < SOUNDTRACK.street.volume);
-    m.toggleMute(); assert.equal(m.level, 0); assert.equal(saved['regressor.music-muted'], '1');
+    m.dim(false); volume.set('sfx', 0); assert.equal(m.level, SOUNDTRACK.street.volume, '효과음은 음악과 상관없다');
+    volume.set('bgm', 50); assert.equal(m.level, SOUNDTRACK.street.volume / 4); volume.set('master', 50); assert.equal(m.level, SOUNDTRACK.street.volume / 16);
+    volume.set('bgm', 0); assert.equal(m.level, 0);
+    stage.music = null; Soundtrack.follow(m, stage, true); assert.equal(m.name, 'street', '설정에서는 곡이 없는 곳에서도 흐른다'); assert.equal(go(), null);
     const tape = new Tape(context, SOUNDTRACK.demonKing, () => new Promise(() => {}), () => {});
     tape.intensity(1, 8); context.currentTime = 4; assert.deepEqual(tape.layers.map(l => l.mix.value).join(), '0.5,0.5', '절반쯤 넘어가면 두 편곡이 반씩');
   },

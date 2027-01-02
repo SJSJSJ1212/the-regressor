@@ -17,9 +17,9 @@ const Soundtrack = {
     const rise = stage.locked && SOUNDTRACK[stage.boss.type.music]?.rise;
     return rise && stage.boss.anatomy.vitality <= rise ? 1 : 0;
   },
-  // 매 프레임 부른다
-  follow(music, stage) {
-    music.play(this.choose(stage));
+  // 매 프레임 부른다. preview(설정 화면)면 조용한 곳에서도 메인 테마를 들려준다
+  follow(music, stage, preview) {
+    music.play(this.choose(stage) ?? (preview ? 'street' : null));
     music.intensity(this.intensity(stage));
   }
 };

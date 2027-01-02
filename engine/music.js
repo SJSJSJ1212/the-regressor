@@ -71,16 +71,15 @@ class Tape {
 }
 
 class MusicPlayer {
-  constructor(tracks, storage) {
-    this.tracks = tracks; this.storage = storage;
+  constructor(tracks, volume) {
+    this.tracks = tracks; this.volume = volume;
     this.context = null; // 소리가 허용된 AudioContext. 처음 키를 누를 때 unlock이 넣는다
     this.name = null;    // 지금 흘러야 하는 곡. null이면 조용하다
     this.tape = null; this.stage = 0; this.dimmed = false;
     this.files = {};
-    try { this.muted = storage.getItem('regressor.music-muted') === '1'; } catch { this.muted = false; }
   }
   get track() { return this.tracks[this.name] ?? null; }
-  get level() { return this.muted || !this.track || globalThis.document?.hidden ? 0 : this.track.volume * (this.dimmed ? 0.5 : 1); }
+  get level() { return !this.track || globalThis.document?.hidden ? 0 : this.track.volume * this.volume.gain('bgm') * (this.dimmed ? 0.5 : 1); }
   unlock(context) { if (this.context || !context) return; this.context = context; this.open(); }
   // 곡을 정한다. 매 프레임 불러도 된다. 같은 곡이면 그대로 이어지고, 다른 곡이면 앞의 곡이 사라지며 처음부터 시작한다
   play(name) {
@@ -108,11 +107,7 @@ class MusicPlayer {
     return this.files[src] ??= fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
       .catch(e => { delete this.files[src]; throw e; });
   }
-  toggleMute() {
-    this.muted = !this.muted;
-    try { this.storage.setItem('regressor.music-muted', this.muted ? '1' : '0'); } catch { /* 이번 실행 동안만 */ }
-    this.fade(0.3);
-  }
+  refresh() { this.fade(0.05); } // 음량이 바뀌었다
   dim(on) { if (on !== this.dimmed) { this.dimmed = on; this.fade(0.6); } }
   fade(seconds) { this.tape?.out.to(this.level, seconds); }
 }

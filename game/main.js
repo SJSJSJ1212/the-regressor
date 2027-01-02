@@ -28,7 +28,8 @@ const record = new PlayRecord();
 let shots = [];   // 날아다니는 화살
 let ended = false; // 끝 화면을 이미 보여줬는지
 const camera = new Camera(VIEW_W, VIEW_H);
-const sound = new SoundPlayer(SOUNDS, storage), music = new MusicPlayer(SOUNDTRACK, storage);
+const volume = new Volume(storage, () => { sound.refresh(); music.refresh(); });
+const sound = new SoundPlayer(SOUNDS, volume), music = new MusicPlayer(SOUNDTRACK, volume);
 const slow = new SlowMotion(storage), hitStop = new HitStop();
 Feedback.init(sound, hitStop, camera.shake);
 Effects.landing = (x, y) => { // 피와 파편이 떨어지는 땅
@@ -58,20 +59,31 @@ Events.on((name, data) => {
 // 설정: 타이틀의 Settings와 ESC 메뉴의 설정이 함께 쓴다. text 지금 상태, toggle 바꾸기
 const SETTINGS = {
   slow: { label: '슬로우모션', text: () => slow.off ? '꺼짐' : '켜짐', toggle: () => slow.toggle() },
-  'screen-mode': { label: '화면', text: () => screenMode.label, toggle: () => screenMode.toggle() },
-  mute: { label: '효과음', text: () => sound.muted ? '꺼짐' : '켜짐', toggle: () => sound.toggleMute() },
-  music: { label: '배경 음악', text: () => music.muted ? '꺼짐' : '켜짐', toggle: () => music.toggleMute() }
+  'screen-mode': { label: '화면', text: () => screenMode.label, toggle: () => screenMode.toggle() }
 };
 for (const s of Object.values(SETTINGS)) { const { toggle } = s; s.toggle = async () => { if (await toggle() === false) Events.emit('deny'); showSettings(); }; }
 function showSettings() {
-  for (const [id, { label, text }] of Object.entries(SETTINGS)) $(id).textContent = `${label}: ${text()}`;
   if (title.isOpen) TitleView.render($('title'), title);
+  if (!$('settings').hidden) SettingsView.render($('settings'), settingsMenu);
 }
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)'); // 화면 흔들림을 원하지 않는 사용자
 const PANELS = ['menu', 'settings', 'inventory', 'result'];
-const title = new Menu(TITLE_SCREENS, { character: player.character, start: startGame, exit: () => window.close(), openCode: () => openCode(true), settings: SETTINGS }, what => {
+// 메뉴의 소리. 음량을 움직이면 그 크기를 0.12초에 한 번까지 들려준다 (배경음은 흐르는 곡으로 들린다)
+let previewAt = 0;
+function menuSound(menu, what) {
+  if (what !== 'slide') { Events.emit({ move: 'menuMove', locked: 'deny' }[what] ?? 'menuSelect'); return; }
+  const name = { sfx: 'hit', master: 'menuMove' }[menu.current.id];
+  if (!name || performance.now() - previewAt < 120) return;
+  previewAt = performance.now();
+  sound.play(name);
+}
+const title = new Menu(TITLE_SCREENS, { character: player.character, start: startGame, exit: () => window.close(), openCode: () => openCode(true), settings: SETTINGS, volume }, what => {
   TitleView.render($('title'), title);
-  Events.emit({ move: 'menuMove', locked: 'deny' }[what] ?? 'menuSelect');
+  menuSound(title, what);
+});
+const settingsMenu = new Menu({ settings: SETTINGS_SCREEN }, { volume, settings: SETTINGS, leave: () => openPanel('menu') }, what => { // ESC 메뉴의 설정
+  SettingsView.render($('settings'), settingsMenu);
+  if (what !== 'go') menuSound(settingsMenu, what); // 여는 소리는 openPanel이 낸다
 });
 const isPaused = () => PANELS.some(id => !$(id).hidden);
 // F3: 프레임 간격과 그리는 데 드는 시간을 화면 구석에 보여 준다 (개발과 성능 확인용)
@@ -188,10 +200,12 @@ function trySave() {
 // 창을 하나만 연다. null이면 모두 닫고 게임으로 돌아간다
 function openPanel(name) {
   if (name === 'inventory') Inventory.render($('memories'), ENEMY_TYPES, learning);
+  const back = name === 'menu' && !$('settings').hidden; // 설정에서 돌아오면 '설정' 버튼으로
   PANELS.forEach(id => { $(id).hidden = id !== name; });
-  music.dim(Boolean(name));
+  music.dim(Boolean(name) && name !== 'settings'); // 설정에서는 원래 크기를 들려준다
   Input.clear();
-  if (name) $(name).querySelector('button').focus(); else document.activeElement.blur();
+  if (name === 'settings') { document.activeElement.blur(); settingsMenu.open('settings'); }
+  else if (name) (back ? $('options') : $(name).querySelector('button')).focus(); else document.activeElement.blur();
   Events.emit('open');
 }
 // 코드창: 타이틀의 Settings에서 연다. 맞는 코드를 넣으면 숨은 캐릭터를 얻는다
@@ -228,10 +242,11 @@ function present() {
 }
 
 function update(dt) {
-  if (title.isOpen) music.play(null); else Soundtrack.follow(music, stage); // 장면에 맞는 음악
+  const options = title.isOpen ? title.screen.settings : !$('settings').hidden; // 설정에서는 곡이 없는 곳에서도 들려준다
+  if (title.isOpen) music.play(options ? 'street' : null); else Soundtrack.follow(music, stage, options); // 장면에 맞는 음악
   if (title.isOpen) { // 타이틀에서는 메뉴와 비만 움직인다
     Scenery.update(dt, titleCamera());
-    if ($('code').hidden) TitleView.control(title); // 코드창이 열려 있으면 글자 입력이 메뉴를 건드리지 않게
+    if ($('code').hidden) TitleView.control(title, dt); // 코드창이 열려 있으면 글자 입력이 메뉴를 건드리지 않게
     else if (Input.wasPressed('Escape')) openCode(false);
     Input.endStep();
     return;
@@ -241,6 +256,7 @@ function update(dt) {
   camera.shake.update(realTime);
   if (stopped) { if (Input.wasPressed(...KEYS.dodge, ...KEYS.guard)) hitStop.release(); hitStop.tick(realTime); Effects.update(realTime * Effects.frozen); view.update(realTime * Effects.frozen, camera); return; } // 히트스톱 (누른 키는 지우지 않고 보관)
   if (Input.wasPressed('Escape') && $('result').hidden) openPanel(!$('settings').hidden ? 'menu' : isPaused() ? null : 'menu');
+  else if (!$('settings').hidden) TitleView.control(settingsMenu, dt);
   else if (!isPaused() && cinema.active) playScene(dt);
   else if (!isPaused()) {
     const worldDt = dt * player.worldScale; // 시간 감속 중에는 세상만 느리고 플레이어는 그대로다
@@ -423,14 +439,11 @@ function resize() {
   view.height = Math.round(view.clientHeight * ratio);
 }
 
-showSettings();
 $('again').onclick = () => { restart(); openPanel(null); };
 $('result-title').onclick = toTitle;
 $('resume').onclick = $('close').onclick = () => openPanel(null);
 $('bag').onclick = () => openPanel('inventory');
 $('options').onclick = () => openPanel('settings');
-$('settings-back').onclick = () => openPanel('menu');
-for (const [id, { toggle }] of Object.entries(SETTINGS)) $(id).onclick = toggle;
 $('to-busan').onclick = () => { openPanel(null); enterChapter('busan'); };
 $('restart').onclick = () => { restart(); openPanel(null); };
 $('to-title').onclick = toTitle;

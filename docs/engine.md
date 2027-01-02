@@ -76,6 +76,8 @@
 ## 메뉴 (`engine/menu.js`, `game/title.js`)
 화면과 항목이 모두 데이터입니다. Continue, New Game+, DLC는 `TITLE_SCREENS.title.items`에 한 줄씩 추가합니다.
 `show`로 숨기고, `locked`로 잠그고, `go`로 다른 화면에 연결하고, `run`으로 할 일을 정합니다.
+`slide: { get, set, step }`을 적으면 0~100 슬라이더가 되고(좌우로 `step`씩, 기본 5), `flip: true`면 좌우로도 `run`이 실행됩니다.
+설정 화면은 `game/settings.js`의 `SETTINGS_SCREEN` 하나를 타이틀과 ESC 메뉴가 함께 씁니다. 항목의 `section`은 묶음 이름, `about`은 아래에 나오는 설명입니다.
 
 ## 몸 (`engine/body.js`)
 몸무게와 `motion`(내는 힘)만 정하면 가속, 감속, 밀림이 정해집니다. 충격은 `Body.push(body, 충격량)`으로 줍니다.
@@ -140,4 +142,5 @@
 곡은 `game/music.js`의 `SOUNDTRACK`에 이름으로 적습니다. 무엇이 흐를지는 `Soundtrack.choose`가 보스의 `music`(enemy-types.js), `stage.music`, `street` 순서로 정합니다. `stage.music = null`이면 조용합니다.
 
 - 음원은 곡의 마지막 `pad`초를 앞에, 첫 `pad`초를 뒤에 붙인 파일입니다. 그래서 압축 파일이어도 이음새가 없습니다.
+- 음량은 `engine/volume.js`의 `Volume`이 전체(`master`), 배경음(`bgm`), 효과음(`sfx`)을 0~100으로 저장합니다(`regressor.volume`). 실제 크기는 (전체/100)² × (각각/100)²이고, 바뀌면 `SoundPlayer.refresh`와 `MusicPlayer.refresh`가 바로 따라갑니다.
 - `layers`에 길이와 박자가 같은 편곡을 여러 개 적으면 함께 흐르고, `rise`에 적은 보스의 남은 생명에서 다음 편곡으로 넘어갑니다.
