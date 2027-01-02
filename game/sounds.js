@@ -38,8 +38,11 @@ const SOUNDS = {
   swap: [layer('triangle', 640, 980, 0.09, 0.22), layer('noise', 2600, 1200, 0.07, 0.25)],
   swing: [whoosh('noise', 1500, 4600, 0.14, 0.5), whoosh('noise', 5200, 7800, 0.1, 0.16)], // 길이는 휘두르는 시간에 맞춰진다
   swingHeavy: [whoosh('noise', 520, 2600, 0.18, 0.8), whoosh('noise', 3600, 6200, 0.13, 0.2), whoosh('triangle', 150, 70, 0.18, 0.3)],
-  hit: [crack('noise', 1700, 380, 0.08, 0.85), crack('sine', 190, 62, 0.12, 0.7), crack('triangle', 1900, 1250, 0.14, 0.1)],
+  hit: [crack('noise', 1700, 380, 0.08, 0.85), crack('sine', 190, 62, 0.12, 0.7), crack('triangle', 1900, 1250, 0.14, 0.1), crack('noise', 6000, 2400, 0.035, 0.35)],
   hitHeavy: [crack('noise', 1300, 180, 0.18, 1), crack('sine', 150, 36, 0.3, 1), crack('square', 88, 40, 0.1, 0.25), crack('triangle', 1500, 800, 0.28, 0.14)],
+  // 연타의 마지막 한 방. 위의 소리에 겹쳐 난다: 낮게 떨어지는 울림, 날카로운 파열, 묵직한 소음, 쇠의 여운
+  swingFinish: [whoosh('noise', 260, 1400, 0.24, 1)],
+  hitFinish: [crack('sine', 110, 28, 0.42, 1), crack('noise', 7800, 1800, 0.06, 0.8), crack('noise', 1500, 120, 0.26, 0.9), crack('triangle', 1400, 700, 0.35, 0.22)],
   // 상처의 종류. 위의 타격음에 겹쳐 난다
   cut: [crack('noise', 7200, 2600, 0.07, 0.6), crack('noise', 4200, 1300, 0.13, 0.3, 0.015), crack('triangle', 3100, 2200, 0.1, 0.1)],   // 얇은 날이 스윽 베고 지나간다
   pierce: [crack('noise', 5200, 700, 0.045, 0.8), crack('sine', 420, 90, 0.07, 0.5), crack('noise', 1200, 320, 0.1, 0.35, 0.04)],         // 짧게 푹 꽂히고 빠진다

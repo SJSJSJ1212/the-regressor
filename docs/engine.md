@@ -52,13 +52,15 @@
 - 보스는 `ENEMY_TYPES`에 `physique`와 방어구를 적으면 같은 규칙으로 다칩니다.
 
 ## 공격 데이터 (`engine/impact.js`)
-공격마다 `damage` 공격력 배율, `bleed` 출혈 배율, `force` 힘을 쓰는 방법, `stun` 경직(light, medium, heavy), `posture` 자세 피해, `hitStop` 멈추는 시간, `superArmor`, `hardness` 무기 강도, `cancel` 캔슬 구간을 적습니다.
+공격마다 `damage` 공격력 배율, `bleed` 출혈 배율, `force` 힘을 쓰는 방법, `stun` 경직(light, medium, heavy, crush. 뼈가 부러지면 적어도 heavy), `posture` 자세 피해, `hitStop` 멈추는 시간, `punch` 타격감 배율, `superArmor`, `hardness` 무기 강도, `cancel` 캔슬 구간을 적습니다.
 구간의 단위는 준비 0~1, 휘두르기 1~2, 빈틈 2~3입니다. 예: `cancel: { parry: [[0, 0.6], [2.2, 3]] }`
 자세가 무너졌는지는 플레이어와 적 모두 `broken`으로 확인합니다. 처형 시스템은 이 값에 연결합니다.
 
 ## 타격감
 공격 데이터의 `hitStop`(초)만 정하면 `HitFeel.of(attack)`이 나머지를 맞춥니다: 무게(0.03초면 0, 0.11초면 1), 화면 흔들림, 이펙트 크기, 소리의 높낮이와 크기.
 상처의 종류(`cut`, `pierce`, `blunt`)는 `force`에서 나옵니다. 흔들림만 따로 정하려면 공격에 `shake`(px)를 적습니다.
+`punch`(기본 1)는 흔들림, 히트스톱, 적이 밀리는 몸짓에 곱합니다. 1보다 크면 연타의 마지막 한 방으로 보고 `game/feedback.js`가 마무리 연출(흰 베기 선, 불똥, 발밑 먼지)과 마무리 소리(`hitFinish`, `swingFinish`)를 더합니다. 지금은 회귀자의 4타(1.4, 경직 `crush`)만 씁니다.
+모든 히트스톱에는 `HIT_STOP`(0.95)을 곱합니다. 멈춘 동안 회피나 막기를 새로 누르면 `HitStop.release`가 남은 시간을 0.02초로 줄여 입력이 바로 나갑니다.
 
 | 바꾸고 싶은 것 | 고칠 곳 |
 |---|---|

@@ -175,12 +175,12 @@ const HERO_COMBO = {
       { hip: [-2, -41], trot: -10, twist: true, hand: [-22, -60], sword: 16, far: [72, 90], flap: 16, flapR: 14, nf: [-6, 0, 0], ff: [30, 14, 6], smear: 1.2, fx: { arcs: [heroArc('heavy', { to: -262 })] } }],
     active: [ // 앞발을 내리찍으며 벤다. 마지막 두 장은 같은 자세로 멈춰 무게를 보여 준다
       { hip: [9, -36], trot: 16, hand: [30, -54], sword: 12, far: [-50, -40], flap: 20, flapR: 8, nf: [-16, 0, 14], ff: [40, 6, -12], smear: 1.25, fx: { arcs: [heroArc('heavy', { to: -325, wide: 0.66 })] } },
-      { hip: [20, -26], trot: 35, hand: [47, -40], sword: 14, far: [-98, -94], flap: 20, flapR: 6, nf: [-14, 0, 30], ff: [50, 0, 0], smear: 1.2, fx: { arcs: [heroArc('heavy', { at: [8, -58], r: [156, 44], wide: 0.7 })], burst: [124, -24, 36], dust: [40, 0, 1] } },
-      { hip: [21, -25], trot: 37, hand: [47, -38], sword: 16, far: [-100, -96], flap: 18, flapR: 5, nf: [-14, 0, 30], ff: [50, 0, 0], fx: { arcs: [heroArc('heavy', { at: [8, -58], r: [162, 46], wide: 0.62, fade: 0.12 })], burst: [126, -22, 26], dust: [40, 0, 2] } }],
+      { hip: [20, -26], trot: 35, hand: [47, -40], sword: 14, far: [-98, -94], flap: 20, flapR: 6, nf: [-14, 0, 30], ff: [50, 0, 0], smear: 1.2, fx: { arcs: [heroArc('heavy', { at: [8, -58], r: [170, 50], wide: 0.8 })], burst: [124, -24, 44], dust: [40, 0, 1] } },
+      { hip: [21, -25], trot: 37, hand: [47, -38], sword: 16, far: [-100, -96], flap: 18, flapR: 5, nf: [-14, 0, 30], ff: [50, 0, 0], fx: { arcs: [heroArc('heavy', { at: [8, -58], r: [176, 52], wide: 0.74, fade: 0.12 })], burst: [126, -22, 34], dust: [40, 0, 2] } }],
     recovery: [
-      { hip: [21, -25], trot: 37, hand: [47, -37], sword: 17, far: [-98, -94], flap: 14, flapR: 3, nf: [-14, 0, 30], ff: [50, 0, 0], fx: { arcs: [heroArc('heavy', { at: [8, -60], r: [168, 48], wide: 0.5, fade: 0.35 })], burst: [126, -22, 12], dust: [40, 0, 3] } },
-      { hip: [21, -25], trot: 36, hand: [46, -37], sword: 18, far: [-92, -86], flap: 9, nf: [-14, 0, 30], ff: [50, 0, 0], fx: { arcs: [heroArc('heavy', { at: [8, -61], r: [174, 50], wide: 0.4, fade: 0.62 })], dust: [40, 0, 4] } },
-      { hip: [19, -27], trot: 33, hand: [43, -38], sword: 20, far: [-78, -66], flap: 5, nf: [-14, 0, 26], ff: [50, 0, 0], fx: { arcs: [heroArc('heavy', { at: [8, -62], r: [178, 51], wide: 0.3, fade: 0.84 })] } },
+      { hip: [21, -25], trot: 37, hand: [47, -37], sword: 17, far: [-98, -94], flap: 14, flapR: 3, nf: [-14, 0, 30], ff: [50, 0, 0], fx: { arcs: [heroArc('heavy', { at: [8, -60], r: [180, 53], wide: 0.6, fade: 0.35 })], burst: [126, -22, 18], dust: [40, 0, 3] } },
+      { hip: [21, -25], trot: 36, hand: [46, -37], sword: 18, far: [-92, -86], flap: 9, nf: [-14, 0, 30], ff: [50, 0, 0], fx: { arcs: [heroArc('heavy', { at: [8, -61], r: [184, 54], wide: 0.48, fade: 0.62 })], dust: [40, 0, 4] } },
+      { hip: [19, -27], trot: 33, hand: [43, -38], sword: 20, far: [-78, -66], flap: 5, nf: [-14, 0, 26], ff: [50, 0, 0], fx: { arcs: [heroArc('heavy', { at: [8, -62], r: [187, 55], wide: 0.34, fade: 0.84 })] } },
       { hip: [13, -32], trot: 22, hand: [32, -42], sword: 24, far: [-50, -34], flap: 2, nf: [-16, 0, 18], ff: [37, 0, 0] },
       { hip: [4, -41], lean: 7, hand: [8, -46], sword: 32, far: [-14, 4], flap: 1, nf: [-13, 0, 4], ff: [16, 0, 0] }]
   }

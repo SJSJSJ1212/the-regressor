@@ -5,6 +5,7 @@ const PIXEL = 2;
 const PIXEL_INK = '#0b0a12';  // 바깥 테두리
 const pixelSnap = v => Math.round(v / PIXEL) * PIXEL;
 const BAYER = Brush.bayer; // 점이 흩어지며 사라지는 순서
+const PIXEL_EDGE = []; // 테두리를 찾을 때 돌려 쓰는 자리 (매 장 새로 만들지 않는다)
 
 class PixelSprite {
   constructor(w = 560, h = 300, ox = 280, oy = 220, dot = PIXEL) { // dot: 점 하나의 크기(게임 좌표). (ox, oy): 두 발 사이의 바닥. 좌우 560px까지 뻗는 촉수가 들어간다
@@ -37,6 +38,18 @@ class PixelSprite {
     if (y < this.y0) this.y0 = y; if (y > this.y1) this.y1 = y;
   }
   has(x, y) { return this.data[y * this.w + x] !== 0; }
+
+  // 지금 그림에서 그린 자리만 잘라 둔다. show는 새로 시작한(begin) 도화지에 그대로 되돌린다
+  keep() {
+    const { x0, x1, y0, y1, w, data } = this, wide = Math.max(0, x1 - x0 + 1), dots = new Uint32Array(wide * Math.max(0, y1 - y0 + 1));
+    for (let y = y0; y <= y1; y++) dots.set(data.subarray(y * w + x0, y * w + x1 + 1), (y - y0) * wide);
+    return { x0, x1, y0, y1, dots };
+  }
+  show({ x0, x1, y0, y1, dots }) {
+    const { w, data } = this, wide = x1 - x0 + 1;
+    for (let y = y0; y <= y1; y++) data.set(dots.subarray((y - y0) * wide, (y - y0 + 1) * wide), y * w + x0);
+    this.x0 = x0; this.x1 = x1; this.y0 = y0; this.y1 = y1;
+  }
 
   // 둥근 막대 (팔, 다리). wa, wb: 양 끝의 굵기. 이미 그린 것 위에는 어두운 선을 둘러 구분한다
   limb(a, b, wa, wb, tones, sep = PIXEL_INK) {
@@ -114,13 +127,13 @@ class PixelSprite {
   }
   // 바깥을 한 점 두께로 두른다
   outline(color = PIXEL_INK) {
-    const { x0, x1, y0, y1, w, data } = this, ink = this.color(color), edge = [];
+    const { x0, x1, y0, y1, w, data } = this, ink = this.color(color), edge = PIXEL_EDGE; let n = 0;
     for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
       if (x < 1 || y < 1 || x >= w - 1 || y >= this.h - 1) continue;
       const i = y * w + x;
-      if (!data[i] && (data[i - 1] || data[i + 1] || data[i - w] || data[i + w])) edge.push(x, y);
+      if (!data[i] && (data[i - 1] || data[i + 1] || data[i - w] || data[i + w])) { edge[n++] = x; edge[n++] = y; }
     }
-    for (let i = 0; i < edge.length; i += 2) this.put(edge[i], edge[i + 1], ink);
+    for (let i = 0; i < n; i += 2) this.put(edge[i], edge[i + 1], ink);
   }
   each(change) { for (let y = this.y0; y <= this.y1; y++) for (let x = this.x0; x <= this.x1; x++) { const i = y * this.w + x; if (this.data[i]) this.data[i] = change(this.data[i], x, y); } }
   paint(color) { const c = this.color(color); this.each(() => c); }              // 전부 한 색으로 (잔상)

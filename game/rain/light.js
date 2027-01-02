@@ -117,15 +117,16 @@ const Lights = {
 };
 
 // 픽셀 그림을 화면에 붙이기 직전에 부른다 (sprite.js의 blit)
+const RIM_MARKS = []; // 가장자리를 적어 두는 자리. 매 장 돌려 쓴다
 PixelSprite.prototype.light = function ({ moon, near }, facing) {
   const { data, w, x0, x1, y0, y1 } = this, moonSide = (moon.side ?? 1) * (facing < 0 ? -1 : 1), side = near ? (near.dx > 0 ? -1 : 1) * (facing < 0 ? -1 : 1) : 0;
   const mix = (i, [r, g, b], k) => { const c = data[i], cr = c & 255, cg = c >> 8 & 255, cb = c >> 16 & 255; data[i] = (0xff000000 | (cb + (b - cb) * k) << 16 | (cg + (g - cg) * k) << 8 | (cr + (r - cr) * k)) >>> 0; };
-  const marks = [];
+  const marks = RIM_MARKS; let n = 0;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = y * w + x; if (!data[i]) continue;
-    if (!data[i - w]) marks.push(i, 0); else if (!data[i + moonSide]) marks.push(i, 1); else if (!data[i - moonSide]) marks.push(i, 4);
-    if (side && !data[i + side]) marks.push(i, 2, i - side, 3);
+    if (!data[i - w]) { marks[n++] = i; marks[n++] = 0; } else if (!data[i + moonSide]) { marks[n++] = i; marks[n++] = 1; } else if (!data[i - moonSide]) { marks[n++] = i; marks[n++] = 4; }
+    if (side && !data[i + side]) { marks[n++] = i; marks[n++] = 2; marks[n++] = i - side; marks[n++] = 3; }
   }
-  for (let k = 0; k < marks.length; k += 2) { const i = marks[k], how = marks[k + 1]; if (!data[i]) continue;
+  for (let k = 0; k < n; k += 2) { const i = marks[k], how = marks[k + 1]; if (!data[i]) continue;
     if (how === 0) mix(i, moon.color, moon.rim); else if (how === 1) mix(i, moon.color, moon.rim * 0.8); else if (how === 4) mix(i, moon.color, moon.rim * 0.34); else mix(i, near.color, Math.min(1, near.amount * (how === 2 ? 0.9 : 0.4))); }
 };

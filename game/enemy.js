@@ -248,7 +248,7 @@ class Enemy {
     const open = !this.armored && !warding;
     if (open) Body.push(this, dir * momentum * WeaponPhysics.shove(blow.weapon));
     else this.action?.absorb(this.type.armorForce ?? 1);
-    Body.flinch(this, dir, warding ? 60 : 110 + 70 * feel.weight);
+    Body.flinch(this, dir, warding ? 60 : (130 + 90 * feel.weight) * feel.punch);
     if (open && this.canStagger) this.stagger(Math.max(stunTime(blow, wound, this.type.physique), this.action ? this.action.remaining : 0));
     this.loosen(attackValue(attack, 'posture') * (warding?.posture ?? 1));
   }

@@ -1,5 +1,5 @@
 // 주인공의 하얀 검기. 흰 날에서 나와 꼬리만 옅은 푸른빛으로 식는다. 원본에 있던 색만 쓰고, 점 하나하나를 계산해 찍는다. 반투명은 없다. 모양은 hero-motions.js의 fx에 있다
-const heroSlashSheet = new PixelSprite(400, 300, 200, 220, 1);
+const heroSlashSheet = new PixelSprite(440, 300, 220, 220, 1); // 4타의 섬광이 앞쪽 210점까지 튄다
 const SLASH_TONES = ['#f8fefe', '#fcf6f9', '#d5f1f9', '#b7e1fc', '#a7cce8']; // 날 쪽의 흰색에서 안쪽의 옅은 푸른빛으로
 const slashNoise = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 

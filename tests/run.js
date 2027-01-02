@@ -15,8 +15,8 @@ const { calmPlace, CHAPTERS, PROLOGUE, rememberDemon, LESSONS, LESSON_FLOOR, PAT
   LEARNING, Prediction, Regression, SOUNDS, Events,
   AttackLearning, SlowMotion, ScreenMode, LearningSystem, LEARNING_STAGES,
   SURFACES, CollisionWorld, AttackStep, PLAYER_STATES,
-  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, FoeMotion, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO } =
-  vm.runInContext('({ calmPlace, CHAPTERS, PROLOGUE, rememberDemon, LESSONS, LESSON_FLOOR, PATIENCE, Tutorial, SCENES, Cinema, Kingdom, KINGDOM, Gates, SceneView, HERO_ARMOR, Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, Elevator, LIFT, Buildings, BUILDINGS, HUNG, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, ScreenMode, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, FoeMotion, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO })', world);
+  Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, stunTime, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, FoeMotion, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO, heroPictures, HERO_PICTURES, drawPixelHero } =
+  vm.runInContext('({ calmPlace, CHAPTERS, PROLOGUE, rememberDemon, LESSONS, LESSON_FLOOR, PATIENCE, Tutorial, SCENES, Cinema, Kingdom, KINGDOM, Gates, SceneView, HERO_ARMOR, Snapshot, SecretCodes, TIME_SLIP, GameLoop, FrameStats, Input, TileMap, Camera, PlayerEngine, Characters, Anatomy, Damage, GUARDS, guardOf, BODY_PARTS, STATUSES, INJURIES, CHARACTER_DEFAULTS, ARMOR, KEYS, MOVESETS, LEVEL_SECTIONS, LEVEL_ROWS, Elevator, LIFT, Buildings, BUILDINGS, HUNG, buildLevel, TILE, HUMANOID_CLIPS, ATTACKS, Combat, Enemy, ENEMY_TYPES, resolveBattle, CLOCK_KNIGHT_CLIPS, LEARNING, Prediction, Regression, SOUNDS, Events, AttackLearning, SlowMotion, ScreenMode, LearningSystem, LEARNING_STAGES, SURFACES, CollisionWorld, AttackStep, PLAYER_STATES, Body, WeaponPhysics, LooseWeapon, WEAPONS, Scenery, Posture, HitStop, HIT_STUN, stunTime, ATTACK_DEFAULTS, attackValue, AttackAction, Menu, TITLE_SCREENS, MENU_KEYS, Stage, BEAT_GAP, ArtStyle, pixelSheet, FoeMotion, SPAWNS, STORY, Projectile, PlayRecord, updateEnemies, FOE_CLIPS, Physics, HitFeel, CameraShake, Hud, Brush, Trail, Effects, Animator, humanoidJoints, Street, STREET, Props, Lights, LIGHTS, Weather, RAIN, PixelSprite, heroSheet, HeroSlash, HeroSmear, HeroTrail, HeroRig, HeroArt, HERO_ART, HERO_MOTIONS, HERO_COMBO, heroPictures, HERO_PICTURES, drawPixelHero })', world);
 
 const DT = 1 / 120;
 const flat = new TileMap([...Array(9).fill('.'.repeat(30)), '#'.repeat(30)], 48);
@@ -1453,6 +1453,7 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     for (let y = 14; y < 34; y++) for (let x = 20; x < 40; x++) { const c = head.data[(y - head.y) * head.w + x - head.x]; if (c) face.push([x - 20, y - 14, c]); }
     const views = [face, face.map(([a, b, c]) => [-a, b, c])], same = () => { for (let y = S.y0; y <= S.y1; y++) for (let x = S.x0; x <= S.x1; x++) if (views.some(t => t.every(([a, b, c]) => S.data[(y + b) * S.w + x + a] === c))) return true; return false; };
     HeroRig.held = function (...args) { return sword = held.apply(this, args); };
+    heroPictures.clear(); // 기억한 그림을 쓰면 검을 다시 그리지 않으므로, 여기서는 장마다 새로 그린다
     try {
       for (const a of PLAYER_COMBO) {
         const base = MOVESETS.sword.combo.find(x => x.id === a.id), phases = HERO_COMBO[a.id], count = Object.values(phases).flat().length;
@@ -1649,6 +1650,47 @@ const swing = when => fight(120, (p, e, t) => { if (Math.abs(t - when) < DT / 2)
     assert(!Object.keys(HERO_ARMOR).some(k => /helm|face|head/i.test(k)), '투구는 없다'); assert(Object.values(h.physique?.armor ?? {}).length > 0 && !h.physique.armor.head, '머리에는 아무것도 쓰지 않는다');
   },
 };
+
+Object.assign(tests, {
+  '기억해 둔 주인공 그림은 새로 그린 그림과 점 하나까지 같다'() {
+    const S = heroSheet, picture = () => JSON.stringify([S.x0, S.x1, S.y0, S.y1, Array.from(S.keep().dots)]), draw = (act, extra = {}) => { drawPixelHero({}, 0, 0, 1, {}, { weapon: WEAPONS.longsword, act, ...extra }); return picture(); };
+    const acts = [{ name: 'idle', time: 0.3 }, { name: 'run', time: 0.2, duration: 0.5 }, { name: 'guard', stance: 2, stanceTime: 1, time: 1 }, { name: 'stand', sway: 0.2 },
+      { attack: 'slash4', phase: 'active', progress: 0.5, grounded: true }, { attack: 'slash1', phase: 'active', progress: 0.5, grounded: false }, { name: 'jump', time: 0.1 }];
+    for (const extra of [{}, { missing: { leftArm: true } }, { weapon: WEAPONS.schoolSword }, { weapon: null }]) {
+      heroPictures.clear();
+      const fresh = acts.map(a => { const first = draw(a, extra); heroPictures.clear(); assert.equal(draw(a, extra), first); return first; });
+      acts.forEach(a => draw(a, extra)); const size = heroPictures.size;
+      acts.forEach((a, i) => assert.equal(draw(a, extra), fresh[i], JSON.stringify([a, extra])));
+      assert.equal(heroPictures.size, size, '두 번째에는 새로 만들지 않는다');
+    }
+    const whole = draw(acts[3]); assert.notEqual(draw(acts[3], { missing: { leftArm: true } }), whole);
+    draw(acts[3], { tint: '#a9dcff' }); assert.equal(draw(acts[3]), whole, '색을 입혀도 기억한 원본은 그대로다');
+  },
+  '갈아입은 옷과 도는 그림은 기억하지 않고, 기억은 정해진 수를 넘지 않는다'() {
+    heroPictures.clear(); const act = { name: 'run', time: 0.1, duration: 0.5 };
+    Characters.get('hero').look.draw({}, 0, 0, 1, {}, { weapon: WEAPONS.longsword, act }); drawPixelHero({}, 0, 0, 1, {}, { weapon: WEAPONS.longsword, act: { name: 'vault' }, spin: 1.6 }); assert.equal(heroPictures.size, 0);
+    for (let i = 0; i <= HERO_PICTURES + 20; i++) drawPixelHero({}, 0, 0, 1, {}, { weapon: WEAPONS.longsword, act: { name: 'stand', sway: i / 18 } });
+    assert.equal(heroPictures.size, HERO_PICTURES); heroPictures.clear();
+  },
+  '회귀자의 4타는 1~3타보다 히트스톱, 흔들림, 경직이 모두 크다'() {
+    const [a, b, c, d] = PLAYER_COMBO, last = HitFeel.of(d), stop = x => x.hitStop * x.punch, physique = { recoverySpeed: 1 }, stun = x => stunTime({ attack: x }, { fractured: false }, physique);
+    for (const x of [a, b, c]) { const f = HitFeel.of(x); assert.equal(f.punch, 1); assert(stop(last) > stop(f) && last.shake > f.shake && stun(d) > stun(x), x.id); }
+    assert.equal(last.punch, 1.4); assert(stun(d) > HIT_STUN.heavy && stunTime({ attack: d }, { fractured: true }, physique) >= stun(d), '뼈가 부러져도 경직이 짧아지지 않는다');
+  },
+  '히트스톱은 남은 멈춤을 줄일 수 있다'() {
+    const h = new HitStop(); h.start(0.15); h.release(); assert.equal(h.left, 0.02); h.release(0.1); assert.equal(h.left, 0.02); h.tick(0.03); assert(!h.active); h.release(); assert(!h.active);
+  },
+  '공격을 끊을 수 없는 동안 0.1초 먼저 누른 회피가 살아 있다'() {
+    const p = make(); press('KeyJ'); run(p, flat, DT); const { attack } = p.action, opens = attack.windup + attack.active + attack.recovery; // 회피 취소가 없는 공격으로 바꿔 끝날 때까지 기다리게 한다
+    p.action.attack = { ...attack, cancel: {} }; run(p, flat, opens - p.action.time - 0.1); assert(p.action, '아직 휘두르는 중');
+    Input.clear(); tapKey('KeyL'); let dodged = false; run(p, flat, 0.16, q => { dodged ||= q.dashing; }); assert(dodged);
+  },
+  '화살은 전투 회귀 뒤에도 쏜 적의 몸 상태를 본다'() {
+    const archer = new Enemy(ENEMY_TYPES.archer, { x: 600, y: 432 }), p = make(200), r = new Regression(p, [archer]);
+    const shot = new Projectile({ x: 500, y: 390, shooter: archer, attack: ENEMY_TYPES.archer.attacks.find(x => x.shot), aim: { vx: -300, vy: 0 } });
+    r.keep([shot]); const [back] = r.recall(); assert.equal(back.anatomy, archer.anatomy);
+  },
+});
 
 // 일부만: node tests/run.js 출혈 (이름에 들어 있는 글자)   나눠서: node tests/run.js 1/4
 let failed = 0;
